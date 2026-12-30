@@ -14,6 +14,14 @@ export const LOOK_SEASON=Object.freeze({
  vi:['Mùa',['Theo câu chuyện','Mùa xuân','Mùa hè','Mùa thu','Mùa đông'],'Mùa đông tuyết rơi thay mưa và đọng lại. Ở mùa khác có thể chọn tuyết trong mục Thời tiết.'],
  zh:['季节',['按故事','春','夏','秋','冬'],'冬天不下雨而下雪，雪会积起来。其他季节可在天气中选择下雪。'],
 });
+// The line round the figures (ink-tone.js): [name, what it does].
+export const LOOK_INK=Object.freeze({
+ ko:['외곽선 진하기','인물과 동물을 두르는 선의 진하기. 0%는 선 없음'],
+ en:['Outline strength','How dark the line round people and animals is. 0% is no line'],
+ ja:['輪郭線の濃さ','人物と動物を囲む線の濃さ。0%で線なし'],
+ vi:['Độ đậm đường viền','Độ đậm của nét viền quanh người và thú. 0% là không có nét'],
+ zh:['轮廓线浓度','人物和动物轮廓线的深浅。0%为无线条'],
+});
 export const LOOK_WORDS=Object.freeze({
  ko:{
   noise:['표면 질감','흙과 이끼, 나무껍질, 바위의 결'],normal:['굴곡','길의 바퀴 자국과 발자국, 돌과 껍질의 요철'],rough:['반짝임 차이','젖은 돌과 금속은 반짝이고 흙은 무광'],ao:['맞닿은 그늘','나무와 바위가 땅에 닿는 곳의 어두움'],

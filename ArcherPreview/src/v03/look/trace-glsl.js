@@ -14,8 +14,8 @@ export const THROUGH=Object.freeze([.022,.058]);
 /** How dark a hole is s metres deep: what it takes of the sun and of the sky. A shallow one has a tone of its own as well (pressed snow is greyer, and it lies in its own shade): it must be told from the snow about it at every depth. */
 export const HOLE=Object.freeze({told:.006,sun:.36,first:.42,more:6.5,sky:.18,down:4.6,most:.66});
 /** How far a step stands out from the snow about it, as a share of its brightness on the screen, where `here` metres lie: the same sums as in lkTraceBare and lkTraceDeep. For the tests: there must be no depth at which it is neither a hole nor bare
- *  ground (the author walked over a road worn thin and left nothing: 2026-12-30, 15:36). ground: how bright wet earth is beside snow (measured: .50 on a road, .55 bare earth, .42 meadow), deep: how hard the foot came down */
-export function standsOut(here,{ground=.55,deep=.62}={}){
+ *  ground (the author walked over a road worn thin and left nothing: 2026-12-30, 15:36). ground: how bright a sole down to the ground is beside the snow about it (measured on the picture with the pressed snow left in it: .67 in a dusting, .70 in one to four centimetres; 17:00), deep: how hard the foot came down */
+export function standsOut(here,{ground=.70,deep=.62}={}){
  const ease=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);},bare=1-ease(THROUGH[0],THROUGH[1],here),s=here*Math.min(.92,.62+.24*deep),told=ease(0,HOLE.told,s),dim=told*Math.min(1,HOLE.first+s*HOLE.more);
  // in the open by day the sun gives about .62 of the light on level snow, the sky the rest; what is thinner than a centimetre does not close, so the ground about it is darker as well
  const hole=(.62*(1-HOLE.sun*dim)+.38*(1-Math.min(HOLE.most,HOLE.sky*told+s*HOLE.down)))**(1/2.2),about=ground+(1-ground)*(.55+.45*ease(0,.010,here));return Math.abs(1-(bare*ground+(1-bare)*hole)/about);
@@ -26,7 +26,7 @@ export const TRACE_GLSL=(`
 uniform highp usampler2D lkTrace;
 uniform highp vec4 lkTraceAt;    // xy: the middle of what is known (the hero), z: how much of it is to be seen 0..1 (the switch), w: how wide a pixel is one metre off
 uniform highp vec4 lkTraceNow;   // the clocks: x earth, y snow (a step is gone 1 after it was made), z seconds
-vec3 lkTraceMore;
+vec3 lkTraceMore;float lkTraceShade,lkTraceGrain;   // Shade: how much of the sun the edge of a sole keeps from the ground in it, on the sun's side (only where snow stands round it); Grain: -.5..+.5, what breaks up a trodden place
 highp uint trIds;
 // an egg: x: metres to its edge (inside less than 0), yz: straight away from it
 vec3 trEgg(vec2 q,vec2 r){vec2 a=q/r,b=a/r;float k=length(a),l=length(b)+1e-4;return vec3(k*(k-1.)/l,b/l);}
@@ -59,9 +59,9 @@ vec3 trSole(int kind,vec2 q,float L,float run,out float part){
 }
 highp uint trAt(vec2 xz){highp ivec2 c=ivec2(floor(xz*${f1(PER_METRE)}))&${ACROSS-1};highp uvec4 t=texelFetch(lkTrace,c>>1,0);return t[(c.x&1)+2*(c.y&1)];}
 vec4 lkTraceOf(vec2 xz){
- lkTraceMore=vec3(0.);trIds=0u;vec2 off=xz-lkTraceAt.xy,lean=vec2(0.);float far=dot(off,off),press=0.,edge=0.;if(lkTraceAt.z<=0.||far>${f1(REACH*REACH)})return vec4(0.);
+ lkTraceMore=vec3(0.);lkTraceShade=lkTraceGrain=0.;trIds=0u;vec2 off=xz-lkTraceAt.xy,lean=vec2(0.);float far=dot(off,off),press=0.,edge=0.;if(lkTraceAt.z<=0.||far>${f1(REACH*REACH)})return vec4(0.);
  highp uint ids=trAt(xz);if(ids==0u)return vec4(0.);trIds=ids;
- float seen=lkTraceAt.z*(1.-smoothstep(${f1(REACH-3.5)},${f1(REACH-.2)},sqrt(far))),px=distance(vec3(xz.x,lkEye.y-1.5,xz.y),lkEye.xyz)*lkTraceAt.w*1.3,open=1.;vec4 crumb=vec4(texture2D(lkTile,xz*1.9+.31).gb,texture2D(lkTile,xz*4.7).gb)-.5;float yields=.62+.72*texture2D(lkTile,xz*.55+.13).r;
+ float seen=lkTraceAt.z*(1.-smoothstep(${f1(REACH-3.5)},${f1(REACH-.2)},sqrt(far))),px=distance(vec3(xz.x,lkEye.y-1.5,xz.y),lkEye.xyz)*lkTraceAt.w*1.3,open=1.;vec4 crumb=vec4(texture2D(lkTile,xz*1.9+.31).gb,texture2D(lkTile,xz*4.7).gb)-.5;lkTraceGrain=crumb.x*.45+crumb.z*.30+crumb.w*.25;float yields=.62+.72*texture2D(lkTile,xz*.55+.13).r;
  for(int i=0;i<3;i++){
   highp int k=int((ids>>uint(10*i))&1023u);if(k==0)break;highp ivec2 at=ivec2((k*2)&127,128+((k*2)>>7));highp uvec4 A=texelFetch(lkTrace,at,0);
   vec2 o=xz-uintBitsToFloat(A.xy);if(dot(o,o)>.16)continue;
@@ -77,9 +77,10 @@ vec4 lkTraceOf(vec2 xz){
   float c=(d.x-.005-.45*e)/(.0045+.45*e),lip=exp(-c*c)*(.55+.45*max(soft_,min(lay*20.,1.)))*(1.+run*clamp(-q.y/L*2.2,0.,1.))*smoothstep(-.16,.16,crumb.x+.5*crumb.z+.06),weight=deep*stays*yields;
   press=max(press,in_*part*weight);edge=max(edge,lip*open*(1.-in_)*min(weight,1.));lean+=away*(-wall*part*.95*mix(.30,1.,max(firm,min(lay*20.,1.)))+2.*c*lip*.30)*weight*open*min(1.,.014/e+.20);
   lkTraceMore=vec3(max(lkTraceMore.x,in_*dries*(.6+.4*part)),lkTraceMore.y+soft_*in_*stays*open,max(lkTraceMore.z,(1.-smoothstep(-.045,.060,d.x))*(1.-smoothstep(.30,1.,(lkTraceNow.z-uintBitsToFloat(B.z))/${f1(GRASS_LIES)}))*min(1.,deep)));
+  if(lay>.004&&in_>.02){float p2;vec2 to=lkToward.xz/max(lkToward.y,.22)*(min(lay,.030)*.55+.0045);lkTraceShade=max(lkTraceShade,in_*stays*open*smoothstep(-.012,.014,trSole(kind,q+vec2(dot(to,side),dot(to,ahead)),L,run,p2).x+crumb.y*.010));}
   open*=1.-smoothstep(.15,.75,in_);if(open<.02)break;
  }
- lkTraceMore=lkTraceMore*seen;return vec4(vec2(min(press,1.),min(edge,1.))*seen,lean*seen);
+ lkTraceMore=lkTraceMore*seen;lkTraceShade*=seen;return vec4(vec2(min(press,1.),min(edge,1.))*seen,lean*seen);
 }
 float lkTraceBare(float here){return 1.-smoothstep(${f1(THROUGH[0])},${f1(THROUGH[1])},here);}
 // how deep the hole of a step goes at q, 0..1, and straight away from its edge. w: how wide its wall stands open above the sole

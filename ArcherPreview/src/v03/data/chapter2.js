@@ -138,7 +138,7 @@ const NPCS=Object.freeze([
  {id:'halian',name:'할리안',visual:'chief-son',map:'village',x:4.6,z:50.6,yaw:-.4,roam:false,idle:'c2-idle-halian',during:['E22/cover','E30/silence','E30/rage']},
  // The back Joachim gave him to watch: he is there from the last fight's beginning until the dart.
  {id:'halian',name:'할리안',visual:'chief-son',map:'village',x:4.6,z:50.6,yaw:-.4,roam:false,idle:'c2-idle-halian-watch',during:['E30/stand','E30/dart']},
- ...STREAM.herbs.map((spot,i)=>({id:'herb-'+(i+1),name:'달맞이풀',visual:'clue-herb',map:'great-plains',...spot,yaw:i,roam:false,clue:true,word:'herb',act:'dig'})),
+ ...STREAM.herbs.map((spot,i)=>({id:'herb-'+(i+1),name:'달맞이풀',visual:'clue-herb',map:'great-plains',...spot,yaw:i,roam:false,clue:true,seen:['E25/stream'],word:'herb',act:'dig'})),
 ]);
 export function elenaJournal(lang){
  const i=LANG[lang]??1,word=key=>WORDS[key][i];

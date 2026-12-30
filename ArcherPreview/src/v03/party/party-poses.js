@@ -248,7 +248,8 @@ export function createActorPose(root,{nodes=null,height=1.7,sole=.095,kept=true,
    if(now?.points&&reach){if(now.points.left)point(0,now.points.left,grasps,now.thumbs?.left);if(now.points.right)point(1,now.points.right,grasps,now.thumbs?.right);if(now.grip){const g=now.grip,each=Array.isArray(g);if(reach.left&&(each||g.left))close(0,each?g:g.left,grasps);if(reach.right&&(each||g.right))close(1,each?g:g.right,grasps);}}
    if(settle){how.legs=!!(now?.rest||was?.rest);how.hands=now?.hands??null;how.from=was?.hands??null;how.blend=was?k:1;settle.apply(posed,how);}
    const need=now?.rest?contact.lift(sole*height/1.7):0;
-   if(!Number.isFinite(lift))lift=need;else lift+=(need-lift)*(was||blend<1?1-Math.exp(-dt*9):1);
+   // sinks: a pose somebody falls into: the ground comes nearer with the pose, or the last ten centimetres are gone in one frame as it is done.
+   const slow=1-Math.exp(-dt*9);if(!Number.isFinite(lift))lift=need;else lift+=(need-lift)*(was||blend<1?now?.sinks?slow+(1-slow)*k*k:slow:1);
    return lift;
   },
   reset(){yaw=pitch=met=trunk=0;blend=1;was=null;lift=NaN;},

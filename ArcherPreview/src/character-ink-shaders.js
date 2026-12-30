@@ -27,7 +27,7 @@ export function buildNpcInkFragment({maxProfiles=64}={}){
 varying vec2 vUV;
 uniform sampler2D textureSampler,tNormal,tDepth,tSceneDepth;
 uniform vec2 texel,nearFar,inkFade;
-uniform float pixelWorldFactor,reverseDepth;
+uniform float pixelWorldFactor,reverseDepth,inkStrength;
 uniform vec3 ink;
 uniform vec2 npcProfiles[${maxProfiles}];
 
@@ -66,7 +66,7 @@ void main(){
   float alpha=clamp(e*profile.y,0.,.9);
   // inkFade: the character height in CSS px (x full, y gone) between which the lines grow paler. 0: no fade.
   if(inkFade.x>0.)alpha*=smoothstep(inkFade.y,inkFade.x,profile.x/max(z*pixelWorldFactor,.000001));
-  gl_FragColor=vec4(mix(base.rgb,ink,alpha),base.a);
+  gl_FragColor=vec4(mix(base.rgb,ink,alpha*inkStrength),base.a);
 }
 `;
 }

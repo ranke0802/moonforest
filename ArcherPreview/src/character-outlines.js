@@ -9,6 +9,7 @@ import {characterStyleFor,exteriorInkPixels,registerCharacterInk} from './charac
 import {canvasCss} from './canvas-size.js';
 import {CHARACTER_STYLE_DEFAULTS} from './character-style-settings.js';
 import {INK_FADE} from './character-ink-shaders.js';
+import {inkStrength} from './ink-tone.js';
 import {configureCharacterExteriorStencil} from './character-ink-stencil.js';
 import {orderCharacterInkAfterSurfaces,trimEmptyBoneSlots,trimEmptyBoneSlotsAsync} from './character-render-cost.js';
 import {prepareMourningCameraCulling,prepareMourningCameraCullingAsync} from './mourning-camera-culling.js';
@@ -138,6 +139,8 @@ export function outlineMaterial(scene,exterior=false) {
       uniforms: ['world', 'viewProjection', 'outlineWidth', 'outlinePixels', 'outlineViewport', 'outlineColor', 'outlineOpacity', 'firstPersonNear', 'hitFlash', 'caveFogRect', 'caveFogActive','caveFogOrigin',...(hero?['heroLine','heroMost']:[]),...(exterior===true||painted?['mourningDepthBias']:[])],
       samplers: ['caveFogMap'],
     });
+  // Thinner ink (ink-tone.js) is laid over what is behind it; in full it is the opaque line it was.
+  const blended=material.needAlphaBlending.bind(material);material.needAlphaBlending=()=>blended()||inkStrength()<1;
   material.backFaceCulling = true;
   material.cullBackFaces = false;
   material.disableDepthWrite = true;
@@ -182,7 +185,7 @@ export function outlineMaterial(scene,exterior=false) {
     if(hero)effect.setFloat('heroMost',mesh.metadata.heroLineAdd===undefined?mesh.metadata.heroLineMost??1e3:1e3);
     const css=canvasCss(scene.getEngine());
     effect?.setFloat2('outlineViewport',css.width,css.height);
-    effect?.setFloat('outlineOpacity', mesh.visibility);
+    effect?.setFloat('outlineOpacity', mesh.visibility*inkStrength());
     // The shared hull binds the current mesh's ink, including NPC and ground-loot colours.
     // A blessed one's ink turns to gold (character-aura.js): the same line, no other draw.
     const aura=auraStrength(mesh),ink=mesh.metadata.outlineTint ?? inkColor;

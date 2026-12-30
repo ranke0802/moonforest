@@ -23,7 +23,7 @@ export const ACT12_SETS=Object.freeze({
  // the table between them; later she on the stool, and he at the wall by the opening. m: one of Baltan's pupils lies there for the miller's youngest, whom nobody has seen: his hair and the quilt.
  vigil:Object.freeze({at:{x:CLINIC.x,z:CLINIC.z},yaw:deg(0),out:deg(97),side:1,needs:'clinic',clear:7,play:'act12-vigil',people:{e:[.22,-.42,-62,.045],j:[1.98,1.02,-126,.045],m:[-.42,.33,90,.66],/* whose child he is to look after; in the night's picture she is beside it */i:[-1.55,1.95,150,.045]},pose:{e:'nightBend',j:'stand',m:'abed'},look:{e:'down',j:'e',m:'down'},
   stool:Object.freeze([1.13,.62,20]),lamp:Object.freeze([-.42,-.62,35,.80]),/* the quilts: over the child, and over somebody in the other bed who has drawn his up over his head */quilts:Object.freeze([Object.freeze([-.42,.33,90,.66]),Object.freeze([-1.12,-1.25,90,.66])]),/* where he sleeps on his feet */sleeps:Object.freeze([1.40,2.51,184,.045]),cams:{
-  lamp:{eye:[-2.10,-.44,1.26],aim:[1.97,.02,1.14],drift:0},
+  lamp:{eye:[-2.10,-.44,1.26],aim:[1.97,.02,1.14],drift:0},/* from over the child's head up to her face, the open front behind her */e:{eye:[-.78,.42,1.22],aim:[.20,-.40,1.33],drift:.02},
   woke:{eye:[2.05,.46,1.50],aim:[-.2,.42,1.36],drift:.02},chair:{eye:[2.34,1.42,1.06],aim:[1.03,.67,1.00],drift:.02},eface:{eye:[1.66,2.02,1.20],aim:[1.10,.74,1.14],drift:.02},
-  wall:{eye:[1.62,-1.35,1.40],aim:[1.64,2.3,1.10],drift:.015},knees:{eye:[1.80,.05,1.26],aim:[1.52,2.40,1.13],drift:.02}}}),
+  wall:{eye:[1.62,-1.35,1.40],aim:[1.64,2.3,1.10],drift:.015},/* past her: she is out of it */knees:{eye:[2.35,.45,1.26],aim:[1.46,2.45,1.13],drift:.02}}}),
 });

@@ -46,7 +46,8 @@ class LookGroundPlugin extends MaterialPluginBase{
  getUniforms(){return {externalUniforms:[...this.source.light.names,...WATER_GROUND_VALUES,WATER_GROUND_MATRIX,...this.source.trace.uniforms,...OWN]};}
  hardBindForSubMesh(ubo,scene,engine,subMesh){
   const effect=subMesh.effect;if(!effect)return;const {art,site,tone,light,water,trace,lay}=this.source;light.bind(effect);into=effect;water.each(four,picture,matrix);trace.each(four,picture);into=null;
-  if(effect._lookGround!==tone.frame){effect._lookGround=tone.frame;effect.setFloat4('lgSite',site.half,.5/site.half,site.litter,tone.glow);put(effect,'lgFrom',site.from??HOME);put(effect,'lgLay',lay);put(effect,'lgOn',tone.on);put(effect,'lgSun',tone.sun);put(effect,'lgWorm',tone.worm);effect.setArray4('lgRamp',tone.ramp);}
+  // (two grounds may share one program: the village's own and the plains before its gate. What belongs to a site is written again whenever the other one was drawn in between, else the second reads its road where the first one lies)
+  if(effect._lookGround!==tone.frame||effect._lookSite!==site){effect._lookGround=tone.frame;effect._lookSite=site;effect.setFloat4('lgSite',site.half,.5/site.half,site.litter,tone.glow);put(effect,'lgFrom',site.from??HOME);put(effect,'lgLay',lay);put(effect,'lgOn',tone.on);put(effect,'lgSun',tone.sun);put(effect,'lgWorm',tone.worm);effect.setArray4('lgRamp',tone.ramp);}
   effect.setTexture('lgLayers',art.layers);effect.setTexture('lgNoise',art.noise);effect.setTexture('lgWay',site.wayTexture);effect.setTexture('lgPlace',site.placeTexture);
  }
  getCustomCode(type){return type==='fragment'?{CUSTOM_FRAGMENT_DEFINITIONS:this.source.light.glsl+this.source.water.glsl+this.source.trace.glsl+GROUND_DEFINITIONS.replace(/\/\/[^\n]*/g,''),CUSTOM_FRAGMENT_BEFORE_FOG:GROUND_BODY.replace(/\/\/[^\n]*/g,''),CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:'color=vec4(lgShown,1.);'}:null;}

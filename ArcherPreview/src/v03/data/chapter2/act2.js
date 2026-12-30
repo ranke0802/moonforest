@@ -158,7 +158,10 @@ export const ACT2=Object.freeze({
  // The night over the miller's child, and the morning after it, all of it in the clinic (stage-act12.js vigil): until 2026-12-30 three paintings, with the dark between them.
  'c2-wake':[
   {set:"vigil",cam:"lamp",hour:21.4,hold:2.2,e:{face:"worried"}},
-  ["",0,"약초를 달여 아이에게 먹이고, 누운 사람들 사이를 밤새 오갔다. 열은 새벽에 내렸다. 문밖에서 아이 이름을 부르는 소리가 들렸다.","We brewed the herb and gave it to the boy, and all night I went from bed to bed. The fever broke at dawn. Outside the door I heard someone calling the child’s name.","薬草を煎じて子どもに飲ませ、夜通し寝台のあいだを行き来した。熱は明け方に下がった。扉の外で、子どもの名を呼ぶ声がした。","熬了草药喂孩子喝下，整夜在病床之间来回照看。天快亮时烧退了。门外传来呼唤孩子名字的声音。","Chúng tôi sắc thuốc cho thằng bé uống, rồi cả đêm tôi đi lại giữa các giường bệnh. Rạng sáng thì cơn sốt lui. Ngoài cửa có tiếng gọi tên đứa trẻ."],
+  ["",0,"약초를 달여 아이에게 먹이고, 누운 사람들 사이를 밤새 오갔다.","We brewed the herb and gave it to the boy, and all night I went from bed to bed.","薬草を煎じて子どもに飲ませ、夜通し寝台のあいだを行き来した。","熬了草药喂孩子喝下，整夜在病床之间来回照看。","Chúng tôi sắc thuốc cho thằng bé uống, rồi cả đêm tôi đi lại giữa các giường bệnh."],
+  // Her face over him, the lamp on it, the first grey behind her; it eases as she feels it (plays/act12-vigil.js). Nobody calls from outside any more: the house stands open, and who comes is the innkeeper.
+  {cam:"e",hour:4.9,e:{at:[.22,-.42,-58,.045],pose:"nightBend",face:"worried",look:"m"}},
+  ["",0,"새벽이 되어서야 열이 내렸다.","Not until dawn did the fever break.","明け方になって、ようやく熱が下がった。","到了天快亮的时候，烧才退下来。","Đến tận rạng sáng, cơn sốt mới lui."],
   {cam:"woke",fade:1,hour:6.15,i:{at:[-.34,1.24,176,.045],look:"e",face:"smile"},e:{at:[.20,-.42,14,.045],pose:"stand",face:"bright",look:"i"}},
   ["여관 주인",0,"눈을 떴어요, 성녀님! 물을 달래요!","He’s awake, Saint! He’s asking for water!","目を覚ましました、聖女様！お水が欲しいって！","他醒了，圣女大人！说要喝水！","Thằng bé tỉnh rồi, Thánh nữ ơi! Nó đòi uống nước!"],
   // Some while later: she asleep in the first sun, and only then the words.
