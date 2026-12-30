@@ -43,9 +43,12 @@ function brokenSlab(P,N,T,V,tileOf,A,B,S,w,t,seed){
  for(let i=0;i<rings;i++)for(let j=0;j<8;j++){const g=(j+1)%8;face([R[i][j],R[i][g],R[i+1][g],R[i+1][j]]);}face(R[0]);face(R[rings]);
 }
 // The ways out to the open are clefts between slabs that fell against one another: one long one leans over the other, smaller ones lie on the sill.
+const free_={};
 function clefts(P,N,T,V,tileOf){
  for(const [n,o] of OUTLETS.entries()){
-  const [ax,ay,az]=o.a,[bx,by,bz]=o.b,L=Math.hypot(bx-ax,bz-az),X=(bx-ax)/L,Z=(bz-az)/L,at=(s,h,v)=>[ax+Z*s+X*v,ay+h+(by-ay)*v/L,az-X*s+Z*v],w=o.wide,H=o.high,top=o.lean*w*.62,S=[X,.12,Z],put=(a,b,wide,thick,seed)=>brokenSlab(P,N,T,V,tileOf,a,b,S,wide,thick,seed+n*17);
+  const [ax,ay,az]=o.a,[bx,by,bz]=o.b,L=Math.hypot(bx-ax,bz-az),X=(bx-ax)/L,Z=(bz-az)/L,at=(s,h,v)=>[ax+Z*s+X*v,ay+h+(by-ay)*v/L,az-X*s+Z*v],w=o.wide,H=o.high,top=o.lean*w*.62,S=[X,.12,Z],push=(a,b,wide,thick)=>{// so far out that no lens ever stands behind it (walls.js lensBlocked keeps the wall): a slab before the lens hid half the first picture of the cave (2026-12-30)
+   let far=0;for(;far<8;far+=.2){let free=false;for(let i=0;i<=6&&!free;i++)for(let j=-1;j<=1&&!free;j+=.5)for(const q of [-1,0,1]){const s=i/6,x=a[0]+(b[0]-a[0])*s+S[0]*j*wide*.56+X*(q*thick*.62+far),y=a[1]+(b[1]-a[1])*s+S[1]*j*wide*.56,z=a[2]+(b[2]-a[2])*s+S[2]*j*wide*.56+Z*(q*thick*.62+far);if(rockAt(columnAt(x,z,free_,true),y,true)>=.28){free=true;break;}}if(!free)break;}return far;},
+   put=(a,b,wide,thick,seed)=>{const f=push(a,b,wide,thick),go=p=>[p[0]+X*f,p[1]+(by-ay)*f/L,p[2]+Z*f];brokenSlab(P,N,T,V,tileOf,go(a),go(b),S,wide,thick,seed+n*17);};
   // the two that lean, the one across behind them, and one that slid down
   const side=Math.sign(-o.lean||1);put(at(-w*1.62,-H*1.02,2.4),at(top-w*.34,H*1.02,2.9),3.6,2.5,3);put(at(w*1.58,-H*1.00,3.0),at(top+w*.44,H*.80,3.3),3.4,2.3,8);put(at(-w*.72,H*1.02,3.4),at(w*.95,H*1.30,3.9),3.8,1.9,12);put(at(w*.80*side,-H*.80,1.0),at(w*1.42*side,-H*.42,1.7),1.7,1.05,15);put(at(-w*1.05*side,-H*.84,.7),at(-w*1.62*side,-H*.58,1.0),1.3,.80,19);
   for(let i=0;i<7;i++){const s=(noise(i*2.7,n*3+1,4)-.5)*w*1.9,v=1.2+2.6*noise(i*1.9,n+7,2),z=.28+.55*noise(i*3.3,n*2,6);put(at(s-z*.7,-H*.66+z*.12,v),at(s+z*.7,-H*.64+z*.2,v+z*.4),z*1.1,z*.62,30+i*4.1);}

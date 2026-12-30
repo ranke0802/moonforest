@@ -74,7 +74,8 @@ export const SHRINE=F({x:-3.4,z:10.8,topY:3.7});
 export const PLATFORM_SHORE=F({x:12.4,y:1.2,z:-1.2});
 // ----- light and air of the old modules, at the new places
 const beam=h=>({low:[h.to.x,h.to.y-.4,h.to.z],high:[h.x,31.5,h.z],below:h.r*2.1,above:h.r*1.75});
-export const SHAFT_ENDS=F(HOLES.map(beam).map(F));
+// (and the light that comes in slantwise where one sees out: the moon through the mouth, the first sun through the gap; warm: gold instead of blue)
+export const SHAFT_ENDS=F([...HOLES.map(beam),{low:[36.0,13.6,43.8],high:[45.6,21.4,58.6],below:5.4,above:4.8},{low:[55.8,10.0,-30.2],high:[61.3,17.4,-12.6],below:5.2,above:4.4,warm:1}].map(F));
 // The same as cones [middle x y z, width above and below, length, lean about x and z], where the new look is off.
 export const SHAFT_CONES=F(HOLES.map(h=>{const b=beam(h),d=[0,1,2].map(i=>b.high[i]-b.low[i]),l=Math.hypot(...d);return F([(b.low[0]+b.high[0])/2,(b.low[1]+b.high[1])/2,(b.low[2]+b.high[2])/2,b.above,b.below,l,Math.atan2(d[2],d[1]),-Math.atan2(d[0],Math.hypot(d[1],d[2]))]);}));
 export const MIST=F([[-13,.35,9.5,9,.55],[-3,.32,11.5,10,.6],[8,.34,10,9.5,.6],[20,.32,9.8,11,.62],[32,.35,9.8,10,.6],[41,.4,8.6,7,.55],[-17.6,.5,9.4,4.5,.8],...STEPS.map(s=>[s[0],.05,s[1],Math.max(s[2],s[3])*2.1,-.34])].map(F));

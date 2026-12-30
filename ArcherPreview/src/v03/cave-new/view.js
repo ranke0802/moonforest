@@ -15,7 +15,8 @@ import {SubMesh} from '@babylonjs/core/Meshes/subMesh.js';
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
-import {groundArt,gather} from '../look/ground-art.js';
+import {groundArt,gather,releaseGroundArt} from '../look/ground-art.js';
+import {lookOn} from '../look/options.js';
 import {LOOK_FILES} from '../look/files.js';
 import {STONE_PAINT_GLSL,TINT_SCALE,TONES} from './paint.js';
 import {newCave,prepareNewCave,inspectNewCave} from './ready.js';
@@ -24,22 +25,38 @@ import {lights} from './light.js';
 import {BARS,OUTLETS} from './plan.js';
 import {stonesGeometry,barGeometry} from './gems.js';
 
-const none=new WeakMap();
-// One grey texel for the moment before the land's pictures are there: a sampler of this kind must never be empty. (Tests run on an engine that paints nothing: none there.)
-function plainArt(scene){let t=none.get(scene);if(!t){if(!scene.getEngine()._gl)return null;t=new RawTexture2DArray(new Uint8Array([140,0,128,128]),1,1,1,Constants.TEXTUREFORMAT_RGBA,scene,false,false,Constants.TEXTURE_NEAREST_SAMPLINGMODE);t.name='cave-new-plain';none.set(scene,t);scene.onDisposeObservable.addOnce(()=>none.delete(scene));}return t;}
-const ROCK=new URL('./files/cave-rock.webp',import.meta.url).href; // (beside the cave's own code: nobody fetches it who does not enter)
-// The cave's own stone (files/cave-rock.webp): four grey quarters put together to one picture of tone, openness and slope, as ground-art.js does it for the grounds. One a scene; plain grey until it has come.
-const stones=new WeakMap();
-function rockArt(scene){
- let t=stones.get(scene);if(t)return t;const n=512,grey=new Uint8Array([143,255,128,128]);t=RawTexture.CreateRGBATexture(grey,1,1,scene,false,false,Texture.NEAREST_SAMPLINGMODE);t.name='cave-rock-plain';stones.set(scene,t);scene.onDisposeObservable.addOnce(()=>stones.delete(scene));
- const doc=globalThis.document;if(!scene.getEngine()._gl||!doc?.createElement)return t;
- (async()=>{const image=new (doc.defaultView??globalThis).Image();image.decoding='async';image.src=globalThis.__lookBytes?.('cave-rock.webp')?URL.createObjectURL(new Blob([globalThis.__lookBytes('cave-rock.webp')])):ROCK;await image.decode();
-  const canvas=doc.createElement('canvas');canvas.width=canvas.height=2*n;const pen=canvas.getContext('2d',{willReadFrequently:true});pen.drawImage(image,0,0);const all=gather(pen.getImageData(0,0,2*n,2*n).data,n,new Uint8Array(n*n*4));canvas.width=canvas.height=0;
-  if(scene.isDisposed||stones.get(scene)!==t)return;const own=RawTexture.CreateRGBATexture(all,n,n,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);own.name='cave-rock';own.wrapU=own.wrapV=Texture.WRAP_ADDRESSMODE;own.anisotropicFilteringLevel=4;own.gammaSpace=false;stones.set(scene,own); // (the grey texel stays: the rock's material holds it, and with a texture that is gone it would never be ready: the cave stood at 116 of 117 on the author's PC, 2026-12-30)
- })().catch(error=>console.warn('[MoonForest 0.4] the stone of the cave did not come',error));
- return t;
+// ----- the pictures the stone is painted with. Who holds what, and for how long (tests/v04-cave-new-start.test.js goes through all of it with pictures that come early, late and never):
+//  - one texel each for the moment before a picture is there. They live as long as the scene and are NEVER disposed before it: the rock's material holds them from its first moment, and a material that holds a
+//    texture which is gone is never ready (2026-12-30: the cave stood at 116 of 117 on the author's PC);
+//  - the cave's own stone (files/cave-rock.webp): one a scene, kept from visit to visit; asked for when one enters, once a visit, and again on the next one if it did not come;
+//  - the land's grounds (look/ground-art.js): theirs, not ours. They may be let go of while one stands here (the look switched off): then they are asked for again, once; if they failed, not before the next visit.
+// Each frame says anew which of them the paint reads (onBind, bindForSubMesh); nothing here keeps a texture that somebody else may take away.
+const pictures=new WeakMap();
+function picturesOf(scene){
+ let p=pictures.get(scene);if(p)return p;const real=!!scene.getEngine()._gl;
+ // (Tests run on an engine that paints nothing: no array of layers there.)
+ const layer=real?new RawTexture2DArray(new Uint8Array([140,0,128,128]),1,1,1,Constants.TEXTUREFORMAT_RGBA,scene,false,false,Constants.TEXTURE_NEAREST_SAMPLINGMODE):null,grey=RawTexture.CreateRGBATexture(new Uint8Array([143,255,128,128]),1,1,scene,false,false,Texture.NEAREST_SAMPLINGMODE);
+ if(layer)layer.name='cave-new-plain';grey.name='cave-rock-plain';p={real,layer,grey,rock:null,asked:false,land:null,landDone:false};pictures.set(scene,p);scene.onDisposeObservable.addOnce(()=>pictures.delete(scene));return p;
 }
-const artOf=scene=>groundArt({scene,asset:name=>LOOK_FILES[name]});
+const ROCK=new URL('./files/cave-rock.webp',import.meta.url).href; // (beside the cave's own code: nobody fetches it who does not enter)
+// Four grey quarters put together to one picture of tone, openness and slope, as ground-art.js does it for the grounds.
+function askForRock(scene){
+ const p=picturesOf(scene),doc=globalThis.document;if(p.rock||p.asked||!p.real||!doc?.createElement)return;p.asked=true;const n=512;
+ (async()=>{
+  const image=new (doc.defaultView??globalThis).Image(),own=globalThis.__lookBytes?.('cave-rock.webp'),url=own?URL.createObjectURL(new Blob([own])):null;image.decoding='async';image.src=url??ROCK;try{await image.decode();}finally{if(url)URL.revokeObjectURL(url);}
+  if(scene.isDisposed)return;const canvas=doc.createElement('canvas');canvas.width=canvas.height=2*n;const pen=canvas.getContext('2d',{willReadFrequently:true});pen.drawImage(image,0,0);const all=gather(pen.getImageData(0,0,2*n,2*n).data,n,new Uint8Array(n*n*4));canvas.width=canvas.height=0;
+  const t=RawTexture.CreateRGBATexture(all,n,n,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);t.name='cave-rock';t.wrapU=t.wrapV=Texture.WRAP_ADDRESSMODE;t.anisotropicFilteringLevel=4;t.gammaSpace=false;p.rock=t;
+ })().catch(error=>console.warn('[MoonForest 0.4] the stone of the cave did not come',error));
+}
+function askForLand(scene){const p=picturesOf(scene);if(!p.real||!globalThis.document?.createElement)return;p.landDone=false;const art=p.land=groundArt({scene,asset:name=>LOOK_FILES[name]}),done=()=>{if(p.land===art)p.landDone=true;};art.promise.then(done,done);}
+/** Whoever enters: what has not come so far is asked for once more. */
+function enterPictures(scene){const p=picturesOf(scene);if(!p.rock)p.asked=false;askForRock(scene);if(!p.land||p.landDone&&!p.land.ready)askForLand(scene);}
+/** What the paint reads now, in `out`: {layers, rock, whole}. */
+function picturesNow(scene,out){
+ const p=picturesOf(scene),land=p.land;if(land&&p.landDone&&!land.ready&&!land.failed)askForLand(scene);// let go of by its owner (the look was switched off), not failed: once more
+ const there=!!(land?.ready&&land.layers?.getInternalTexture()),own=p.rock?.getInternalTexture()?p.rock:null;out.layers=there?land.layers:p.layer;out.rock=own??p.grey;out.whole=there&&own?1:0;return out;
+}
+const beat={t:0};// seconds of the visit, for water that runs in the paint
 const lampOf=(world,out)=>{const p=world.caveFog?.playerView,on=p?.w>0?1:0;out[0]=p?.x??0;out[1]=p?.y??0;out[2]=p?.z??0;out[3]=on;return out;};
 
 // ----- the floor: the ground mesh every map has, but only where one walks
@@ -50,12 +67,12 @@ export function createCaveGround(scene,terrain){
 }
 const wear=(mesh,coat)=>{const engine=mesh.getEngine();for(const [name,data] of [['caveLight',coat.light],['caveKind',coat.kind],['caveTint',coat.tint],['caveWay',coat.way]])mesh.setVerticesBuffer(new VertexBuffer(engine,data,name,{updatable:false,size:4,type:VertexBuffer.UNSIGNED_BYTE,normalized:true}));};
 class CaveFloorPaint extends MaterialPluginBase{
- constructor(material,world){super(material,'CaveNewFloor',330,{MOONFOREST_CAVE_NEW:true},true,true);this.doNotSerialize=true;this.world=world;this.lamp=[0,0,0,0];this.active=true;}
+ constructor(material,world){super(material,'CaveNewFloor',330,{MOONFOREST_CAVE_NEW:true},true,true);this.doNotSerialize=true;this.world=world;this.lamp=[0,0,0,0];this.now={};this.active=true;}
  getClassName(){return 'MoonforestCaveFloorPaint';}
  getAttributes(attributes){attributes.push('caveLight','caveKind','caveTint','caveWay');}
  getSamplers(samplers){samplers.push('caveStoneArt','caveRockArt');}
- getUniforms(){return {ubo:[{name:'caveLamp',size:4,type:'vec4'},{name:'caveArt',size:1,type:'float'}],fragment:'uniform vec4 caveLamp;uniform float caveArt;'};}
- bindForSubMesh(buffer){const scene=this._material.getScene(),art=artOf(scene),l=lampOf(this.world,this.lamp);buffer.updateFloat4('caveLamp',l[0],l[1],l[2],l[3]);buffer.updateFloat('caveArt',art.ready&&rockArt(scene).isReady()?1:0);buffer.setTexture('caveStoneArt',art.ready?art.layers:plainArt(scene));buffer.setTexture('caveRockArt',rockArt(scene));}
+ getUniforms(){return {ubo:[{name:'caveLamp',size:4,type:'vec4'},{name:'caveArt',size:1,type:'float'},{name:'caveTime',size:1,type:'float'}],fragment:'uniform vec4 caveLamp;uniform float caveArt;uniform float caveTime;'};}
+ bindForSubMesh(buffer){const now=picturesNow(this._material.getScene(),this.now),l=lampOf(this.world,this.lamp);buffer.updateFloat4('caveLamp',l[0],l[1],l[2],l[3]);buffer.updateFloat('caveArt',now.whole);buffer.updateFloat('caveTime',beat.t);buffer.setTexture('caveStoneArt',now.layers);buffer.setTexture('caveRockArt',now.rock);}
  getCustomCode(type){
   if(type==='vertex')return {CUSTOM_VERTEX_DEFINITIONS:'attribute vec4 caveLight;attribute vec4 caveKind;attribute vec4 caveTint;attribute vec4 caveWay;varying vec4 vCaveLight;varying vec4 vCaveKind;varying vec4 vCaveTint;varying vec4 vCaveWay;',CUSTOM_VERTEX_MAIN_END:`vCaveLight=caveLight;vCaveKind=caveKind;vCaveTint=vec4(caveTint.rgb*${(1/TINT_SCALE).toFixed(4)},caveTint.a);vCaveWay=vec4(caveWay.xyz*2.-1.,caveWay.w);`};
   return {CUSTOM_FRAGMENT_DEFINITIONS:'precision highp sampler2DArray;varying vec4 vCaveLight;varying vec4 vCaveKind;varying vec4 vCaveTint;varying vec4 vCaveWay;'+STONE_PAINT_GLSL,
@@ -80,13 +97,14 @@ uniform mat4 world,viewProjection;varying vec3 vP;varying vec3 vN;varying vec4 v
 void main(){vec4 at=world*vec4(position,1.);vP=at.xyz;vN=mat3(world)*normal;vL=caveLight;vK=caveKind;vT=vec4(caveTint.rgb*${(1/TINT_SCALE).toFixed(4)},caveTint.a);vW=vec4(caveWay.xyz*2.-1.,caveWay.w);gl_Position=viewProjection*at;}`;
 const ROCK_FRAGMENT=`precision highp float;precision highp sampler2DArray;
 varying vec3 vP;varying vec3 vN;varying vec4 vL;varying vec4 vK;varying vec4 vT;varying vec4 vW;
-uniform vec3 eye;uniform vec4 caveLamp;uniform float caveArt;
+uniform vec3 eye;uniform vec4 caveLamp;uniform float caveArt,caveTime;
 ${STONE_PAINT_GLSL}
 void main(){gl_FragColor=vec4(caveStonePaint(vP,vN,vL,vK,vT,vW,eye,caveLamp,1.),1.);}`;
 export function createRockMaterial(scene,world){
- const material=new ShaderMaterial('cave-new-rock',scene,{vertexSource:ROCK_VERTEX,fragmentSource:ROCK_FRAGMENT},{attributes:['position','normal','caveLight','caveKind','caveTint','caveWay'],uniforms:['world','viewProjection','eye','caveLamp','caveArt'],samplers:['caveStoneArt','caveRockArt']}),lamp=[0,0,0,0];
- const plain=plainArt(scene);if(plain){material.setTexture('caveStoneArt',plain);material.setTexture('caveRockArt',rockArt(scene));}material.setFloat('caveArt',0);
- material.onBindObservable.add(()=>{const e=material.getEffect();if(!e)return;const art=artOf(scene),l=lampOf(world,lamp),c=(world.camera??scene.activeCamera).globalPosition;e.setVector3('eye',c);e.setFloat4('caveLamp',l[0],l[1],l[2],l[3]);const own=rockArt(scene);e.setFloat('caveArt',art.ready&&own.isReady()?1:0);e.setTexture('caveStoneArt',art.ready?art.layers:plainArt(scene));e.setTexture('caveRockArt',own);});
+ const material=new ShaderMaterial('cave-new-rock',scene,{vertexSource:ROCK_VERTEX,fragmentSource:ROCK_FRAGMENT},{attributes:['position','normal','caveLight','caveKind','caveTint','caveWay'],uniforms:['world','viewProjection','eye','caveLamp','caveArt','caveTime'],samplers:['caveStoneArt','caveRockArt']}),lamp=[0,0,0,0],now={},own=picturesOf(scene);
+ // (the material itself holds the two single texels only, which nobody takes away: so it is ready as soon as its program is, whatever the pictures do)
+ if(own.real){material.setTexture('caveStoneArt',own.layer);material.setTexture('caveRockArt',own.grey);}material.setFloat('caveArt',0);
+ material.onBindObservable.add(()=>{const e=material.getEffect();if(!e)return;picturesNow(scene,now);const l=lampOf(world,lamp),c=(world.camera??scene.activeCamera).globalPosition;e.setVector3('eye',c);e.setFloat4('caveLamp',l[0],l[1],l[2],l[3]);e.setFloat('caveTime',beat.t);e.setFloat('caveArt',now.whole);if(own.real)e.setTexture('caveStoneArt',now.layers);e.setTexture('caveRockArt',now.rock);});
  return material;
 }
 function rockMesh(scene,world,rock,material){
@@ -178,7 +196,7 @@ function shutThings(scene,world,rockMaterial,gemsMaterial,made){
 // ----- one visit
 /** style: how loaded models join the cave's light (witch-cave-surfaces.js), water: its sheets; both as the old atmosphere has them. */
 export function installNewCave(world,{style,water,paint,glows=[],supports=null,facing=()=>{}}){
- const scene=world.scene,material=createRockMaterial(scene,world),gemsMaterial=createGemMaterial(scene,world);const open=outside(scene);let mesh=null,stones=null,things=null,gone=false,hidden=false;const doors=new Map();
+ const scene=world.scene;enterPictures(scene);const material=createRockMaterial(scene,world),gemsMaterial=createGemMaterial(scene,world);const open=outside(scene);let mesh=null,stones=null,things=null,gone=false,hidden=false;const doors=new Map();
  scene.clearColor=new Color4(.012,.020,.050,1);
  const meshes=()=>[mesh,stones,open.mesh].filter(m=>m&&!m.isDisposed()),still=()=>{for(const id of ['dawn',...BARS.map(b=>b.id)])for(const [m,seen] of things?.seen(id)??[])m.setEnabled(seen&&!hidden);};
  const dress=made=>{
@@ -194,8 +212,8 @@ export function installNewCave(world,{style,water,paint,glows=[],supports=null,f
   shut:{set(id,k){k=Math.max(0,Math.min(1,k));if(doors.get(id)===k)return;doors.set(id,k);if(things){things.pose(id,k);for(const [m,seen] of things.seen(id))m.setEnabled(seen&&!hidden);}},get:id=>doors.get(id)??0},
   setDomainHidden(next){next=next===true;if(next===hidden)return;hidden=next;water.setEnabled(!next);for(const m of meshes())m.setEnabled(!next);still();for(const g of glows)g.setEnabled(!next);if(supports?.mesh&&!supports.mesh.isDisposed?.())supports.mesh.setEnabled(!next);},
   activateLaboratoryGeometry:()=>false,
-  tick(time){if(hidden)return;clock=time;gemsMaterial.setFloat('time',clock);open.material.setFloat('time',clock);water.tick(time);const m=world.camera.getWorldMatrix().m;right.set(m[0],m[1],m[2]);up.set(m[4],m[5],m[6]);facing(right,up);},
+  tick(time){if(hidden)return;clock=beat.t=time;gemsMaterial.setFloat('time',clock);open.material.setFloat('time',clock);water.tick(time);const m=world.camera.getWorldMatrix().m;right.set(m[0],m[1],m[2]);up.set(m[4],m[5],m[6]);facing(right,up);},
   inspect:()=>({...style.inspect(),paintedLight:paint.inspect(),newCave:inspectNewCave(),domainHidden:hidden}),
-  dispose(){if(gone)return;gone=true;mesh?.dispose();stones?.dispose();things?.dispose();open.mesh.dispose();open.material.dispose();material.dispose();gemsMaterial.dispose();for(const g of glows)g.dispose();supports?.dispose?.();style.dispose();water.dispose();paint.dispose();},
+  dispose(){if(gone)return;gone=true;mesh?.dispose();stones?.dispose();things?.dispose();open.mesh.dispose();open.material.dispose();material.dispose();gemsMaterial.dispose();for(const g of glows)g.dispose();supports?.dispose?.();style.dispose();water.dispose();paint.dispose();if(!lookOn())releaseGroundArt(scene);/* (with the look off nobody else would) */},
  };
 }

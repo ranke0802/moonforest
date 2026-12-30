@@ -23,7 +23,7 @@ export function zonesAt(x,z,out={}){
 }
 export const zoneAt=(x,z)=>zonesAt(x,z).zone;
 /** floor: this is the ground one walks on. wood: {from, to}: the vertices that are roots. */
-export function* growSkin({positions,normals,indices,wood=null,shade=null,own=0,columns=null,things=null,steps=null},{floor=false}={}){
+export function* growSkin({positions,normals,indices,wood=null,shade=null,own=0,columns=null,stones=null,things=null,ferns=null,steps=null},{floor=false}={}){
  const n=positions.length/3,light=new Uint8Array(n*4),kind=new Uint8Array(n*4),tint=new Uint8Array(n*4),way=new Uint8Array(n*4),Z={},mid=new Float32Array(n*3),count=new Uint16Array(n),c={},rgb=[0,0,0,0,0,0],g=fields();
  for(let i=0;i<indices.length;i+=3)for(let k=0;k<3;k++){const a=indices[i+k]*3,b=indices[i+(k+1)%3];mid[b*3]+=positions[a];mid[b*3+1]+=positions[a+1];mid[b*3+2]+=positions[a+2];count[b]++;}
  yield 0;
@@ -38,12 +38,15 @@ export function* growSkin({positions,normals,indices,wood=null,shade=null,own=0,
   lightAt(x,y,z,nx,ny,nz,rgb);for(let k=0;k<3;k++)light[q+k]=byte(Math.sqrt(rgb[k]*(.35+.65*open)));light[q+3]=byte(open);for(let k=0;k<3;k++)way[q+k]=byte(.5+.5*rgb[3+k]);way[q+3]=own&&i>=own&&i<(columns?.to??Infinity)?255:steps!==null&&i>=steps?50:0;
   const lake=at(g.lake,x,z),low=lake<4?smooth(3.2,.3,y)*smooth(4,.5,lake):0,brook=Math.sqrt((x-BROOK.line[2][0])**2+(z-BROOK.line[2][1])**2)<18?smooth(5,1.5,y-h)*.5:0;zonesAt(x,z,Z);
   // (down the right side of the moonlight stair a little water runs)
-  const down=z<-.4&&z>-15&&x>30&&x<37?smooth(1.15,.35,Math.abs(x-33.9-.35*Math.sin(z*.8))):0,flat=smooth(.55,.85,ny),gravel=flat*Math.max(smooth(-2.3,-.1,d)*.86,lake<3.2?smooth(3.2,.2,lake)*.8:0,brook?smooth(3.4,1.1,brookAt(x,z)?.d??9)*.8:0),leaves=flat*Math.max(smooth(18,5,Math.hypot(x-40.6,z-49.6)),smooth(9,2.5,Math.hypot(x-57,z+26.4))*.7);
+  const down=z<4.4&&z>-16&&x>31&&x<38?smooth(1.35,.45,Math.abs(x-34.5-.30*Math.sin(z*.8))):0,flat=smooth(.55,.85,ny),gravel=flat*Math.max(smooth(-2.3,-.1,d)*.86,lake<3.2?smooth(3.2,.2,lake)*.8:0,brook?smooth(3.4,1.1,brookAt(x,z)?.d??9)*.8:0),leaves=flat*Math.max(smooth(18,5,Math.hypot(x-40.6,z-49.6)),smooth(9,2.5,Math.hypot(x-57,z+26.4))*.7);
   kind[q]=byte(Math.max(low,brook,Z.wet,down));kind[q+1]=byte(smooth(.15,.75,ny)*Z.moss);kind[q+2]=byte(lies);kind[q+3]=byte(down?0:gravel);
   tint[q]=byte(Z.r*TINT_SCALE);tint[q+1]=byte(Z.g*TINT_SCALE);tint[q+2]=byte(Z.b*TINT_SCALE);tint[q+3]=byte(down?0:leaves);
   if(wood&&i>=wood.from&&i<wood.to){kind[q]=70;kind[q+1]=ny>.4?90:0;kind[q+2]=0;kind[q+3]=0;tint[q+3]=0;way[q+3]=0;for(let k=0;k<3;k++)tint[q+k]=byte(TONES.stone[8][k]*TINT_SCALE);}
   // what people made has its own colour and no beds in it
-  if(things&&i>=things.from){const o3=(i-things.from)*3;for(let k=0;k<3;k++)tint[q+k]=byte(things.tint[o3+k]*TINT_SCALE*.5);tint[q+3]=0;kind[q]=kind[q+1]=kind[q+2]=kind[q+3]=0;way[q+3]=128;}
+  // (loose stones: no gravel is painted on them)
+  if(stones&&i>=stones.from&&i<stones.to){kind[q+2]=0;kind[q+3]=0;tint[q+3]=0;}
+  const own3=things&&i>=things.from&&i<things.to?things:ferns&&i>=ferns.from?ferns:null;
+  if(own3){const o3=(i-own3.from)*3;for(let k=0;k<3;k++)tint[q+k]=byte(own3.tint[o3+k]*TINT_SCALE*.5);tint[q+3]=0;kind[q]=kind[q+1]=kind[q+2]=kind[q+3]=0;way[q+3]=128;}
   if(i%700===699)yield i/n;
  }
  return {light,kind,tint,way};
