@@ -28,7 +28,7 @@ async function coachman(t){
 test('the head is the approved one: every triangle of the face, no chin of another face on it, its own word among the materials that stay whole near by',async t=>{
  const bytes=readFileSync(fileURLToPath(DIRECT_CAST.driver.url)),json=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)));
  assert.deepEqual(json.materials.map(m=>m.name.replace(/^tripo.*/,'body')),['body','driver-head']);assert.equal(CHINS.driver,undefined);assert.equal(CAST_FACES.driver.painted,true);
- assert.match(readFileSync(new URL('../src/v03/cast-lighter.js',import.meta.url),'utf8'),/\(elena\|joachim\|youth\|driver\)-head/);
+ assert.match(readFileSync(new URL('../src/v03/cast-lighter.js',import.meta.url),'utf8'),/\(elena\|joachim\|youth\|driver(?:\|\w+)*\)-head/);
  const {head}=await coachman(t),p=head.getVerticesData('position'),index=head.getIndices();assert.ok(index.length/3>=27000,'triangles '+index.length/3);
  let top=-1,chin=9,wide=0;for(let i=0;i<p.length;i+=3){top=Math.max(top,p[i+1]);wide=Math.max(wide,Math.abs(p[i]));if(p[i+2]>.095&&p[i+1]>1.42)chin=Math.min(chin,p[i+1]);}
  assert.ok(Math.abs(top-1.7272)<.002&&Math.abs(chin-1.449)<.006,'hat '+top+' chin '+chin);assert.ok(wide<.17);
