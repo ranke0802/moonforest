@@ -7,30 +7,34 @@ import {loadOwnedModel} from '../../owned-model.js';
 import {loadPropModel} from '../../prop-models.js';
 import {wristThere} from './wrist-there.js';
 import {crack,ease,frameOf,halve,handOf,handTurner,lyingHead,softLights} from './act4a-parts.js';
+import {createClasp} from './act4a-clasp.js';
 
 const VIOLET=Object.freeze([.40,.24,.84]),PALE=Object.freeze([.74,.58,1]);
 // The turn of her head to the voice, in radians, and how long she takes for it; where the light lies: right, ahead (data/chapter2/stage-act4a.js bargain).
 const HEARS=Object.freeze({turn:.82,wait:.9,takes:1.5}),LIGHT=Object.freeze({at:Object.freeze([-.62,.62]),comes:2.6});
-// Her hand in Vivian's, palm on palm, the fingers of each toward the other's wrist: from that wrist, metres along its fingers and out of its palm. The hand is taken; so many seconds later she is
-// half up, and then she stands.
-const TAKES=Object.freeze({along:.170,out:.031,drawn:2.3,stands:1.5}),CLASPED=new Set(['takeHand','drawn','raised']);
+// Her hand in Vivian's (act4a-clasp.js), in seconds: it comes over the finger tips (from: metres back along them, and over them) and is there after `comes`, then both of them close; so long after
+// the shot began she is half up, and then she stands.
+const TAKES=Object.freeze({from:Object.freeze([.060,.045]),comes:1.1,closes:.5,drawn:2.6,stands:1.5}),CLASPED=new Set(['takeHand','drawn','raised']);
 // Her left hand on the half of the emblem under her chin: the wrist from the root of the neck, metres toward the head, out of the breast, to her left; the lowest point of the half likewise, and its turn.
 const FOLDED=Object.freeze([-.188,.172,.128]),HELD=Object.freeze({at:Object.freeze([-.190,.139,-.014]),turn:.16});
 const UP=Object.freeze(new Vector3(0,1,0));
 export default function make(stage,set){
- const at=frameOf(set,stage.height),head=lyingHead(),hand={left:new Vector3()},fold={left:new Vector3()},hers=handOf(),turnHand=handTurner(),f=new Vector3(),t=new Vector3(),palm=new Vector3(),controller=new AbortController();let emblem=null,closed=false;const half=[]/* with its outline */,turned=new Quaternion(),place=new Vector3();let light=null,time=0,lit=0,want=0,burns=0,flame=0,name='',up=false,vivian=null;
+ const at=frameOf(set,stage.height),head=lyingHead(),hand={left:new Vector3()},fold={left:new Vector3()},hers=handOf(),turnHand=handTurner(),hold=createClasp(),f=new Vector3(),t=new Vector3(),palm=new Vector3(),controller=new AbortController();let emblem=null,gone=false;const half=[]/* with its outline */,turned=new Quaternion(),place=new Vector3();let light=null,time=0,lit=0,want=0,burns=0,flame=0,name='',up=false,vivian=null;
  // Where her wrist belongs while her hand lies in the one that is held out to her.
- function lent(out){if(!hers.read(stage.people.get('v')?.rig,'Right'))return false;const {at:w,fingers:a,palm:n}=hers;out.set(w.x+a.x*TAKES.along+n.x*TAKES.out,w.y+a.y*TAKES.along+n.y*TAKES.out,w.z+a.z*TAKES.along+n.z*TAKES.out);return true;}
+ const lent=out=>{if(!hers.read(stage.people.get('v')?.rig,'Right'))return false;hold.lies(hers,out);return true;};
+ // How far her hand has come, and how far the two are closed: in the shot in which it is taken; in every later one they hold each other.
+ const come=()=>name==='hands'?ease(stage.age/TAKES.comes):1,closed=()=>name==='hands'?ease((stage.age-TAKES.comes)/TAKES.closes):1;
+ const comes=out=>{const k=1-come();if(k>0){hers.fingers.scaleAndAddToRef(TAKES.from[0]*k,out);hers.palm.scaleAndAddToRef(TAKES.from[1]*k,out);}};
  // Vivian is posed last of all (stage-villager.js): only then is it known where her hand is in this frame, and hers is laid into it.
  function clasp(){
-  const e=stage.people.get('e');if(!e?.rig||!CLASPED.has(e.pose)||stage.veiled?.('v')||!lent(hand.left))return;
-  wristThere(e.rig,'Left',hand.left,.3);f.copyFrom(hers.fingers).scaleInPlace(-1);t.copyFrom(hers.thumb).scaleInPlace(-1);turnHand(e.rig,'Left',f,t);
+  const e=stage.people.get('e'),v=stage.people.get('v'),held=!!e?.rig&&CLASPED.has(e.pose)&&!stage.veiled?.('v');hold.close(v?.rig,held?closed():0,held&&name==='hands');if(!held||!lent(hand.left))return;
+  comes(hand.left);wristThere(e.rig,'Left',hand.left,.3);hold.lies(hers,null,f,t);turnHand(e.rig,'Left',f,t);hold.curl(e.rig,closed());
  }
  return {
   async prepare(){
    light=softLights(stage.scene,'v04-woods-light',4);
    await Promise.all([light.settled,loadPropModel(stage.scene,'holy-emblem',{signal:controller.signal,load:(...a)=>loadOwnedModel(...a).then(asset=>halve(asset,crack))}).then(model=>{
-    if(closed){model.dispose();return;}emblem=model;for(const mesh of model.meshes){if(!mesh.getTotalVertices?.())continue;mesh.parent=null;mesh.isPickable=false;mesh.setEnabled(false);if(/-half/.test(mesh.name)){half.push(mesh);mesh.position=place;mesh.rotationQuaternion=turned;}}
+    if(gone){model.dispose();return;}emblem=model;for(const mesh of model.meshes){if(!mesh.getTotalVertices?.())continue;mesh.parent=null;mesh.isPickable=false;mesh.setEnabled(false);if(/-half/.test(mesh.name)){half.push(mesh);mesh.position=place;mesh.rotationQuaternion=turned;}}
    }).catch(error=>{if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] the emblem in the picture',error);})]);
   },
   open(){time=lit=want=burns=flame=0;up=false;light?.show(true);},
@@ -40,7 +44,7 @@ export default function make(stage,set){
   reach(one){
    if(one.role!=='e')return null;
    if(one.pose==='lyingPray')return over(one.rig,FOLDED,fold.left)?fold:null;
-   return lent(hand.left)?hand:null;
+   if(!lent(hand.left))return null;comes(hand.left);return hand;
   },
   update(dt){
    head.undo();time+=dt;const v=stage.people.get('v')?.figure;if(v&&v!==vivian){vivian=v;v.over=clasp;}
@@ -59,7 +63,7 @@ export default function make(stage,set){
    else{const g=at(-.34,.30,.40);light.spot(2,0,-99,0,0,0,PALE,0);light.spot(3,g[0],g[1],g[2],.42,.36,VIOLET,.20*b);}
    light.send();
   },
-  close(){closed=true;controller.abort();if(vivian)vivian.over=null;vivian=null;head.undo();light?.dispose();emblem?.dispose();light=emblem=null;half.length=0;},
+  close(){gone=true;controller.abort();hold.dispose();if(vivian)vivian.over=null;vivian=null;head.undo();light?.dispose();emblem?.dispose();light=emblem=null;half.length=0;},
  };
  // A place on her breast, by the root of the neck; f: the way to her head.
  function over(rig,[u,h,l],out){

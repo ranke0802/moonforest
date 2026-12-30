@@ -1,4 +1,4 @@
-// The night over the miller's child and the morning after it (stage-act12.js `vigil`, act2.js c2-wake). One lamp on the table between two beds; the lens stands at the back wall and does not move, and
+// The night over the miller's child and the morning after it (stage-act12.js `fever`, act2.js c2-wake). One lamp on the table between two beds; the lens stands at the back wall and does not move, and
 // behind her, in the open front, the night goes by: she turns from the one bed to the other and back, he is there with her, is gone when the bell rings, and is back again. Then her face over the child, near, while the first grey of the morning comes up behind
 // her: the fever is down, and what was on her face goes. Then the sun comes in.
 // Later she wakes on her stool, his scarf over her shoulders; and he at the wall, asleep on his feet: his knees give, he is awake, sees her, and sleeps on.

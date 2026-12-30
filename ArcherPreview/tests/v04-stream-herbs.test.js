@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseHTML} from 'linkedom';
-import {Matrix,Vector3} from '@babylonjs/core';
+import {Matrix,NullEngine,Scene,TransformNode,Vector3} from '@babylonjs/core';
 import {createGreatPlainsV03Terrain} from '../src/great-plains-terrain.js';
 import {PLAINS_STREAM,PLAINS_TREASURE_ANCHORS,plainsObstacles,plainsRoadDistance} from '../src/great-plains-layout-base.js';
 import {plainsPlacements} from '../src/fixed-layouts.js';
@@ -73,7 +73,9 @@ test('the lens goes down along the water without a jump, over the ground, and en
 });
 test('they come near and the picture begins by itself; what they were saying is broken off; then they stand on the bank in the sun, and their horse with them',async t=>{
  quiet(t);const restore=useFrameClock(),g=createChapter2({at:'E25/stream'});t.after(()=>{g.dispose();restore();});const still=[],asked=[];let kept=0;
- Object.assign(g.sky,{holdHour(){},holdWeather(){},setAutoWeather:(weather,hours,how)=>asked.push([weather,how])});g.world.riding={active:true,phase:'mounted',stand:at=>still.push(at),unstand:()=>still.push(null),keep(){kept++;},leave(){this.active=false;this.phase='on-foot';}};
+ // They have ridden and run since E23 (party-lessons.js): no lesson stands before their talk.
+ g.title();g.api.save.journey.setItem(g.story.storeKey+':lessons',JSON.stringify({known:g.content.LESSONS.map(row=>row.id)}));g.resume();
+ Object.assign(g.sky,{holdHour(){},holdWeather(){},setAutoWeather:(weather,hours,how)=>asked.push([weather,how])});g.world.riding={active:true,phase:'mounted',stand:at=>still.push(at),unstand:()=>still.push(null),keep(at){kept++;assert.equal(at,undefined,'the one of the picture stays, no other is put there');this.phase='waiting';},leave(){this.active=false;this.phase='on-foot';}};
  await g.until(()=>g.party.ready);g.hero.position.x=20;g.hero.position.z=20;for(let i=0;i<120;i++){g.hero.position.x+=.15;await g.frames(1);}assert.equal(g.chat.id,'c2-herb-look');assert.equal(g.story.dialogueOpen,false);assert.equal(g.story.inspect().guide,'spot:stream');
  g.hero.position.x=STREAM.bank.x-10;g.hero.position.z=STREAM.bank.z;await g.frames(3);assert.equal(g.chat.active,false,'nobody talks on');assert.ok(await g.until(()=>g.story.dialogueOpen,600));
  assert.equal(g.director.set,'stream');assert.equal(g.world.riding.active,false);assert.ok(still.at(-1).drinks&&flat(still.at(-1),STREAM.horse)<.05);const sun=asked.find(([weather,how])=>weather==='clear'&&how.instant===false);assert.ok(sun&&sun[1].seconds>=3&&flat(sun[1].sun,STREAM.herbs[0])<1,'the clouds open over the plants');
@@ -95,12 +97,12 @@ test('a record from before there was the picture sees it once, if nothing is dug
 });
 // ----- the horse itself, without its model -----
 function stable(){
- const {document:doc}=parseHTML('<html lang="ko"><body><main id="app"><div class="top-actions"></div><button id="attack-button"></button></main></body></html>'),root=doc.getElementById('app'),slot=new Map([['v03:stable:horse','1']]);
+ const {document:doc}=parseHTML('<html lang="ko"><body><main id="app"><div class="top-actions"></div><button id="attack-button"></button></main></body></html>'),root=doc.getElementById('app'),slot=new Map([['v03:stable:horse','1']]),engine=new NullEngine(),scene=new Scene(engine);
  const nav=LANDS['the new land'],world={mapId:'great-plains',terrain:{heightAt:ground},navigation:nav},saddle={position:new Vector3(),rotation:new Vector3(),parent:{computeWorldMatrix:()=>Matrix.IdentityReadOnly},isDisposed:()=>false};
- const actor={position:{x:STREAM.bank.x,y:0,z:STREAM.bank.z},rotation:{y:1.5},metadata:{saddleOffset:saddle},getChildMeshes:()=>[]},made=[],mount=createPartyMount(),ally={x:STREAM.bank.x-1,z:STREAM.bank.z-1,yaw:1.5};
+ const actor={position:{x:STREAM.bank.x,y:0,z:STREAM.bank.z},rotation:{y:1.5},metadata:{saddleOffset:saddle},getChildMeshes:()=>[],getDescendants:()=>[]},made=[],mount=createPartyMount(),ally={x:STREAM.bank.x-1,z:STREAM.bank.z-1,yaw:1.5};
  const ride=createRidingHorse({root,world,player:()=>actor,partner:()=>mount.with({members:['elena','joachim'],active:'elena',ally}),storage:{getItem:k=>slot.get(k),setItem:(k,v)=>slot.set(k,v)},ridingAllowed:()=>true,forwardYaw:()=>0,tell(){},
-  pose:()=>({ready:true,hips:{computeWorldMatrix(){},get absolutePosition(){return new Vector3(0,1+saddle.position.y,0);}},apply(){}}),tack:()=>({saddle:null,reins:()=>{}}),
-  makeHorse:({wagon})=>{const horse={at:{x:wagon.x,z:wagon.z,yaw:wagon.yaw},ready:Promise.resolve({}),play(){},grazes:false,graze(on){horse.grazes=on;},saddleContactToRef(v){v.set(0,1.48,0);return true;},speed(){},place(x,z,yaw){horse.at={x,z,yaw};},dispose(){horse.gone=true;}};made.push(horse);return horse;}});
+  pose:()=>({ready:true,hips:{computeWorldMatrix(){},get absolutePosition(){return new Vector3(0,1+saddle.position.y,0);}},apply(){}}),
+  makeHorse:({wagon})=>{const body=new TransformNode('horse',scene),chest=new TransformNode('chest',scene);chest.parent=body;chest.position.y=1.2;body.position.set(wagon.x,ground(wagon.x,wagon.z),wagon.z);body.rotation.y=wagon.yaw;const horse={root:body,at:{x:wagon.x,z:wagon.z,yaw:wagon.yaw},ready:Promise.resolve({}),play(){},grazes:false,graze(on){horse.grazes=on;},saddleContactToRef(v){v.set(0,1.48,0);return true;},speed(){},place(x,z,yaw){horse.at={x,z,yaw};},dispose(){horse.gone=true;body.dispose();}};made.push(horse);return horse;}});
  ride.updateAvailability();const step=(seconds,each)=>{for(let i=0;i<seconds*30;i++){ride.afterMove({state:'idle'},0,1/30);each?.(i);}};return {ride,actor,ally,made,step,mount};
 }
 test('their horse grazes on the near bank for as long as they are across, and they come back to it on their own feet',async()=>{

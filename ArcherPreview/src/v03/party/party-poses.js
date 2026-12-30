@@ -177,6 +177,9 @@ export function createActorPose(root,{nodes=null,height=1.7,sole=.095,kept=true,
   for(let k=0;k<2;k++){const node=k?two:one;if(!node)continue;node.markAsDirty?.();Quaternion.RotationAxisToRef(flat,grip[k]*weight,turn);rotate(node,turn);}
   if(thumb){thumb.markAsDirty?.();Quaternion.RotationAxisToRef(V,grip[2]*weight,turn);rotate(thumb,turn);}
  }
+ // A way a hand points, between the last pose's and this one's (keeps).
+ const ways=[[0,0,0],[0,0,0],[0,0,0],[0,0,0]];
+ function between(was,to,k,i){if(!was||!to)return to;const out=ways[i],a=Math.sqrt(was[0]*was[0]+was[1]*was[1]+was[2]*was[2])||1,b=Math.sqrt(to[0]*to[0]+to[1]*to[1]+to[2]*to[2])||1;for(let c=0;c<3;c++)out[c]=was[c]/a*(1-k)+to[c]/b*k;return out;}
  // What of a direction is square to `along`, of length one; false when nothing is.
  function square(v){const d=v.x*along.x+v.y*along.y+v.z*along.z;v.x-=along.x*d;v.y-=along.y*d;v.z-=along.z*d;if(v.lengthSquared()<1e-8)return false;v.normalize();return true;}
  // Every joint any pose, the head's turn, the hands or the ground ask for.
@@ -218,11 +221,12 @@ export function createActorPose(root,{nodes=null,height=1.7,sole=.095,kept=true,
   get pose(){return now;},get left(){return left;},
   // The next pose; at once (a cut) or over a moment.
   set(pose,{cut=false}={}){if(pose===now)return;was=cut?null:now;now=pose;blend=cut?1:0;if(cut){lift=NaN;settle?.reset();}},
-  // firm 0..1: how far the hands are at what they reach for, whatever the pose does under them (party-gather.js); false: they come with the pose.
+  // keeps (of a pose): its hands were led before and go on being led (reach on both sides): the way they hold comes over from the last pose, and nothing is let go of in between.
+ // firm 0..1: how far the hands are at what they reach for, whatever the pose does under them (party-gather.js); false: they come with the pose.
   // look: a point in the world, or null (ahead). facing: the body's yaw. Returns how far the root must be raised above the
   // ground for the pose to rest on it (0 for a standing clip).
   apply(dt,{look=null,toward=null,down=0,facing=0,seconds=.45,reach=null,bow=null,cut=false,firm=false}={}){
-   const busy=!!(now?.reach||now?.given);blend=Math.min(1,blend+dt/Math.max(.01,now?.seconds??seconds));const k=blend*blend*(3-2*blend),grasps=firm===false?k:+firm;facingNow=facing;exhale();line?.freshen();
+   const busy=!!(now?.reach||now?.given);blend=Math.min(1,blend+dt/Math.max(.01,now?.seconds??seconds));const k=blend*blend*(3-2*blend),from=now?.keeps&&was?.reach&&reach&&blend<1?was:null,grasps=firm===false?from?1:k:+firm;facingNow=facing;exhale();line?.freshen();
    // The chest goes part of the way with the look; the chains then lay the spine's bones on their lines without undoing that.
    if(!now?.asleep&&Math.abs(trunk)>.002)for(let i=0;i<2;i++){Quaternion.RotationAxisToRef(axis,chestOf(trunk,busy)*.5,turn);rotate(waist[i],turn);}
    if(was&&blend<1)chainsOf(was)?.apply(now?.chains?1:1-k);else was=null;
@@ -245,7 +249,7 @@ export function createActorPose(root,{nodes=null,height=1.7,sole=.095,kept=true,
    if(reach){if(reach.left)bend(arms[0],reach.left,grasps);if(reach.right)bend(arms[1],reach.right,grasps);}
    settle?.collars(posed);
    if(reach&&settle){if(reach.left)bend(arms[0],reach.left,grasps);if(reach.right)bend(arms[1],reach.right,grasps);}
-   if(now?.points&&reach){if(now.points.left)point(0,now.points.left,grasps,now.thumbs?.left);if(now.points.right)point(1,now.points.right,grasps,now.thumbs?.right);if(now.grip){const g=now.grip,each=Array.isArray(g);if(reach.left&&(each||g.left))close(0,each?g:g.left,grasps);if(reach.right&&(each||g.right))close(1,each?g:g.right,grasps);}}
+   if(now?.points&&reach){if(now.points.left)point(0,between(from?.points?.left,now.points.left,k,0),grasps,between(from?.thumbs?.left,now.thumbs?.left,k,1));if(now.points.right)point(1,between(from?.points?.right,now.points.right,k,2),grasps,between(from?.thumbs?.right,now.thumbs?.right,k,3));if(now.grip){const g=now.grip,each=Array.isArray(g);if(reach.left&&(each||g.left))close(0,each?g:g.left,grasps);if(reach.right&&(each||g.right))close(1,each?g:g.right,grasps);}}
    if(settle){how.legs=!!(now?.rest||was?.rest);how.hands=now?.hands??null;how.from=was?.hands??null;how.blend=was?k:1;settle.apply(posed,how);}
    const need=now?.rest?contact.lift(sole*height/1.7):0;
    // sinks: a pose somebody falls into: the ground comes nearer with the pose, or the last ten centimetres are gone in one frame as it is done.

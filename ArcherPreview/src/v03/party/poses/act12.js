@@ -25,4 +25,8 @@ export const ACT12_POSES=Object.freeze({
  // On his feet, his back to the wall, his arms crossed, asleep; and the moment his knees give: a hand's breadth lower, his head up.
  wallDoze:Object.freeze({clip:'Idle_Stand',rest:'all',asleep:true,seconds:1.5,chains:L(back([1,-.20,0],[1,-.13,0],[1,.02,0],[.86,.52,.06]),legs([-1,.22,.10],[-1,.16,.01]),feet([-.16,1,.10]),limb('Left','arm',[-.92,.36,.30],[.16,.62,-.88]),limb('Right','arm',[-.90,.44,-.30],[.06,.72,.86])),hands:wrists([10,4,0])}),
  wallSlip:Object.freeze({clip:'Idle_Stand',rest:'all',seconds:.26,chains:L(back([1,-.17,0],[1,-.09,0],[1,.05,0],[1,.20,.02]),legs([-1,.52,.12],[-1,-.14,.01]),feet([-.16,1,.10]),limb('Left','arm',[-.92,.38,.32],[.12,.64,-.84]),limb('Right','arm',[-.90,.46,-.32],[.02,.74,.82])),hands:wrists([10,4,0])}),
+ // Up in the tower, fighting his sleep: as he sleeps there on her shoulder (party-poses.js sleep), legs and feet the same, but upright still, his hands on his knees and his head sinking; and then down on her shoulder,
+ // slowly: the same pose as `sleep`.
+ nodSit:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',asleep:true,eyes:.74,seconds:.9,chains:L(back([1,.10,.03],[1,.20,.05],[1,.30,.06],[1,.64,.08]),seated(.6,.28),feet([-.18,1,.14]),limb('Left','arm',[-1,.46,.60],[-.17,1,-.07]),limb('Right','arm',[-1,.92,-.50],[-.30,1,.02])),hands:wrists([62,20,0])}),
+ sleepLean:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',asleep:true,seconds:1.8,chains:L(back([1,.18,.28],[1,.32,.54],[1,.38,.68],[.85,.4,1]),seated(.6,.28),feet([-.18,1,.14]),limb('Left','arm',[-1,.85,.20],[-.22,1,-.07]),limb('Right','arm',[-1,.51,-.26],[-.18,1,-.06])),hands:wrists([62,20,0])}),
 });

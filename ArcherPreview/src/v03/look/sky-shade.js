@@ -18,6 +18,7 @@ import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
 import '@babylonjs/core/Engines/Extensions/engine.renderTarget.js';
 import {bare} from './sky-glsl.js';
+import {VISTA_GROUND,vistaNetHeight,vistaNetReady} from '../village-plains-vista.js';
 
 // What the game's models measure at scale 1, metres: wide, high, deep (public/assets/*.json: bounds and height). b: a box, r: a round body.
 const SOLID=Object.freeze({
@@ -71,20 +72,28 @@ const THIN=.15;   // a slim stem's shade is still seen: it ties the shade of the
 // On the way to the forest road the game turns the light, a little in every frame (plains-boundary-atmosphere.js). A dot of this picture is 28 cm wide: below one degree even the tip of the tallest tree's shade moves by no more than half of one.
 // So it is laid anew at every full degree, and once more when the light has come to rest; a turn asks only where each shade lies now, what stands there stays.
 const DEGREE=Math.cos(Math.PI/200),REST=.25;   // a little below one, so that two steps of half a degree are enough
+// From the village's gate one sees the plains (village-plains-vista.js): what stands there has its shade there as well, as on the plains themselves. The village's picture reaches BEYOND metres on past its northern edge (a dot of it is
+// 23 cm wide then, 28 on the plains), and from the edge on it alone holds, near by too: nothing out there throws a live shadow. (Author, 2026-12-30: the meadow behind the border lay in full sun under all its trees.)
+export const BEYOND=72,seesPlains=map=>map?.mapId==='village'&&(map.placements??[]).some(p=>p.villagePlainsOutskirts===true);
+const EDGE=VISTA_GROUND.minZ,netAt=(x,z)=>vistaNetHeight(x<-63.99?-63.99:x>63.98?63.98:x,z<EDGE?EDGE:z>EDGE+63.98?EDGE+63.98:z);
 export function createShade({scene,engine,map,light}){
  if(!(engine.webGLVersion>=2)||!map?.terrain?.heightAt)return null;
- const terrain=map.terrain,span=terrain.size??288,half=span/2,crowns=[],solids=[],dir=light.sun.toward,laid=new Vector3(),seen=new Vector3();let own=null,still=0,stale=true,due=false,ready=false,disposed=false,wait=0,count=0,known=-1,bareNow=0;
- // the height of the land, 16 bits in two bytes
- const G=Math.min(256,(terrain.subdivisions??160)+1),step=span/(G-1),px=new Uint8Array(G*G*4);let lo=Infinity,hi=-Infinity;const H=new Float32Array(G*G);
- for(let j=0;j<G;j++)for(let i=0;i<G;i++){const h=terrain.heightAt(-half+i*step,half-j*step);H[j*G+i]=h;if(h<lo)lo=h;if(h>hi)hi=h;}const range=Math.max(.01,hi-lo);
- for(let i=0;i<H.length;i++){const v=Math.round((H[i]-lo)/range*65535);px[i*4]=v>>8;px[i*4+1]=v&255;px[i*4+3]=255;}
+ const terrain=map.terrain,over=seesPlains(map)?BEYOND:0,own2=(terrain.size??288)/2,span=own2*2+over,half=span/2,south=-own2,north=south+span,crowns=[],solids=[],dir=light.sun.toward,laid=new Vector3(),seen=new Vector3();let own=null,still=0,stale=true,due=false,ready=false,disposed=false,wait=0,count=0,known=-1,bareNow=0;
+ // the height of the land, 16 bits in two bytes. Beyond the gate it is the net that is drawn there; that comes with the village's models, a moment after the map (asked once a second)
+ const G=Math.min(256,over?span+1:(terrain.subdivisions??160)+1),step=span/(G-1),px=new Uint8Array(G*G*4),H=new Float32Array(G*G);let lo=0,range=1,netIn=!over;
+ const heightAt=(x,z)=>{if(over&&z>EDGE){const h=netAt(x,z);return Number.isFinite(h)?h:terrain.heightAt(x,EDGE)??0;}return terrain.heightAt(x,z)??0;};
+ function survey(){
+  let hi=-Infinity;lo=Infinity;for(let j=0;j<G;j++)for(let i=0;i<G;i++){const h=heightAt(-half+i*step,north-j*step);H[j*G+i]=h;if(h<lo)lo=h;if(h>hi)hi=h;}range=Math.max(.01,hi-lo);
+  for(let i=0;i<H.length;i++){const v=Math.round((H[i]-lo)/range*65535);px[i*4]=v>>8;px[i*4+1]=v&255;px[i*4+3]=255;}netIn||=vistaNetReady();
+ }
+ survey();
  const heights=RawTexture.CreateRGBATexture(px,G,G,scene,false,false,Texture.NEAREST_SAMPLINGMODE);heights.name='look-heights';heights.wrapU=heights.wrapV=Texture.CLAMP_ADDRESSMODE;
  const target=new RenderTargetTexture('look-shade',SIZE,scene,{generateMipMaps:true,type:Constants.TEXTURETYPE_UNSIGNED_BYTE,format:Constants.TEXTUREFORMAT_RGBA,samplingMode:Texture.TRILINEAR_SAMPLINGMODE,generateDepthBuffer:false,generateStencilBuffer:false});
  target.renderList=[];target.clearColor=new Color4(1,1,1,1);target.wrapU=target.wrapV=Texture.CLAMP_ADDRESSMODE;target.anisotropicFilteringLevel=4;target.renderParticles=target.renderSprites=false;target.ignoreCameraViewport=true;
  const make=name=>{
   const mesh=new Mesh(name,scene),d=new VertexData();d.positions=[0,0,0,1,0,0,1,0,1,0,0,1];d.indices=[0,1,2,0,2,3];d.applyToMesh(mesh);mesh.isPickable=false;mesh.layerMask=0;mesh.alwaysSelectAsActiveMesh=true;mesh.doNotSyncBoundingInfo=true;mesh.thinInstanceSetBuffer('matrix',null,16);
   const m=new ShaderMaterial(name,scene,{vertexSource:VERTEX,fragmentSource:FRAGMENT},{attributes:['position','body','form','field'],uniforms:['land','toward','grid','crowns'],samplers:['heights','tile'],needAlphaBlending:true});
-  m.backFaceCulling=false;m.disableDepthWrite=true;m.alphaMode=Constants.ALPHA_MULTIPLY;m.setVector4('land',new Vector4(-half,-half,1/span,half));m.setVector4('grid',new Vector4(G,1/step,lo,range));m.setTexture('heights',heights);m.setTexture('tile',light.tile);m.setFloat('crowns',name==='look-shade-crowns'?1:0);mesh.material=m;target.renderList.push(mesh);return mesh;
+  m.backFaceCulling=false;m.disableDepthWrite=true;m.alphaMode=Constants.ALPHA_MULTIPLY;m.setVector4('land',new Vector4(-half,south,1/span,north));m.setVector4('grid',new Vector4(G,1/step,lo,range));m.setTexture('heights',heights);m.setTexture('tile',light.tile);m.setFloat('crowns',name==='look-shade-crowns'?1:0);mesh.material=m;target.renderList.push(mesh);return mesh;
  };
  const fields=new Map(),crownMesh=make('look-shade-crowns'),solidMesh=make('look-shade-solids'),both=[crownMesh,solidMesh];
  function lay(mesh,list){
@@ -108,20 +117,20 @@ export function createShade({scene,engine,map,light}){
  // The light has turned: every shade lies elsewhere, the bodies are the same.
  function turned(mesh,list){const field=fields.get(mesh);if(!field)return;aim(list,field);mesh.thinInstanceBufferUpdated('field');}
  function turn(){laid.copyFrom(dir);still=0;due=true;turned(crownMesh,crowns);turned(solidMesh,solids);}
- const heightAt=(x,z)=>terrain.heightAt(x,z)??0,crown=(x,y,z,reach,foot,top,thick)=>crowns.push({type:0,x,y:y+(foot+top)/2,z,rx:reach,ry:Math.max(.2,(top-foot)/2),rz:reach,last:thick,ground:y}),post=(x,y,z,r,h)=>solids.push({type:2,x,y:y+h/2,z,rx:r*.86,ry:h/2,rz:r*.86,last:0,ground:y});
+ const crown=(x,y,z,reach,foot,top,thick)=>crowns.push({type:0,x,y:y+(foot+top)/2,z,rx:reach,ry:Math.max(.2,(top-foot)/2),rz:reach,last:thick,ground:y}),post=(x,y,z,r,h)=>solids.push({type:2,x,y:y+h/2,z,rx:r*.86,ry:h/2,rz:r*.86,last:0,ground:y});
  function gather(){
   crowns.length=solids.length=0;
   for(const p of map.placements??[]){
-   const s=p.scale??1,tree=TREES[p.asset],solid=SOLID[p.asset];if(p.hidden||Math.abs(p.x)>half+12||Math.abs(p.z)>half+12)continue;const y=p.elevation??heightAt(p.x,p.z);
+   const s=p.scale??1,tree=TREES[p.asset],solid=SOLID[p.asset];if(p.hidden||Math.abs(p.x)>half+12||p.z<south-12||p.z>north+12)continue;const y=p.elevation??heightAt(p.x,p.z);
    if(tree){if(!own){crown(p.x,y,p.z,tree[0]*s,tree[1]*s,tree[2]*s,tree[4]);if(tree[3])post(p.x,y,p.z,tree[3]*s,tree[1]*s+1);}continue;}
    if(!solid)continue;const [form,w,h,d]=solid,sx=p.length?p.length/w:s,sz=p.depth?p.depth/d:s,round=form==='r',house=form==='h',tall=house?h*.56:h;
    solids.push({type:round?1:house?3:2,x:p.x,y:round?y+h*s*.18:y+tall*s/2,z:p.z,rx:w*sx/2*(round?.94:1),ry:round?h*s*.80:tall*s/2,rz:d*sz/2*(round?.94:1),last:p.yaw??0,ground:y});
   }
-  if(own)for(let i=0;i<own.count;i++){const o=i*8,a=own.spots,kind=a[o+7]|0;crown(a[o],a[o+1],a[o+2],a[o+4],a[o+5],a[o+6],(bareNow===2||bareNow===1&&kind===2?BARE:KINDS)[kind]??1);if(a[o+3]>.05&&kind!==3)post(a[o],a[o+1],a[o+2],Math.max(THIN,a[o+3]),a[o+5]+1);}
+  if(own)for(let i=0;i<own.count;i++){const o=i*8,a=own.spots,kind=a[o+7]|0;if(Math.abs(a[o])>half+14||a[o+2]<south-14||a[o+2]>north+14)continue;crown(a[o],a[o+1],a[o+2],a[o+4],a[o+5],a[o+6],(bareNow===2||bareNow===1&&kind===2?BARE:KINDS)[kind]??1);if(a[o+3]>.05&&kind!==3)post(a[o],a[o+1],a[o+2],Math.max(THIN,a[o+3]),a[o+5]+1);}
   count=crowns.length+solids.length;known=map.placements?.length??0;lay(crownMesh,crowns);lay(solidMesh,solids);
  }
  const restored=engine.onContextRestoredObservable?.add(()=>{due=true;});
- const place={texture:target,x:-half,z:-half,size:span};
+ const place={texture:target,x:-half,z:south,size:span,alone:over?EDGE:0};   // alone: from this z on only the baked shade holds (sky-glsl.js lkSunOnGround)
  return {
   texture:target,get ready(){return ready;},get count(){return count;},get crowns(){return crowns;},get solids(){return solids;},
   // The trees that are really drawn, eight numbers each: x, y, z, trunk radius, crown radius, foot of the crown, its top (both over the foot of the tree), kind (0 broad, 1 fir, 2 cherry, 3 bush, 4 dead).
@@ -129,7 +138,7 @@ export function createShade({scene,engine,map,light}){
   // Something fell, or was built.
   dirty(){stale=true;},
   update(dt){
-   if(disposed)return;if((wait-=dt)<0){wait=1;if((map.placements?.length??0)!==known)stale=true;}
+   if(disposed)return;if((wait-=dt)<0){wait=1;if((map.placements?.length??0)!==known)stale=true;if(!netIn&&vistaNetReady()){survey();heights.update(px);for(const mesh of both)mesh.material.setVector4('grid',new Vector4(G,1/step,lo,range));stale=true;}}
    const bare=light.snow?.bare??0;if(bare!==bareNow){bareNow=bare;stale=true;}
    if(stale){stale=false;due=true;laid.copyFrom(dir);still=0;gather();}
    // the picture quality turns the light (scene-lighting.js), and the way to the forest road does

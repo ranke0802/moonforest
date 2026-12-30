@@ -103,8 +103,9 @@ export const ACT1=Object.freeze({
   ["약초사",0,"상처가 아물었어요. 열도… 열도 내렸어요!","The wound has closed. And the fever… the fever’s gone!","傷がふさがってます。熱も…熱も下がりました！","伤口合上了。烧也……烧也退了！","Vết thương khép lại rồi. Sốt cũng… sốt cũng hạ rồi!"],
   {cam:"n",n:{look:"out"}},
   ["약초사",0,"…저 지금 우는 거 아니에요. 죽, 죽 끓여 올게요!","…I’m not crying. Porridge. I’ll go and make him some porridge!","…泣いてませんからね。お、お粥を作ってきます！","……我才没有哭呢。粥，我去煮粥！","…Tôi không khóc đâu nhé. Cháo, để tôi đi nấu cháo!"],
-  {black:1},
-  ["","evening-ward","남은 사람들까지 모두 돌보고 나니 어느새 해가 기울어 있었다.","By the time everyone else had been seen to, the sun was already low.","残りの人たちもみんな診終えた頃には、もう日が傾いていた。","等其他人也都照料完，太阳已经偏西了。","Chăm sóc xong cả những người còn lại thì mặt trời đã xế."],
+  // All the others, while the sun goes over; until 2026-12-30 a painting after a black screen.
+  {before:{seconds:4.4,fade:1,set:"evening",cam:"row",hour:12.2,e:{face:"neutral"}},set:"evening",cam:"sun",e:{at:[.40,1.24,52,.05],pose:"stand",look:"out",face:"neutral"}},
+  ["",0,"남은 사람들까지 모두 돌보고 나니 어느새 해가 기울어 있었다.","By the time everyone else had been seen to, the sun was already low.","残りの人たちもみんな診終えた頃には、もう日が傾いていた。","等其他人也都照料完，太阳已经偏西了。","Chăm sóc xong cả những người còn lại thì mặt trời đã xế."],
   // And only then the kettle.
   {set:"kettle",cam:"two",hour:16.4,e:{face:"neutral"}},
   ["약초사",0,"이제 붕대만 갈면 끝이에요. 붕대는 제가 빨 테니까, 성녀님은 물 좀 데워 주실래요?","Only the bandages left. I’ll wash them, so could you warm some water, Saint?","あとは包帯を替えるだけです。包帯は私が洗いますから、聖女様はお湯を沸かしてもらえますか？","只剩换绷带了。绷带我来洗，圣女大人能帮忙烧点水吗？","Chỉ còn thay băng nữa là xong. Băng để tôi giặt, Thánh nữ đun giúp nồi nước được không ạ?"],

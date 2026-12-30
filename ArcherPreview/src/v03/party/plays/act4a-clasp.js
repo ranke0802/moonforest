@@ -9,11 +9,12 @@ import {VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
 import {handOf} from './act4a-parts.js';
 
 // Metres and radians. at: her wrist in Vivian's hand, along the fingers, to the thumb, out of the palm; cross: how far her fingers are turned from pointing at Vivian's wrist, to the thumb's
-// side; dip: down into the palm; roll: the side of her little finger down. hers: her first joint, second, thumb. his: middle joint, last joint, the thumb up out of the palm, and across it.
-export const CLASP=Object.freeze({at:Object.freeze([.1371,-.035,.0471]),cross:1.2566,dip:.28,roll:.2549,hers:Object.freeze([.05,.60,.60]),open:Object.freeze([-.08,-.06,0]),his:Object.freeze([.757,1.20,.959,.765])});
+// side; dip: down into the palm; roll: the side of her little finger down. hers: her first joint, second, thumb (open: before they close). his: middle joint, last joint, the thumb up out of the
+// palm, and across it; wide: the thumb out of the way while hers comes.
+export const CLASP=Object.freeze({at:Object.freeze([.1371,-.035,.0471]),cross:1.2566,dip:.28,roll:.2549,hers:Object.freeze([.05,.60,.60]),open:Object.freeze([-.08,-.06,0]),his:Object.freeze([.757,1.20,.959,.765]),wide:Object.freeze([1.25,.15])});
 // Where Vivian's hand bends, in the same measures; soft: metres over which it does.
 const BENDS=Object.freeze({mid:Object.freeze([.160,0,.001]),last:Object.freeze([.188,0,.006]),thumb:Object.freeze([.066,.036,.006]),along:Object.freeze([.10,.055,-.004]),soft:.008});
-const m=name=>'mixamorig:'+name,smooth=v=>v<=0?0:v>=1?1:v*v*(3-2*v),I=VertexBuffer.MatricesIndicesKind,W=VertexBuffer.MatricesWeightsKind;
+const REST=Object.freeze([0,0]),m=name=>'mixamorig:'+name,smooth=v=>v<=0?0:v>=1?1:v*v*(3-2*v),I=VertexBuffer.MatricesIndicesKind,W=VertexBuffer.MatricesWeightsKind;
 /** How much of a corner of that hand goes with the middle joint, the last one, and the thumb: [mid, last, thumb], by its place on the hand (metres). */
 export function shares(x,y,out=[0,0,0]){
  out[0]=out[1]=out[2]=0;if(x<.045)return out;const s=BENDS.soft,thumb=y>.047||y>.036&&x>.052&&x<.108;
@@ -46,7 +47,6 @@ export function createClasp(){
   return hand;
  }
  // k: 0 the open hand, 1 closed.
- const angle=q=>Quaternion.RotationAxisToRef(q.axis,q.angle,turn);
  function bend(joint,angle,before,extra=0){
   // About its place on the hand (carried along by the joint before it), in the hand's own space.
   o.copyFrom(joint.about);if(before)Vector3.TransformCoordinatesToRef(o,before.by,o);Quaternion.RotationAxisToRef(joint.axis,angle,q);if(extra){Quaternion.RotationAxisToRef(hand.P,extra,turn);turn.multiplyToRef(q,q);}
@@ -59,8 +59,8 @@ export function createClasp(){
  // ---- hers ----
  const spin=(node,axis,by)=>{if(!node?.parent||!node.rotationQuaternion)return;node.computeWorldMatrix(true);Quaternion.RotationAxisToRef(axis,by,turn);turn.multiplyToRef(node.absoluteRotationQuaternion,q);node.parent.absoluteRotationQuaternion.conjugateToRef(up);up.multiplyToRef(q,node.rotationQuaternion);node.markAsDirty();node.computeWorldMatrix(true);};
  return {
-  /** Vivian's hand, so far closed (0..1). Every frame while the scene stands, after her pose. */
-  close(rig,k){if(!rig||!learn(rig))return false;hand.root.computeWorldMatrix(true);const [mid,last,thumb]=hand.joints,[g1,g2,rise,over]=CLASP.his;bend(mid,g1*k,null);bend(last,g2*k,mid);bend(thumb,rise*k,null,over*k);return true;},
+  /** Vivian's hand, so far closed (0..1); waits: hers is on its way into it. Every frame while the scene stands, after her pose. */
+  close(rig,k,waits=false){if(!rig||!learn(rig))return false;hand.root.computeWorldMatrix(true);const [mid,last,thumb]=hand.joints,[g1,g2,rise,over]=CLASP.his,[r0,o0]=waits?CLASP.wide:REST;bend(mid,g1*k,null);bend(last,g2*k,mid);bend(thumb,r0+(rise-r0)*k,null,o0+(over-o0)*k);return true;},
   /** Where her wrist belongs in it; fingers, thumb: which way her hand then lies. v: Vivian's right hand (act4a-parts.js handOf, read in this frame). */
   lies(v,at,fingers,thumb){
    const [x,y,z]=CLASP.at,c=Math.cos(CLASP.cross),s=Math.sin(CLASP.cross),d=Math.sin(CLASP.dip),e=Math.cos(CLASP.dip),r=Math.sin(CLASP.roll),u=Math.cos(CLASP.roll);

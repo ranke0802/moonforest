@@ -2,6 +2,8 @@
 // roads and down the slopes lie small stones nobody bumps into. Plain numbers, no engine: the tests read the same rows as the graphics card.
 import {askSite} from './ground-site.js';
 import {BEDS,BOULDERS,GREAT_FORM,OLD_BOULDERS,OLD_CRAGS,SLABS} from './ground-stones-grow.js';
+import {villageToPlains} from '../../village-plains-boundary.js';
+import {vistaGroundHeight} from '../village-plains-vista.js';
 
 // What the game's two rock models measure at scale 1, metres (public/assets/*.json: bounds and height).
 export const OLD_ROCKS=Object.freeze({'rock-01-mossy-boulder':Object.freeze([3.4253,2.2,3.6095]),'rock-02-jagged-outcrop':Object.freeze([4.7495,4.5,3.4561])});
@@ -23,17 +25,18 @@ export function rockFoot(p,terrain,[w,h,d]){
 export const GREAT_HIGH=2.6;
 /** All stones of a map: {rows, count, own, ids} (own: how many of them, the first ones, stand for the map's own rocks, ids: which). A generator, every yield is a good place to let a frame through; layStones() runs it in one go. */
 export function* stoneSteps({placements=[],terrain,site,kin=0,great=0}){
- const rows=[],ids=[],put=(...n)=>{for(const v of n)rows.push(v);},q={},half=site.half,big=[];
+ const rows=[],ids=[],put=(...n)=>{for(const v of n)rows.push(v);},q={},half=site.half,big=[],vista={heightAt:vistaGroundHeight};
  for(const p of placements){
-  const size=OLD_ROCKS[p.asset];if(!size||p.hidden)continue;const k=p.scale??1,h=size[1]*k,dome=p.asset==='rock-01-mossy-boulder',r=hash(p.x,p.z),r2=hash(p.x,p.z,1),far=p.background||p.decorative||Math.abs(p.x)>half||Math.abs(p.z)>half;
+  const size=OLD_ROCKS[p.asset];if(!size||p.hidden)continue;// (a rock of the plains seen from the village's gate is the one that lies there on the plains: its form goes by its place there, not by the village's metres)
+  const beyond=p.villagePlainsOutskirts===true,home=beyond?villageToPlains(p):p,ground=beyond?vista:terrain,k=p.scale??1,h=size[1]*k,dome=p.asset==='rock-01-mossy-boulder',r=hash(home.x,home.z),r2=hash(home.x,home.z,1),far=beyond?Math.abs(home.x)>112||Math.abs(home.z)>112:p.background||p.decorative||Math.abs(p.x)>half||Math.abs(p.z)>half;
   // Low enough to stand on: the old rock's own surface. Too high for that, or too small to matter: a form that looks like more.
   const form=dome?(far||h>2.6?(r<.4?BOULDERS[4]:BEDS[Math.floor(r2*BEDS.length)]):OLD_BOULDERS[Math.floor(r*OLD_BOULDERS.length)]):h<.8?(r<.6?BOULDERS[Math.floor(r2*BOULDERS.length)]:BEDS[Math.floor(r2*BEDS.length)]):far||h>1.95?BEDS[Math.floor(r2*BEDS.length)]:OLD_CRAGS[r<.5?0:1];
   const huge=great>0&&h>GREAT_HIGH&&!OLD_BOULDERS.includes(form)&&!OLD_CRAGS.includes(form)?GREAT_FORM+(r2<.44?1:r2<.74?0:2)%great:0;
-  askSite(site,p.x,p.z,q);const y=rockFoot(p,terrain,size),wet=clamp(kin+q.damp*.55+q.crown*.25+(hash(p.x,p.z,2)-.5)*.5);
+  askSite(site,p.x,p.z,q);const y=rockFoot(p,terrain,size),wet=clamp(kin+q.damp*.55+q.crown*.25+(hash(home.x,home.z,2)-.5)*.5);
   ids.push(p.id);if(ids.length%24===0)yield 'rocks';let foot=y;const w=size[0]*k*(p.length?p.length/(size[0]*k):1),d=size[2]*k;
   // the old great rocks are sunk by most of a metre; ours has turf and blocks at its foot, so it stands on the land, on its lowest side, and its top is where theirs was
-  if(huge){const c=Math.cos(p.yaw??0)*.4,s=Math.sin(p.yaw??0)*.4,at=(u,v)=>terrain.heightAt(p.x+u*c+v*s,p.z-u*s+v*c);foot=Math.max(y,Math.min(y+h*.45,at(0,0)-.04,at(w,0)-.04,at(-w,0)-.04,at(0,d)-.04,at(0,-d)-.04));}
-  put(p.x,foot,p.z,p.yaw??0,w,y+h-foot,d,huge||form,huge?10+r:r,wet,1,260);big.push([p.x,p.z,Math.max(size[0],size[2])*k*.5,h,wet]);
+  if(huge){const c=Math.cos(p.yaw??0)*.4,s=Math.sin(p.yaw??0)*.4,at=(u,v)=>ground.heightAt(p.x+u*c+v*s,p.z-u*s+v*c);foot=Math.max(y,Math.min(y+h*.45,at(0,0)-.04,at(w,0)-.04,at(-w,0)-.04,at(0,d)-.04,at(0,-d)-.04));}
+  put(p.x,foot,p.z,p.yaw??0,w,y+h-foot,d,huge||form,huge?10+r:r,wet,1,260);if(!beyond)big.push([p.x,p.z,Math.max(size[0],size[2])*k*.5,h,wet]);
  }
  const own=rows.length/STONE_NUMBERS;
  const small=(x,z,s,wet,flat=1)=>{

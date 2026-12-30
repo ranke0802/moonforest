@@ -20,7 +20,7 @@ uniform highp vec4 lkAirAt;   // x: height of the land here, y: metres before it
 uniform highp vec4 lkBrim;    // colour of the sky right over the edge of the land, w: mist that lies on the ground far off (rain, fog, dawn)
 uniform highp vec4 lkCloud;   // xy: where the clouds are by now, z: their size, w: how dark their shadow is
 uniform highp vec4 lkOut;     // x: exposure, y: contrast-1, z: 1 with "softshadow", w: wetness 0..1
-uniform highp vec4 lkShadeAt; // xy: corner of the baked shade on the map, z: 1/its side, w: 1 once it is there
+uniform highp vec4 lkShadeAt; // xy: corner of the baked shade on the map, z: 1/its side, w: 1 once it is there; above 1: from this z on it holds alone, near by too (the plains before the village's gate)
 uniform highp vec4 lkNear;    // xy: the middle of the game's own shadow map, z: metres to where it begins to end, w: metres to its end
 uniform highp vec4 lkSnow;    // x: how deep snow lies, 0 none, .15 dusted, .5 six centimetres, 1 fourteen, y: the same in metres, z: winter 0..1, w: how thick it falls now 0..1
 uniform sampler2D lkTile;     // r: clouds, g: gaps between leaves, b: grain, a: dither (256 px, goes on over its edges)
@@ -51,7 +51,7 @@ float lkCrowns(vec3 p){return lkThrough(p,lkShadeOn(p).g);}
 // The sun on the ground at p, 0..1: what stands there (sharp at the foot, softer farther off), crowns, clouds.
 // live: what the game's own shadow map says there (figures and near solid things), 0 dark .. 1 lit, or -1 where there is none: then the baked shade of the solid things holds near by as well.
 float lkSunOnGround(vec3 p,float live){
- vec2 s=lkShadeOn(p);float seen=min(live<0.?1.:live,mix(1.,s.r,live<0.?1.:smoothstep(lkNear.z,lkNear.w,distance(p.xz,lkNear.xy))));
+ vec2 s=lkShadeOn(p);float seen=min(live<0.?1.:live,mix(1.,s.r,live<0.?1.:max(smoothstep(lkNear.z,lkNear.w,distance(p.xz,lkNear.xy)),lkShadeAt.w>1.?smoothstep(lkShadeAt.w-1.5,lkShadeAt.w+1.5,p.z):0.)));
  return min(seen,lkThrough(p,s.g))*lkClouds(p.xz);
 }
 // The air between p and the eye. x..z: its colour, w: how much of it. Cheap enough for a vertex; mix(c,a.rgb,a.w) in the fragment.

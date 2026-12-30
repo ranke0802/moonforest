@@ -26,7 +26,7 @@ export const TRACE_GLSL=(`
 uniform highp usampler2D lkTrace;
 uniform highp vec4 lkTraceAt;    // xy: the middle of what is known (the hero), z: how much of it is to be seen 0..1 (the switch), w: how wide a pixel is one metre off
 uniform highp vec4 lkTraceNow;   // the clocks: x earth, y snow (a step is gone 1 after it was made), z seconds
-vec3 lkTraceMore;float lkTraceShade,lkTraceGrain;   // Shade: how much of the sun the edge of a sole keeps from the ground in it, on the sun's side (only where snow stands round it); Grain: -.5..+.5, what breaks up a trodden place
+vec3 lkTraceMore;float lkTraceShade;float lkTraceGrain;   // Shade: how much of the sun the edge of a sole keeps from the ground in it, on the sun's side (only where snow stands round it); Grain: -.5..+.5, what breaks up a trodden place
 highp uint trIds;
 // an egg: x: metres to its edge (inside less than 0), yz: straight away from it
 vec3 trEgg(vec2 q,vec2 r){vec2 a=q/r,b=a/r;float k=length(a),l=length(b)+1e-4;return vec3(k*(k-1.)/l,b/l);}

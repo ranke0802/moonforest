@@ -23,11 +23,15 @@ function road(t,options={}){
 }
 const start=(t,options,models)=>{quiet(t);boxModels(t,models);const restore=useFrameClock(),g=road(t,options);t.after(()=>{g.dispose();restore();});return g;};
 const flat=v=>({x:v.x,z:v.z}),gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+// c2-road begins on the hill road without a wagon (a winter and the spring that comes of it, party/plays/act4b-road.js); it comes with the driver's words, in the set `watch`.
+const WATCH=g=>g.content.DIALOGUES[g.step.scene].findIndex(line=>line.cue?.set==='watch');
+const toWagon=async g=>{assert.ok(await g.until(()=>g.story.dialogueOpen));const from=g.key()==='E32/road'?WATCH(g):0;for(let i=0;i<from;i++){g.click('.v03-dialogue-next');await g.frames(12);}return from;};
 const PROPS=new Map(elenaJournal('ko').PROPS.map(prop=>[prop.id,prop]));
 
 for(const [at,id] of [['E21/wagon','v04-spring-wagon'],['E32/road','v04-rika-wagon']])test(`${at}: the wagon rolls toward its place, never back within a shot nor faster than it says, and all that rides on it comes along`,async t=>{
  const g=start(t,{at}),prop=PROPS.get(id),dir={x:Math.sin(prop.yaw),z:Math.cos(prop.yaw)};
- assert.ok(await g.until(()=>g.director.active));assert.equal(g.wagon.on,true);
+ const from=at==='E32/road'?await toWagon(g):0;
+ assert.ok(await g.until(()=>g.director.active&&g.wagon.on));assert.equal(g.wagon.on,true);
  let last=null,moved=0,shots=new Set();const dt=1/30;
  const look=()=>{
   if(!g.director.active)return;const at=g.wagon.at,cam=g.director.inspect().cam;shots.add(cam);
@@ -42,7 +46,7 @@ for(const [at,id] of [['E21/wagon','v04-spring-wagon'],['E32/road','v04-rika-wag
  const frame=g.frame;g.frame=function(...a){frame.apply(this,a);look();};
  // A slow reader: twenty seconds a line. It never gets there by itself.
  const lines=g.content.DIALOGUES[g.step.scene];await g.until(()=>g.story.dialogueOpen);let halted=false;
- for(let i=0;i<lines.length&&g.director.active&&!lines[i].cue?.black;i++){
+ for(let i=from;i<lines.length&&g.director.active&&!lines[i].cue?.black;i++){
   halted||=!!lines[i].cue?.halt;await g.frames(600);
   if(halted)assert.ok(g.wagon.at.along<.03,'told to stop it comes to rest on its place: '+g.wagon.at.along);else assert.ok(g.wagon.at.along>=1.4-1e-9,'still on its way');
   if(id==='v04-spring-wagon'){const e=g.director.person('e');assert.ok(gap(e,g.wagon.at)<1.45&&e.pose==='bench','she sits on the bench');}
@@ -67,10 +71,10 @@ test('one wagon on the road: the story’s own instead of the placed one, and no
 });
 test('between the two springs no wagon stands there; a year later it is Rika’s',async t=>{
  const g=start(t,{at:'E25/herbs'});await g.frames(60);assert.equal(g.key(),'E25/herbs');assert.deepEqual(g.placed(),[],'it has driven on');assert.equal(g.wagon.ready,false);
- const h=road(t,{at:'E32/road'});try{await h.until(()=>h.director.active);assert.deepEqual(h.placed(),[]);assert.equal(h.wagon.on,true);h.body().computeWorldMatrix(true);assert.ok(gap(h.wagon.at,PROPS.get('v04-rika-wagon'))<=17.9);}finally{h.dispose();}
+ const h=road(t,{at:'E32/road'});try{await h.until(()=>h.director.active);assert.equal(h.wagon.on,false,'not in the winter before it');await toWagon(h);await h.until(()=>h.wagon.on);assert.deepEqual(h.placed(),[]);assert.equal(h.wagon.on,true);h.body().computeWorldMatrix(true);assert.ok(gap(h.wagon.at,PROPS.get('v04-rika-wagon'))<=17.9);}finally{h.dispose();}
 });
 
-for(const model of ['wagon','horse'])for(const at of ['E21/wagon','E32/road'])test(`${at}: the ${model} never loads: told in the plain window after a while, and the story goes on in the light`,async t=>{
+for(const model of ['wagon','horse'])for(const at of ['E21/wagon'])test(`${at}: the ${model} never loads: told in the plain window after a while, and the story goes on in the light`,async t=>{
  const g=start(t,{at},{fail:kind=>kind===model}),lines=g.content.DIALOGUES[g.step.scene];let waited=0;
  while(!g.story.dialogueOpen&&waited<30*20){await g.frames(1);waited++;}
  assert.ok(g.story.dialogueOpen,'the words come');assert.ok(waited<=30*16,`after ${waited/30} s`);assert.equal(g.director.active,false);await g.frames(20);assert.equal(g.director.covered,false,'not in the dark');
@@ -79,6 +83,13 @@ for(const model of ['wagon','horse'])for(const at of ['E21/wagon','E32/road'])te
  assert.ok(await play(g),'so can the next step');
 });
 
+// The road through the winter needs no wagon: it is told in its pictures, and only the words of the driver come in the plain window, in the light.
+for(const model of ['wagon','horse'])test(`E32/road: the ${model} never loads: the winter and the spring are seen, the driver’s words come in the plain window after a while, and the story goes on in the light`,async t=>{
+ const g=start(t,{at:'E32/road'},{fail:kind=>kind===model}),lines=g.content.DIALOGUES[g.step.scene],text=()=>g.document.querySelector('.v03-dialogue-text').textContent;
+ const from=await toWagon(g);assert.ok(from>=3);assert.equal(text(),lines[from].text);let waited=0;while((g.director.active||g.director.covered)&&waited<30*20){await g.frames(1);waited++;}
+ assert.ok(waited<=30*12,`in the light after ${waited/30} s`);assert.equal(g.story.dialogueOpen,true);assert.equal(text(),lines[from].text,'the words wait for whoever reads them');
+ assert.ok(await play(g),'and it can be finished');assert.equal(g.wagon.on,false);assert.deepEqual(g.errors,[]);assert.ok(await play(g),'so can the next step');
+});
 // Where in the scene something else comes in between.
 const POINTS={
  dark:g=>g.until(()=>g.director.covered,200),
@@ -86,12 +97,18 @@ const POINTS={
  'first line':async g=>{await g.until(()=>g.story.dialogueOpen);await g.frames(10);},
  'later line':async g=>{await g.until(()=>g.story.dialogueOpen);for(let i=0;i<4;i++){g.click('.v03-dialogue-next');await g.frames(20);}},
 };
+// On the hill road there is more: while the snow goes, while the wagon is on its way into the picture, while the wolves run.
+const ROAD_POINTS={...POINTS,
+ thaw:async g=>{await g.until(()=>g.story.dialogueOpen);const lines=g.content.DIALOGUES[g.step.scene],n=lines.findIndex(line=>line.cue?.act==='spring');for(let i=0;i<n;i++){g.click('.v03-dialogue-next');await g.frames(12);}await g.frames(20);assert.equal(g.director.season,'bloom');},
+ wagon:async g=>{await toWagon(g);await g.frames(3);},'the wagon rolls':async g=>{await toWagon(g);await g.until(()=>g.wagon.on);await g.frames(20);},
+ wolves:async g=>{await g.until(()=>g.story.dialogueOpen);const n=g.content.DIALOGUES[g.step.scene].length;for(let i=1;i<n;i++){g.click('.v03-dialogue-next');await g.frames(20);}await g.frames(40);},
+};
 for(const at of ['E21/wagon','E32/road'])test(`${at}: to the title at any moment of the ride and on again: it is told from its beginning, and it ends`,async t=>{
  quiet(t);boxModels(t);const restore=useFrameClock();t.after(restore);
- for(const [point,go] of Object.entries(POINTS)){
-  const g=road(t,{at});await go(g);g.title();
+ const winter=at==='E32/road';for(const [point,go] of Object.entries(winter?ROAD_POINTS:POINTS)){
+  const g=road(t,{at});await go(g);g.title();assert.equal(g.director.season,null,point+': the land has its own season back');
   assert.equal(g.wagon.on,false,point);assert.equal(g.director.active,false,point);assert.deepEqual(g.placed(),WAGONS,point);await g.frames(20);assert.equal(g.story.dialogueOpen,false,point+': nothing goes on behind the title');assert.equal(g.director.covered,false,point);
-  g.resume();assert.equal(g.key(),at);assert.ok(await g.until(()=>g.story.dialogueOpen),point);assert.equal(g.director.set,at==='E21/wagon'?'ride':'watch',point);assert.equal(g.wagon.on,true);assert.ok(g.wagon.at.along>8,'from its beginning');
+  g.resume();assert.equal(g.key(),at);assert.ok(await g.until(()=>g.story.dialogueOpen),point);assert.equal(g.director.set,winter?'hillRoad':'ride',point);assert.equal(g.wagon.on,!winter);if(winter)assert.equal(g.director.season,'winter',point);else assert.ok(g.wagon.at.along>8,'from its beginning');
   assert.ok(await play(g),point);assert.deepEqual(g.errors,[]);g.dispose();
  }
 });

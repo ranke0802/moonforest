@@ -16,7 +16,7 @@ export function stool(scene,name){
 export function clayLamp(scene,name){
  const c=solids(),clay='#7a5a42';c.rod([0,0,0],[0,.030,0],.050,.058,clay,{sides:10});c.rod([0,.030,0],[0,.052,0],.058,.030,'#86654b',{sides:10});c.rod([.045,.030,0],[.095,.046,0],.017,.012,clay,{sides:7});return c.mesh(scene,name,{pixels:.35});
 }
-// A quilt drawn up to the chin of the child in the clinic's bed (stage-act12.js vigil). Measured on him in Node, asleep and awake: the highest of him at every crossing, two or three centimetres over
+// A quilt drawn up to the chin of the child in the clinic's bed (stage-act12.js fever). Measured on him in Node, asleep and awake: the highest of him at every crossing, two or three centimetres over
 // it, drawn smooth, its edges down over the sides of the bed. across, along: metres to his left and toward his feet from where he is laid down; up: millimetres over the bedding.
 export const COVER=Object.freeze({
  across:Object.freeze([-.40,-.365,-.31,-.25,-.19,-.13,-.07,-.01,.05,.11,.17,.23,.29,.345,.385,.42]),along:Object.freeze([.07,.14,.21,.28,.35,.42,.49,.56,.63,.7,.77,.84,.91,.98,1.05,1.11]),

@@ -78,14 +78,14 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  const dim=doc.createElement('div');dim.className='v04-numb';dim.setAttribute('aria-hidden','true');dim.hidden=true;doc.body?.append(dim);let dimmed=0;
  const button=doc.createElement('button');button.type='button';button.className='v04-beat';button.hidden=true;const key=doc.createElement('kbd'),label=doc.createElement('span');button.append(key,label);doc.body?.append(button);
  const people=new Map(),focus={x:0,y:0,z:0,snap:true,lowSubject:false,free:false},eye=new Vector3(),aim=new Vector3(),eye0=new Vector3(),aim0=new Vector3(),a=new Vector3(),b=new Vector3();
- let home=null,set=null,setId=null,cam='two',active=false,shotAge=0,saved=null,beat=null,closing=null,disposed=false,scene=null,covered=false,night=false,drift=0,turnAt=0,coming=null,missed=null,way=null,settle=false,close1=null,film=null;const veiled=new Set();const late=[];let speaker=null;
+ let home=null,set=null,setId=null,cam='two',active=false,shotAge=0,saved=null,beat=null,closing=null,disposed=false,scene=null,covered=false,night=false,drift=0,turnAt=0,coming=null,missed=null,way=null,settle=false,close1=null,film=null;const veiled=new Set();const late=[];let speaker=null,returns=null;
  const later=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  // The prologue's own shots (spring-film.js): a set names them (`film`), the module has their people, things and lens. Made ahead (prepareFilm), gone with the last of its shots.
  const filmed=(id,name)=>!!sets[id]?.film?.includes(name),reel=()=>film??=makeFilm?.()??null,cutFilm=()=>{film?.close();};
  const height=(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0;
  // What else moves in a set (stage-plays.js): made ready with it, up and gone with it. waits: the one that is being made ready, by the set's name.
  let play=null;const waits={id:null,job:null,made:null};
- const staged={api,sound:(name,options)=>sound(name,options),people,spot:row=>spot(row),height,get scene(){return api.world?.scene??null;},get set(){return set;},get cam(){return cam;},get age(){return shotAge;},veiled:role=>veiled.has(role),lens:value=>longer(value),cue:(row,cutting=false)=>{if(active)apply(row,cutting);},season:(name,snow)=>wear(name,{open:true,snow})};
+ const staged={api,sound:(name,options)=>sound(name,options),people,spot:row=>spot(row),height,get scene(){return api.world?.scene??null;},get set(){return set;},get cam(){return cam;},get age(){return shotAge;},veiled:role=>veiled.has(role),lens:value=>longer(value),/* the wagon stops where it is, and its horse does this */horse:clip=>{if(way)way.clip=clip;},cue:(row,cutting=false)=>{if(active)apply(row,cutting);},season:(name,snow)=>wear(name,{open:true,snow})};
  // A shot with a longer lens than the game's (cams {fov}, or a play's own): radians of the picture's height. The game's own is back with the next shot and with the end.
  const longer=value=>{const camera=api.world?.camera;if(camera&&Number.isFinite(saved?.fov))camera.fov=value??saved.fov;};
  // The season of a told picture (cue `season`; a play: stage.season(name)), in the words of chapter2.js. It holds until another is named; null gives the story's own back, and so does the end of the stage, whatever
@@ -410,10 +410,11 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  function travel(dt){
   // Told to stop it comes to rest on its place; else it never quite gets there, however long somebody reads.
   // It moves off: from its place on, quicker by the second.
-  if(set.ride.off)way.speed=Math.min(set.ride.off.speed,way.speed+set.ride.off.rate*dt);
+  if(way.clip)way.speed=Math.max(0,way.speed-1.5*dt);
+  else if(set.ride.off)way.speed=Math.min(set.ride.off.speed,way.speed+set.ride.off.rate*dt);
   else way.speed=way.halt?Math.min(RIDE.speed,Math.sqrt(2*RIDE.speed/RIDE.ease*Math.max(0,way.along-.002))):RIDE.speed*Math.min(1,Math.max(.12,(way.along-1.4)/4));
   way.along=set.ride.off?way.along-way.speed*dt:Math.max(way.halt?0:1.4,way.along-way.speed*dt);way.time+=dt;
-  const at=carriage().roll(way.along,way.speed,dt,way.halt?way.speed<.3?'Horse_Idle':'Horse_Walk':null);set.at.x=at.x;set.at.z=at.z;set.y=at.y;set.yaw=at.yaw;
+  const at=carriage().roll(way.along,way.speed,dt,way.clip&&way.speed<.3?way.clip:way.halt?way.speed<.3?'Horse_Idle':'Horse_Walk':null);set.at.x=at.x;set.at.z=at.z;set.y=at.y;set.yaw=at.yaw;
   if(set.ride.edge){
    // She stands at the edge of the trees and it goes by.
    const O=way.edge??=carriage().edge(),one=people.get('e');if(one)Object.assign(one,{x:O.x,z:O.z,y:height(O.x,O.z),yaw:Math.atan2(set.at.x+Math.sin(set.yaw)*1.4-O.x,set.at.z+Math.cos(set.yaw)*1.4-O.z)});return;}
@@ -487,10 +488,11 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   set=next.ride?{...next,at:{x:0,z:0}}:next;setId=id;active=true;mark(true);api.input?.setSuspended?.(true);
   if(next.ride&&!way){way={along:next.ride.from,speed:0,halt:false,time:0,fixed:null,edge:null};carriage().begin(next.ride.from,next.ride.aside??0);travel(0);camera.upperRadiusLimit=Math.max(camera.upperRadiusLimit,90);}
   if(changed){if(next.horse)riding?.stand?.(Object.assign(spot(next.horse),{drinks:next.drinks===true}));else riding?.unstand?.();}
-  late.length=0;if(changed){putAway(next.hide);openPlay(id);}
+  late.length=0;if(changed){putAway(next.hide);openPlay(id);/* a set that goes up at once (a beat): its play comes a moment later */if(next.play&&!play)void readyPlay(id).then(()=>{if(active&&setId===id&&!play&&!disposed){openPlay(id);try{play?.shot?.(cam);}catch(error){broken(error);}}});}
   if(changed)for(const role of ROLES){if(next.people[role]){if(!stand(role,next.people[role]))late.push(role);}else{const old=people.get(role);if(old){letGo(old);people.delete(role);}}}
   for(const one of people.values())if(changed||!one.pose)dress(one);
   const lead=people.get(party.active==='joachim'?'j':'e')??people.get('e')??people.get('j'),actor=api.getPlayer?.();
+  /* back: whoever is played was brought here for the picture alone and stands where she stood before when it is over (c2-road) */if(set.back&&actor&&!returns)returns={x:actor.position.x,z:actor.position.z,yaw:actor.rotation.y};
   if((lead||set.wait)&&actor&&!way){const at=set.wait?spot(set.wait):lead,free=openSpot(api,{x:at.x,z:at.z});actor.position.x=free.x;actor.position.z=free.z;api.world.terrain?.place?.(actor.position);actor.rotation.y=(lead??at).yaw+(api.forwardYaw?.()??0);}
   clear();party.stage?.(act);return true;
  }
@@ -542,6 +544,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   if(!active)return;if(way)carriage()?.driver?.visual?.look?.(null);const camera=api.world?.camera;active=false;closing=null;wear(null);
   const lead=party.active==='joachim'?'j':'e',other=people.get(lead==='j'?'e':'j');
   for(const one of people.values())letGo(one);ribbonDone(true);
+  if(returns){const actor=api.getPlayer?.(),from=returns;returns=null;if(actor&&!gone){actor.position.x=from.x;actor.position.z=from.z;api.world?.terrain?.place?.(actor.position);actor.rotation.y=from.yaw;}}
   letBack();cutFilm();closePlay();if(way){way=null;carriage()?.end();}
   const hitched=!gone&&set?.tether===true;party.stage?.(null,other&&set&&!set.y&&!other.leave?{x:other.x,z:other.z,yaw:other.yaw}:null);people.clear();late.length=0;veiled.clear();close1=null;set=null;setId=null;mark(false);putAway(null);{const horse=api.world?.riding;if(hitched&&horse?.keep)horse.keep();else horse?.unstand?.();}cover(dark||night);
   if(camera&&saved){camera.lowerRadiusLimit=saved.lower;camera.upperRadiusLimit=saved.upper;camera.minZ=saved.minZ;camera.fov=saved.fov;camera.radius=saved.radius;camera.beta=saved.beta;camera.alpha=saved.alpha;}

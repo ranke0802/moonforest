@@ -4,7 +4,7 @@
 import {createPace} from './trees-library.js';
 import {TreeField} from './trees-draw.js';
 import {takeStock} from './trees-keep.js';
-import {OLD,makeRoom,planting,spotsOf,undergrowing} from './trees-place.js';
+import {OLD,acrossTheBorder,makeRoom,planting,spotsOf,undergrowing} from './trees-place.js';
 import {createTreeView} from './trees-view.js';
 import {createFalls} from './trees-fall.js';
 import {createMotes} from './trees-motes.js';
@@ -20,10 +20,11 @@ export function createTrees(ctx){
  // Which of the map's things are ours, and where their feet are.
  function survey(){
   const records=map?.villageRenderRecords??[],out=[],foot=(x,z,other=0)=>{const h=map.terrain?.heightAt?.(x,z);return Number.isFinite(h)?h:other;};
-  for(const record of records){const p=record.placement;if(!p||!OLD[p.asset])continue;out.push({id:p.id,asset:p.asset,x:p.x,z:p.z,scale:p.scale??1,yaw:p.yaw??0,collider:p.colliderRadius,y:(p.elevation??foot(p.x,p.z,record.root?.position?.y))-.03,record});}
+  for(const record of records){const p=record.placement;if(!p||!OLD[p.asset])continue;out.push({id:p.id,asset:p.asset,x:p.x,z:p.z,scale:p.scale??1,yaw:p.yaw??0,collider:p.foot??p.colliderRadius,villagePlainsOutskirts:p.villagePlainsOutskirts===true,villageBoundary:p.villageBoundary===true,sourcePlacementId:p.sourcePlacementId,n:p.n,y:(p.elevation??foot(p.x,p.z,record.root?.position?.y))-.03,record,beyond:p.villagePlainsOutskirts===true});}
   // the blossom road stands beside the map's lists (cherry-layout.js: they are what stops a walker), and in the village its first trees are seen beyond the north gate
   if(map?.mapId==='great-plains')for(const p of cherryPlaces(map.placements??[]))out.push({id:p.id,asset:'cherry',x:p.x,z:p.z,scale:p.scale,yaw:p.yaw,y:foot(p.x,p.z)-.05});
   if(map?.mapId==='village')for(const p of VILLAGE_BLOSSOMS)out.push({id:p.id,asset:'cherry',x:p.x,z:p.z,scale:p.scale,yaw:p.yaw,y:p.y-.05,beyond:true});
+  acrossTheBorder(out,map?.mapId);
   // What the author has placed by hand stands in a list of its own; the map's own thing of the same name is struck out there (trees-view.js leaves it away). It comes a moment after the map and stands last here:
   // so nothing that is seen already gets another shape.
   for(const record of map?.authoredPlacementRecords??[]){

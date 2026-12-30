@@ -3,12 +3,9 @@
 // small. There, before the reader's eyes, the winter goes (act 'spring'): the light runs, the snow sinks into the ground, the bare trees come out, and she walks on.
 //
 // The snow, the bare trees, the blossom and the petals are the land's own (v03/look, cue `season`), and so are the steps she leaves (look/trace-part.js); laid here are only those she left before the picture began.
-// Made here: her breath as she speaks, one draw, 12 triangles, only while it is in the air.
-import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
-import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData.js';
-import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
-import {Constants} from '@babylonjs/core/Engines/constants.js';
+// Made here: her breath as she speaks (breath-mist.js).
 import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {createBreath} from './breath-mist.js';
 
 const ease=v=>v<=0?0:v>=1?1:v*v*(3-2*v),span=(t,a,b)=>ease((t-a)/(b-a)),lerp=(a,b,k)=>a+(b-a)*k;
 // The middle of the road in the set's frame, [ahead, right]: it bends a little. HERS: how far from it she goes; HIS: where nobody goes.
@@ -20,16 +17,13 @@ export const GAIT=Object.freeze({pace:.82,clip:1.316,most:4.6,rest:.85,turn:.42}
 // The word, as he said it: seconds, the mouth. Twice; then the lens leaves her.
 export const WORD=Object.freeze({mouths:Object.freeze([[.70,'O'],[.92,null],[1.02,'E'],[1.34,null],[2.35,'O'],[2.60,null],[2.72,'E'],[3.10,null]]),puffs:Object.freeze([.72,1.04,2.37,2.74]),leaves:3.75});
 // Her steps before the picture: from here on.
-const TRAIL=-27,CARDS=8,LIVES=1.7;
-const VS=`precision highp float;attribute vec3 position;uniform mat4 viewProjection;uniform vec3 eye;uniform vec4 puffs[${CARDS}];uniform float mists[${CARDS}];varying vec3 vQ;
-void main(){int i=int(position.z+.5);vec4 a=puffs[i];vec3 to=normalize(eye-a.xyz),side=normalize(cross(vec3(0.,1.,0.),to)+vec3(1e-5)),up=cross(to,side);vQ=vec3(position.xy,mists[i]);gl_Position=viewProjection*vec4(a.xyz+(side*position.x+up*position.y*.82)*a.w,1.);}`;
-const FS=`precision highp float;varying vec3 vQ;void main(){float d=dot(vQ.xy,vQ.xy),k=max(0.,1.-d);k=k*k*(3.-2.*k)*vQ.z;if(k<.004)discard;gl_FragColor=vec4(vec3(.86,.89,.97)*k,k);}`;
+const TRAIL=-27;
 // How the winter goes, in seconds: the snow and the crowns have their own pace (look/sky-light.js lay, look/trees-draw.js TURN); hours: the sun goes on from the one to the other, a morning in both; walks: she goes on.
 export const THAW=Object.freeze({hours:Object.freeze([8.7,10.7]),lasts:3.4,steps:1.5,walks:3.0});
 
 export default function make(stage,set){
- const at=[],mouth=new Vector3(),feet=new Vector3(),spot=new Float32Array(CARDS*4),mist=new Float32Array(CARDS),birth=new Float32Array(CARDS).fill(-9),from=new Float32Array(CARDS*3),goes=new Float32Array(CARDS*3);
- let breath=null,air=null,trail=null,traces=null,speed=0,wants=0,gone=0,extra=0,time=0,said=0,puffed=0,shaped=null,turned=0,based=null,start=0,moving=false,winter=true,spring=-1,leaves=WORD.leaves,shown=-1;
+ const at=[],feet=new Vector3();
+ let breath=null,trail=null,traces=null,speed=0,wants=0,gone=0,extra=0,time=0,said=0,shaped=null,turned=0,based=null,start=0,moving=false,winter=true,spring=-1,leaves=WORD.leaves,shown=-1;
  const her=()=>stage.people.get('e')??null;
  // The set's frame: [right, ahead, up over the ground there] → the world.
  const S=Math.sin(set.yaw),C=Math.cos(set.yaw),world=(right,ahead,up,out)=>{const x=set.at.x+C*right+S*ahead,z=set.at.z-S*right+C*ahead;return out.set(x,stage.height(x,z)+up,z);};
@@ -39,17 +33,8 @@ export default function make(stage,set){
   traces=stage.api.world?.look?.look?.parts?.find?.(p=>p.name==='traces')?.part??null;if(!traces?.lay)return;const e=her(),end=e?along(e):start,rows=[];
   for(let a=TRAIL;a<end-.05;a+=1.5)rows.push(world(middle(a)+HERS+.05*Math.sin(a*1.3),a,0,feet).asArray());rows.push([e?.x??0,0,e?.z??0]);trail=traces.lay(rows.map(p=>[p[0],p[2]]),{stride:.60});
  }
- function breathes(e){
-  const f=e.head,s=Math.sin(e.yaw),c=Math.cos(e.yaw);mouth.set(f.x+e.eyes.x*0+s*.10,f.y-.06-.045,f.z+c*.10);
-  for(let k=0;k<2;k++){const i=puffed%CARDS;puffed++;birth[i]=time+k*.05;from.set([mouth.x,mouth.y,mouth.z],i*3);goes.set([s*(.34+.10*k)+c*(k?.05:-.04),-.035+.05*k,c*(.34+.10*k)-s*(k?.05:-.04)],i*3);}
- }
  return {
-  prepare(){
-   const scene=stage.scene;if(!scene?.getEngine)return;const P=[],I=[];for(let i=0;i<CARDS;i++){for(const [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]])P.push(x,y,i);I.push(i*4,i*4+1,i*4+2,i*4,i*4+2,i*4+3);}
-   air=new ShaderMaterial('v04-road-breath',scene,{vertexSource:VS,fragmentSource:FS},{attributes:['position'],uniforms:['viewProjection','eye','puffs','mists'],needAlphaBlending:true});air.alphaMode=Constants.ALPHA_PREMULTIPLIED;air.disableDepthWrite=true;air.backFaceCulling=false;
-   breath=new Mesh('v04-road-breath',scene);const data=new VertexData();data.positions=P;data.indices=I;data.applyToMesh(breath);breath.material=air;breath.isPickable=false;breath.alwaysSelectAsActiveMesh=true;breath.metadata={scenery:true};breath.setEnabled(false);
-   air.setArray4('puffs',spot);air.setFloats('mists',mist);air.setVector3('eye',mouth);return air.forceCompilationAsync(breath).catch(()=>{});
-  },
+  prepare(){breath=createBreath(stage.scene,'v04-road-breath');return breath?.ready;},
   open(){
    const e=her();time=0;if(!e)return;start=along(e);gone=0;
   },
@@ -84,7 +69,7 @@ export default function make(stage,set){
    // the word: her lips and the breath with it
    if(name==='say'){
     const t=stage.age,living=e.body?.record?.living;let shape=null;for(const [a,v] of WORD.mouths)if(t>=a&&spring<0)shape=v;if(shape!==shaped){shaped=shape;living?.say?.(shape,{blend:.06});}
-    while(said<WORD.puffs.length&&t>=WORD.puffs[said]&&spring<0){said++;breathes(e);}
+    while(said<WORD.puffs.length&&t>=WORD.puffs[said]&&spring<0){said++;breath?.puff(e.head,e.yaw,time);}
    }
   },
   /** The place beside her, where he would be: his eyes; in `say` she looks before her. */
@@ -111,18 +96,11 @@ export default function make(stage,set){
    }
    return false;
   },
-  draw(){
-   if(!breath)return;let any=false;const eyeNow=stage.scene.activeCamera?.globalPosition;
-   for(let i=0;i<CARDS;i++){
-    const t=time-birth[i],k=t/LIVES;if(t<0||k>=1){mist[i]=0;continue;}any=true;const run=(1-Math.exp(-2.6*t))/2.6;
-    spot[i*4]=from[i*3]+goes[i*3]*run;spot[i*4+1]=from[i*3+1]+goes[i*3+1]*run+.040*t*t;spot[i*4+2]=from[i*3+2]+goes[i*3+2]*run;spot[i*4+3]=.014+.095*Math.sqrt(t);mist[i]=.44*Math.min(1,k/.10)*(1-ease((k-.2)/.8));
-   }
-   if(breath.isEnabled(false)!==any)breath.setEnabled(any);if(any){air.setArray4('puffs',spot);air.setFloats('mists',mist);if(eyeNow)air.setVector3('eye',eyeNow);}
-  },
+  draw(){breath?.update(time);breath?.draw();},
   close(){
-   if(shaped!==null){shaped=null;her()?.body?.record?.living?.say?.(null);}trail?.clear();trail=null;traces?.frame?.();traces=null;breath?.dispose();air?.dispose();breath=air=null;
+   if(shaped!==null){shaped=null;her()?.body?.record?.living?.say?.(null);}trail?.clear();trail=null;traces?.frame?.();traces=null;breath?.dispose();breath=null;
   },
-  inspect:()=>({speed,gone,spring,winter,steps:trail?.count??0,breaths:breath?.isEnabled(false)??false}),
+  inspect:()=>({speed,gone,spring,winter,steps:trail?.count??0,breaths:breath?.seen??false}),
  };
 }
 // Where the lens ends: [right, ahead, up].
