@@ -25,7 +25,7 @@ import {createBossPreparation} from '../boss-preparation.js';
 import {loadOwnedModel} from './owned-model.js';
 import {plainsRenderRange} from '../plains-view-distance.js';
 import {shadowFadeAttribute} from '../village-shadow-fade.js';
-import {markStaticShadowCaster} from '../static-shadow-cache.js';
+import {markStaticShadowCaster,staticShadowCasters,stillCastersWait} from '../static-shadow-cache.js';
 import {CHERRY_SHADE} from './cherry-shade.js';
 import {CROWN_SHARE,crownShare,lensDepth,readLens} from '../crown-share.js';
 import {fastSwitch} from '../fast-switch.js';
@@ -108,11 +108,14 @@ export function createCherryRoad({world,scene,places,season='bloom',random=Math.
  // Past this a tree is the colour of the fog and nothing else.
  function fogEnd(){const own=scene.fogEnd;if(!world.mapId||world.villageOverview||!(own>0))return Infinity;const end=plainsRenderRange(world).fogEnd;return end>own?end:own;}
  function show(mesh,n){if(!mesh)return;mesh.thinInstanceCount=n;if(n)mesh.thinInstanceBufferUpdated('matrix');mesh.setEnabled(n>0);}
+ // Walking past them their shadows grow and fade by sixteenths, now one tree, now another, and each time all still shadows of the map were drawn anew: 14 times in two
+ // seconds of running (2026-12-30). While that goes on this one mesh stands among the moving casters; a second after the last change it rests with the still ones.
+ let restless=0;const stir=()=>{if(!stillCastersWait()||casters.length===0){world.lighting?.invalidateStaticShadows?.();return;}restless=1;staticShadowCasters.delete(shade);};
  function sort(force=false){
   const camera=scene.activeCamera,eye=camera?.globalPosition;if(!eye||!near)return;const at=camera.target??eye,m=scene.getTransformMatrix?.()?.m??null;const view=told(),picture=view===true||view==='leaving',end=picture?Infinity:fogEnd(),casts=!!shade&&world.lighting?.shadowsActive!==false;let a=0,b=0,c=0,changed=force,moved=force;if(m){aheadX=m[3];aheadZ=m[11];}
   lens=view!==true&&camera.getViewMatrix?readLens(camera,scene.getEngine().getAspectRatio(camera),lensBox):null;
   for(const row of rows){const d=Math.hypot(row.x-eye.x,row.z-eye.z),how=d>end+5*row.scale||d>CHERRY_VIEW.shade&&behindEye(m,row)?3:view!==true&&d<26&&hides(row,eye,at)?2:(row.how===1?d<CHERRY_VIEW.back:d<CHERRY_VIEW.near)?1:0;const share=casts&&how!==3&&shadesMap(world.lighting,row)?shadeShare(Math.hypot(row.x-at.x,row.z-at.z),row.scale,world.villageVisibility?.touch===true):0;if(share!==row.share){row.share=share;moved=true;}if(how!==row.how){row.how=how;changed=true;}}
-  if(moved&&shade){let e=0;for(const row of rows)if(row.share>0){buffers.shade.set(row.matrix,16*e);shares[e++]=row.share;}show(shade,e);if(e)shade.thinInstanceBufferUpdated(shadowFadeAttribute);world.lighting?.invalidateStaticShadows?.();}
+  if(moved&&shade){let e=0;for(const row of rows)if(row.share>0){buffers.shade.set(row.matrix,16*e);shares[e++]=row.share;}show(shade,e);if(e)shade.thinInstanceBufferUpdated(shadowFadeAttribute);stir();}
   // Such a one is gone altogether, not a veil over the whole picture (user 2026-12-28: "캐릭터가 물체 뒤에 있지 않은 상태에서 화면을 가리는 경우 그냥 깨끗하게 보이도록").
   let veil=false;for(const row of rows)if(row.how===2&&inside(row,eye,atLens?1.6:.8)){veil=true;break;}atLens=veil;
   if(!changed)return;for(const row of rows){if(row.how===2)buffers.ghost.set(row.matrix,16*c++);else if(row.how===1)buffers.near.set(row.matrix,16*a++);else if(row.how===0)buffers.far.set(row.matrix,16*b++);}
@@ -145,6 +148,7 @@ export function createCherryRoad({world,scene,places,season='bloom',random=Math.
   petals.thinInstanceCount=live;if(live)petals.thinInstanceBufferUpdated('matrix');if(petals.isEnabled(false)!==live>0)petals.setEnabled(live>0);
  }
  function update(dt){
+  if(restless>0&&(restless-=dt)<=0&&shade&&!shade.isDisposed())markStaticShadowCaster(shade);
   // A cut or a quick turn does not wait for the next sort.
   const m=scene.getTransformMatrix?.()?.m;if(m&&Math.abs(m[3]-aheadX)+Math.abs(m[11]-aheadZ)>CHERRY_VIEW.turn)clock=0;
   if((clock-=dt)<=0){clock=CHERRY_VIEW.sort;sort();

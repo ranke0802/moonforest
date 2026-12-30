@@ -2,7 +2,7 @@ import { Frustum, Vector3 } from '@babylonjs/core';
 import { VillageOcclusion } from './village-occlusion.js';
 import { plainsRenderRange } from './plains-view-distance.js';
 import {selectVillageShadowCasters,villageShadowTarget} from './village-shadow-policy.js';
-import {ShadowFadeBudget,shadowFadeAttribute} from './village-shadow-fade.js';
+import {ShadowFadeBudget,setShadowFade,shadowFadeAttribute,shadowStep} from './village-shadow-fade.js';
 import {caveFogAllowsRecord,caveFogRootEnabled} from './cave-fog-of-war.js';
 import {markStaticShadowCaster} from './static-shadow-cache.js';
 import {sceneryDistanceRange as cinematicSceneryRange} from './scenery-distance-state.js';
@@ -40,7 +40,7 @@ export function isBackdropReplacedTree(world,placement){
 
 // updateShadows' per-record step (this = VillageVisibility); shadowChanged is the loop's running 'changed'.
 function syncShadowState(distanceFade,record){
-  const states=this.shadowState,fade=distanceFade*(record.chestOpening?.state?.coverage??1);
+  const states=this.shadowState,fade=shadowStep(distanceFade*(record.chestOpening?.state?.coverage??1));
   let state=states.get(record);
   if(!state){state={meshes:[],fade:NaN,fogVisible:null,kind:null};states.set(record,state);this.shadowChanged=true;}
   const visible=record.fogVisible!==false,meshes=record.meshes;
@@ -129,7 +129,7 @@ function admitCaster(_,r){
   const kind=r.placement.kind;if(kind==='building'||kind==='tree'||kind==='tower'||kind==='landmark')this.shadowMajor++;
   if(fade<1)this.shadowFading++;
   const next=this.shadowScratch;
-  for(let i=0,meshes=r.meshes;i<meshes.length;i++){const mesh=meshes[i];if(mesh.instancedBuffers)mesh.instancedBuffers[shadowFadeAttribute]=fade;next.add(mesh);}
+  for(let i=0,meshes=r.meshes;i<meshes.length;i++){const mesh=meshes[i];setShadowFade(mesh,fade);next.add(mesh);}
 }
 function dropCasterMesh(m){if(!this.shadowScratch.has(m))this.world.shadows.removeShadowCaster(m,false);}
 function addCasterMesh(m){if(!this.cast.has(m)){markStaticShadowCaster(m);this.world.shadows.addShadowCaster(m,false);}}

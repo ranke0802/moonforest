@@ -46,6 +46,7 @@ import {mapTerrainFactory} from './map-terrain-factory.js';
 import {configureCaveFog} from './cave-fog-runtime.js';
 import {CAMERA_LOWER_BETA,ARCHER_UPPER_BETA,WARRIOR_UPPER_BETA} from './camera-pitch.js';
 import {installShadowReadyCache,shadowReadyCacheAllowed} from './shadow-ready-cache.js';
+import {lowestGround,watchShadows} from './shadow-sight.js';
 // The village and its prebuilt plains outskirts, one frozen list per page (the
 // village layout is prepared before the village loads: fixed-layouts.js).
 let villageLayout=null,villageLayoutSource=null;
@@ -147,6 +148,8 @@ export function createWorld(engine, {village=false,forest=false,cave=false,plain
   configureOutdoorVista({mountains,sky,lighting,camera},{village,plains,villageNotch:village&&!forest&&!cave&&!plains});
 
   const terrain=village?cachedMapTerrain(engine,plains?(gameplayV03?createGreatPlainsV03Terrain:createGreatPlainsTerrain):cave?createWitchCaveTerrain:forest?createMonsterForestTerrain:createVillageTerrain):new TerrainHeightField();
+  // Casters whose shadow cannot come into the picture are left out of the moving map (shadow-sight.js). The cave lies in storeys: there everybody is drawn.
+  if(gameplayV03&&village&&!cave)watchShadows(shadows,lowestGround(lighting,(x,z)=>terrain.heightAt(x,z)));
   const ground = createTerrainGround(scene,terrain,{borderExtension:plains?PLAINS_GROUND_BORDER:SCENERY_VIEW_DISTANCE,borderHeight:village&&!plains&&!forest&&!cave?(gameplayV03?villageVistaSkirtHeight:villageOutskirtsSkirtHeight):null});
   const material = new StandardMaterial('forest-floor-material', scene);
   material.diffuseColor = new Color3(.65, .68, .58);

@@ -1,8 +1,9 @@
 import { MaterialPluginBase, ShadowGenerator, Vector3 } from '@babylonjs/core';
-import {installVillageShadowFade,prepareShadowFade,shadowFadeAttribute} from './village-shadow-fade.js';
+import {fadeWord,installVillageShadowFade,prepareShadowFade,shadowFadeAttribute} from './village-shadow-fade.js';
 import {installStaticShadowCache,releaseCachedRenderLists,staticShadowCasters} from './static-shadow-cache.js';
 import {SHADOW_LOD_CAMERA,selectShadowLod} from './shadow-lod.js';
 import {CasterTable,casterTableOn,MOVES,NOWHERE,STANDS,STANDS_HIDDEN} from './shadow-caster-table.js';
+import {MOVERS} from './shadow-sight.js';
 
 // Painted character maps are emissive to retain their authored colors. Reuse the
 // existing PBR normals and shadow result instead of adding another render pass.
@@ -119,7 +120,7 @@ export function installShadowCasterCulling(shadows,lighting){
     if(staticShadowCasters.has(mesh)&&(mesh.instancedBuffers?.[shadowFadeAttribute]??1)>=.999&&(lighting.staticShadows?.readyFor?.(mesh)??true))return mesh.isEnabled()&&mesh.isVisible?STANDS:STANDS_HIDDEN;
     return MOVES;
   };
-  const table=new CasterTable({ask,outline:isOutlineCaster,still:mesh=>staticShadowCasters.has(mesh),fade:shadowFadeAttribute});let tableFrame=-1;
+  const table=new CasterTable({ask,outline:isOutlineCaster,still:mesh=>staticShadowCasters.has(mesh),fade:shadowFadeAttribute,word:fadeWord});let tableFrame=-1;
   Object.defineProperty(table.lists,'all',{enumerable:true,get:collect});
   const sorted=()=>{
     if(!lighting.gameplayV03||!casterTableOn())return partition();
@@ -131,7 +132,16 @@ export function installShadowCasterCulling(shadows,lighting){
     return table.sort(map.renderList,box);
   };
   lighting.shadowCasterLists=sorted;lighting.casterTable=table;
-  map.getCustomRenderList=()=>lighting.staticShadows?.active?sorted().dynamics:collect();
+  // The moving ones, and those of the still ones who wait among them until the still map is drawn anew (static-shadow-cache.js, StillCasters).
+  const live=lighting.movingCasters=[],moving=()=>{
+    const {dynamics}=sorted(),waiting=lighting.staticShadows.waiting;if(!waiting?.length){live.length=0;return dynamics;}
+    let n=0;for(let i=0;i<dynamics.length;i++)live[n++]=dynamics[i];for(let i=0;i<waiting.length;i++)live[n++]=waiting[i];live.length=n;return live;
+  };
+  map.getCustomRenderList=()=>lighting.staticShadows?.active?moving():collect();
+  const {movers}=table,none=[];shadows[MOVERS]=()=>{
+    if(!lighting.staticShadows?.active||!lighting.gameplayV03||!casterTableOn())return null;
+    sorted();movers.more=lighting.staticShadows.waiting??none;return movers;
+  };
 }
 
 export class SceneLighting {
@@ -241,7 +251,7 @@ export class SceneLighting {
   // Called once when a map is replaced (world.js replaceWorldMap), never per frame.
   // Babylon resets render-list lengths but keeps the arrays, so the live shadow
   // pass kept the casters of the left map's busiest frame in the unused tail (0007).
-  releaseRenderLists(){releaseCachedRenderLists(this.shadows?.getShadowMap?.());this.staticShadows?.releaseLists?.();this.casterTable?.release();}
+  releaseRenderLists(){if(this.movingCasters)this.movingCasters.length=0;releaseCachedRenderLists(this.shadows?.getShadowMap?.());this.staticShadows?.releaseLists?.();this.casterTable?.release();}
   setSceneShadows(enabled){
     if(this.scene.shadowsEnabled===enabled)return;
     this.scene.shadowsEnabled=enabled;
