@@ -13,8 +13,8 @@ import {createRide} from './ride.js';
 import {createThrown} from './thrown.js';
 import {createTouch} from './touch.js';
 
-// Her sheath when she is on her knees or on the ground: laid back past her hip, as a hand would (elena-farewell.js SHEATH_BACK).
-const SHEATH=Object.freeze([-.30,-1,.34]),NOTURN=Quaternion.Identity(),into=new Matrix(),ACROSS=Object.freeze(new Vector3(1,0,0)),clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,ease=v=>{v=clamp(v);return v*v*(3-2*v);},mix=(a,b,k)=>a+(b-a)*k,smooth=v=>ease((v-.3)/.7);
+// Her sheath when she is on her knees or on the ground: laid back past her hip, as a hand would (elena-farewell.js SHEATH_BACK). ASIDE: in the saddle it hangs a little farther out: its end lay up to 6 cm in the horse's flank.
+const SHEATH=Object.freeze([-.30,-1,.34]),ASIDE=Object.freeze([-.87,-.44,.26]),NOTURN=Quaternion.Identity(),into=new Matrix(),ACROSS=Object.freeze(new Vector3(1,0,0)),clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,ease=v=>{v=clamp(v);return v*v*(3-2*v);},mix=(a,b,k)=>a+(b-a)*k,smooth=v=>ease((v-.3)/.7);
 const HIPS=Object.freeze({twist:'Hips',a:'RightUpLeg',b:'LeftUpLeg'}),CHEST=Object.freeze({twist:'Spine2',a:'RightArm',b:'LeftArm'});
 const legs=(t,s,t2=[t[0],t[1],-t[2]],s2=[s[0],s[1],-s[2]])=>[['LeftUpLeg','LeftLeg',t],['LeftLeg','LeftFoot',s],['RightUpLeg','RightLeg',t2],['RightLeg','RightFoot',s2]];
 
@@ -135,7 +135,7 @@ export function createScenes({rig,root,scene=root.getScene(),game,meshes=[],fit=
  function settle(ground,knees){p.read();let low=Math.min(hull.low('LeftBoot'),hull.low('RightBoot'));if(knees)low=Math.min(low,hull.low('LeftKnee'),hull.low('RightKnee'));p.hipsTo(p.hips.p.x,p.hips.p.y+ground-low,p.hips.p.z);}
  function strokes(_rig,dt=0){const meet=pets();unlaid??=fit()?layOnFloor(fit(),root,p.hips,floor):null;p.read();before();if(touch)touch.low=0;const ground=root.position.y;meet.poseLater(dt,pats);const low=touch?.low??0,cloth=fit();gear(clamp(low*1.4),SHEATH);
   pat.hold=pat.lap=ease(low*1.5);if(cloth){lapOf(LAP.kneel);cloth.hold=pat.hold;cloth.lap=pat.lap;}floor.on=low>.3;floor.y=(ground-root.position.y)/root.scaling.y;floor.behind=FLOOR.behind[0]*smooth(low);}
- function mounted(_rig,dt=0){unlaid??=fit()?layOnFloor(fit(),root,p.hips,floor):null;const cloth=fit();if(ride.what==='whistle')lapOf(null);else if(cloth){lapOf(LAP.ride);cloth.hold=ride.skirt.hold;cloth.lap=ride.skirt.lap;}p.read();before();ride.pose(dt);gear();floor.on=ride.what!=='whistle'&&ride.skirt.behind>0;floor.y=ride.skirt.floor;floor.behind=ride.skirt.behind;}
+ function mounted(_rig,dt=0){unlaid??=fit()?layOnFloor(fit(),root,p.hips,floor):null;const cloth=fit();if(ride.what==='whistle')lapOf(null);else if(cloth){lapOf(LAP.ride);cloth.hold=ride.skirt.hold;cloth.lap=ride.skirt.lap;}p.read();before();ride.pose(dt);gear(ride.what==='whistle'?0:ride.skirt.behind,ASIDE);floor.on=ride.what!=='whistle'&&ride.skirt.behind>0;floor.y=ride.skirt.floor;floor.behind=ride.skirt.behind;}
  function adapt(_rig,dt=0){
   skirt.hold=skirt.lap=0;floor.on=false;seconds=dt;unlaid??=fit()?layOnFloor(fit(),root,p.hips,floor):null;p.read();before();
   for(let i=0;i<order.length;i++){const o=say[order[i]];if(!o.on)continue;const k=clamp(o.w);if(k>.001){p.read();p.keep();does[order[i]](o);p.mix(k);}

@@ -45,7 +45,8 @@ function kept(mesh,low,metre,eyes){
 // root: the node she stands on; meshes: all that is drawn of her; height: her size in metres; key: names the model; closed(): somebody looks at her from near;
 // eyes: the point between her eyes as she was made, in metres over her soles, for a face that is part of a large skin (the older one's is a small mesh of its own, always whole);
 // fine: face and hands, 0: whole, or that share of the error; care: HERO_NET.hull or .shell.
-export function createHeroNet({scene,root,meshes,height,key=null,closed=()=>false,eyes=null,fine=asked()==='2'?1/3:0,care=HERO_NET.hull}){
+// steady(mesh): the corners of this one may be written anew and still it keeps its shape (a chin that goes down with the mouth, by millimetres, beside a face that is whole). Else a mesh whose corners are written is whole.
+export function createHeroNet({scene,root,meshes,height,key=null,closed=()=>false,eyes=null,fine=asked()==='2'?1/3:0,care=HERO_NET.hull,steady=()=>false}){
  const engine=scene.getEngine(),sets=[],errors=HERO_NET.errors;let level=0,gone=false,held=null;
  // How many points of the picture a metre of her is; half a metre of her may be nearer than her middle.
  function points(){
@@ -86,7 +87,7 @@ export function createHeroNet({scene,root,meshes,height,key=null,closed=()=>fals
  async function make(){
   const shapes=new Map();let low=Infinity,high=-Infinity;
   for(const mesh of meshes){
-   if(!mesh.geometry||mesh.isDisposed()||mesh.subMeshes?.length!==1||mesh.isUnIndexed||mesh.getVertexBuffer(VertexBuffer.PositionKind)?.isUpdatable())continue;
+   if(!mesh.geometry||mesh.isDisposed()||mesh.subMeshes?.length!==1||mesh.isUnIndexed||mesh.getVertexBuffer(VertexBuffer.PositionKind)?.isUpdatable()&&!steady(mesh))continue;
    if(mesh.skeleton&&!isInk(mesh)){const p=mesh.getVerticesData(VertexBuffer.PositionKind);for(let i=1;i<p.length;i+=3){if(p[i]<low)low=p[i];if(p[i]>high)high=p[i];}}
    if(mesh.getTotalIndices()/3<HERO_NET.smallest)continue;const first=shapes.get(mesh.geometry);if(!first||isInk(first)&&!isInk(mesh))shapes.set(mesh.geometry,mesh);
   }
