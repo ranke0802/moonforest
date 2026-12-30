@@ -96,7 +96,7 @@ export function createGround(ctx){
  let ready=start();
  // What of it is in the picture is asked when the frame is drawn: the game tells the look the time before it moves the camera (main.js), and where a told scene cuts from one place to another the first picture of the new place would have
  // the squares of the old one, that is a bare field.
- const sight=scene.onBeforeRenderObservable.add(()=>{if(!whole||!worn||gone||hushed)return;meadow.lay();if(vista?.shown)vista.meadow?.lay();bloom?.lay();rocks.lay();});
+ const sight=scene.onBeforeRenderObservable.add(()=>{if(!whole||!worn||gone||hushed)return;cover.lay();meadow.lay();if(vista?.shown)vista.meadow?.lay();bloom?.lay();rocks.lay();});
  return {
   get ready(){return ready;},tone,art,get site(){return site;},get rocks(){return rocks;},get meadow(){return meadow;},get bloom(){return bloom;},get vista(){return vista?.cover??null;},clear,
   // the whole look off and on again while one stands there (index.js)
@@ -111,7 +111,7 @@ export function createGround(ctx){
    // The author has moved something in his editor (or his own places came after the map): the land is laid once more round it.
    if(whole&&(map.placementOverlay??null)!==laid){strip();ready=start();}if(!whole)return;
    // Elena's domain puts the whole world away (elena-domain.js): grass and stones keep out of it, too.
-   const domain=map.elenaDomainActive===true;if(domain!==hushed){hushed=domain;meadow.rest();bloom?.rest();rocks.rest();vista?.meadow?.rest();}if(domain)return;
+   const domain=map.elenaDomainActive===true;if(domain!==hushed){hushed=domain;cover.lay(false);meadow.rest();bloom?.rest();rocks.rest();vista?.meadow?.rest();}if(domain)return;
    // The prints of feet come with a program of their own, built unseen when the first pictures have run for a while; snow as soon as there is any.
    printsIn-=dt;const knows=(snowy(ctx)?KNOWS.snow:0)|(printsIn<=0?KNOWS.prints:0);cover.know(knows,dt);if(vista?.shown)vista.cover.know(knows,dt);
    clear.update(dt,now);meadow.update(dt);if(vista?.shown)vista.meadow?.update(dt);bloom?.update(dt);rocks.update(dt);away?.look(dt);

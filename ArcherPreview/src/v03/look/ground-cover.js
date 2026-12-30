@@ -16,6 +16,7 @@ import {LEAN_BODY,LEAN_DEFINITIONS,LEAN_VERTEX,LEAN_VERTEX_DEFINITIONS,NO_PRINTS
 import {createGroundTable,leanGround} from './ground-cache.js';
 import {WATER_GROUND_MATRIX,WATER_GROUND_SAMPLERS,WATER_GROUND_VALUES} from './water-ground.js';
 import {hardwareInstancesForSubMesh} from '../../render-variant-state.js';
+import {createTrodden,netOf} from './ground-trodden.js';
 import {fastOn} from '../../fast-switch.js';
 
 /** What the lean program of a ground knows of, as bits: snow that lies, prints of feet. */
@@ -65,20 +66,21 @@ class LookGroundPlugin extends MaterialPluginBase{
  constructor(material,source){
   // The lean program (ground-cache-glsl.js): the same picture for a third of the sums. A piece of land laid turned against its map keeps the full one: no map has such a piece today.
   // (its own word among the defines: the engine keeps programs by those alone and would hand the one to the other)
-  const [c,s,x,z]=source.lay,lean=!!source.tone.table&&c===1&&s===0&&x===0&&z===0;super(material,'MoonforestLookGround',320,{MOONFOREST_LOOK_GROUND:true,...(lean?{MOONFOREST_LOOK_LEAN:true,MOONFOREST_LOOK_SNOW:false,MOONFOREST_LOOK_PRINTS:false}:{})},false,false);this.lean=lean;
+  const [c,s,x,z]=source.lay,lean=!!source.tone.table&&c===1&&s===0&&x===0&&z===0;super(material,'MoonforestLookGround',320,{MOONFOREST_LOOK_GROUND:true,...(lean?{MOONFOREST_LOOK_LEAN:true,MOONFOREST_LOOK_SNOW:false,MOONFOREST_LOOK_PRINTS:false,...(source.trace.print?{MOONFOREST_LOOK_SOLES:true}:{})}:{})},false,false);this.lean=lean;
   this.knows=lean?source.knows??KNOWS.all:KNOWS.all;this.fresh=1;   // what this program is to know of (KNOWS, know() below; the full one always knows both), and how much of the prints is to be seen: they come up within a second when their program is put on
+  this.print=lean?source.trace.print??null:null;   // the lean one looks a sole up instead of working it out (trace-soles.js)
   this.doNotSerialize=true;this.registerForExtraEvents=true;   // without it hardBindForSubMesh is never called
   this.source=source;this._pluginManager._addPlugin(this);this._enable(true);}
  getClassName(){return 'MoonforestLookGround';}
  prepareDefines(defines){if(!this.lean)return;defines.MOONFOREST_LOOK_SNOW=(this.knows&KNOWS.snow)!==0;defines.MOONFOREST_LOOK_PRINTS=(this.knows&KNOWS.prints)!==0;}
- getSamplers(samplers){samplers.push('lgLayers','lgNoise','lgWay','lgPlace',...this.source.light.samplers,...WATER_GROUND_SAMPLERS,...this.source.trace.samplers);if(this.lean)samplers.push('lgRows');}
+ getSamplers(samplers){samplers.push('lgLayers','lgNoise','lgWay','lgPlace',...this.source.light.samplers,...WATER_GROUND_SAMPLERS,...(this.print??this.source.trace).samplers);if(this.lean)samplers.push('lgRows');}
  getActiveTextures(list){const {art,site}=this.source;list.push(art.layers,art.noise,site.wayTexture,site.placeTexture);}
  hasTexture(texture){const {art,site}=this.source;return texture===art.layers||texture===art.noise||texture===site.wayTexture||texture===site.placeTexture;}
  isReadyForSubMesh(){const {art,site}=this.source;return !!art.ready&&art.layers.isReady()&&art.noise.isReady()&&!!site.wayTexture;}
  // Plain uniforms, not in the material's block: they stay in the program from one drawing to the next and are written once a frame.
  getUniforms(){return {externalUniforms:[...this.source.light.names,...WATER_GROUND_VALUES,WATER_GROUND_MATRIX,...this.source.trace.uniforms,...OWN]};}
  hardBindForSubMesh(ubo,scene,engine,subMesh){
-  const effect=subMesh.effect;if(!effect)return;const {art,site,tone,light,water,trace,lay}=this.source;light.bind(effect);into=effect;water.each(four,picture,matrix);trace.each(four,picture);into=null;if(this.fresh<1&&trace.at)effect.setFloat4('lkTraceAt',trace.at[0],trace.at[1],trace.at[2]*this.fresh,trace.at[3]);
+  const effect=subMesh.effect;if(!effect)return;const {art,site,tone,light,water,trace,lay}=this.source;light.bind(effect);into=effect;water.each(four,picture,matrix);if(this.knows&KNOWS.prints){trace.each(four,picture);this.print?.each(picture);}into=null;if(this.fresh<1&&trace.at&&this.knows&KNOWS.prints)effect.setFloat4('lkTraceAt',trace.at[0],trace.at[1],trace.at[2]*this.fresh,trace.at[3]);
   // (two grounds may share one program: the village's own and the plains before its gate. What belongs to a site is written again whenever the other one was drawn in between, else the second reads its road where the first one lies)
   if(effect._lookGround!==tone.frame||effect._lookSite!==site){effect._lookGround=tone.frame;effect._lookSite=site;effect.setFloat4('lgSite',site.half,.5/site.half,site.litter,tone.glow);put(effect,'lgFrom',site.from??HOME);put(effect,'lgLay',lay);put(effect,'lgOn',tone.on);put(effect,'lgSun',tone.sun);put(effect,'lgWorm',tone.worm);effect.setArray4('lgGone',tone.gone);effect.setArray4('lgRamp',tone.ramp);}
   effect.setTexture('lgLayers',art.layers);effect.setTexture('lgNoise',art.noise);effect.setTexture('lgWay',site.wayTexture);effect.setTexture('lgPlace',site.placeTexture);if(this.lean)effect.setTexture('lgRows',tone.table.texture);
@@ -89,7 +91,7 @@ class LookGroundPlugin extends MaterialPluginBase{
  getCustomCode(type){
   const {light,water,trace}=this.source;
   if(type==='vertex')return this.lean?{CUSTOM_VERTEX_DEFINITIONS:light.glsl+bare(LEAN_VERTEX_DEFINITIONS),CUSTOM_VERTEX_MAIN_END:bare(LEAN_VERTEX)}:null;
-  return type==='fragment'?{CUSTOM_FRAGMENT_DEFINITIONS:light.glsl+water.glsl+(this.lean?`\n#ifdef MOONFOREST_LOOK_PRINTS\n${trace.glsl}\n#else\n${NO_PRINTS}\n#endif\n`:trace.glsl)+bare(GROUND_DEFINITIONS)+(this.lean?bare(LEAN_DEFINITIONS):''),CUSTOM_FRAGMENT_BEFORE_FOG:bare(this.lean?LEAN_BODY:GROUND_BODY),CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:'color=vec4(lgShown,1.);'}:null;
+  return type==='fragment'?{CUSTOM_FRAGMENT_DEFINITIONS:light.glsl+water.glsl+(this.lean?`\n#ifdef MOONFOREST_LOOK_PRINTS\n${(this.print??trace).glsl}\n#else\n${NO_PRINTS}\n#endif\n`:trace.glsl)+bare(GROUND_DEFINITIONS)+(this.lean?bare(LEAN_DEFINITIONS):''),CUSTOM_FRAGMENT_BEFORE_FOG:bare(this.lean?LEAN_BODY:GROUND_BODY),CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:'color=vec4(lgShown,1.);'}:null;
  }
 }
 
@@ -109,10 +111,12 @@ const groundMaterial=(name,scene,old,source)=>{
  material.specularColor=Color3.Black();material.diffuseColor=Color3.White();material.ambientColor=old.ambientColor?.clone?.()??Color3.Black();material.backFaceCulling=old.backFaceCulling;material.fogEnabled=false;material.maxSimultaneousLights=old.maxSimultaneousLights;
  new LookGroundPlugin(material,source);material.keepsShadowProgram=true;return material;
 };
+// What a paint has to know has changed: asked anew when it is drawn next. (The engine's own way, markAllDefinesAsDirty, goes through the scene's meshes; the plains before the village's gate are drawn as a copy, and what bears the paint is not among them.)
+const again=(material,meshes)=>{for(const mesh of meshes)for(const part of mesh.subMeshes??[])for(const own of part._drawWrappers)if(own?.defines?.markAllAsDirty&&own.materialContext===material._materialContext&&part.getMaterial()===material)own.defines.markAllAsDirty();};
 /** The program of a map's ground, asked for before there is anything to paint with it (ground-part.js ahead()): the very same material on the very same mesh, so that the engine finds it finished, or half way, when the ground is laid. It is the
  *  dearest program of the game: 8 s of the author's PC on a chip that has never had it (2026-12-30), and it was begun when all files were there and all places worked out. Neither files nor places are in its text; what is, lights and shadows, is
  *  asked again as long as it is being built. knows: what of snow and prints it is to know (KNOWS). Resolves when it is there: true, or false if it could not be built. Nothing is drawn with it: the material goes, the engine keeps the program. */
-export async function askGround({scene,map,tone,light,water,trace,mesh=map.ground,knows=KNOWS.all}){
+export async function askGround({scene,map,tone,light,water,trace,mesh=map.ground,knows=knowsFirst(true)}){
  if(!mesh?.material||mesh.isDisposed())return false;const there={isReady:()=>true},site={wayTexture:there},material=groundMaterial('look-ground-ahead',scene,mesh.material,{art:{ready:true,layers:there,noise:there},site,tone,light,water,trace,knows,lay:HOME_LAY});scene.removeMaterial(material);   // (nobody who goes through the scene's materials is to meet it)
  // The engine leaves the shadows out of a program as long as nobody casts one (materialHelper.functions.js PrepareDefinesForLight), and so early nobody does: until 2026-12-30, 20:00 this was another program than the one the ground wears, and
  // both were built. So somebody stands in the list who is never drawn.
@@ -121,41 +125,48 @@ export async function askGround({scene,map,tone,light,water,trace,mesh=map.groun
  finally{if(!scene.isDisposed){material.dispose(false,false);if(nobody){const at=casters.indexOf(nobody);if(at>=0)casters.splice(at,1);nobody.dispose();}}}
 }
 
-/** meshes: whose ground it is (the map's own if nothing is said) · lay: cos, sin, shift of the site's metres against the map's (a piece of another map) */
+/** meshes: whose ground it is (the map's own if nothing is said) · lay: cos, sin, shift of the site's metres against the map's (a piece of another map) · knows: what of snow and prints it is to show at first (KNOWS)
+ *  Prints: where the ground is an even net only the squares somebody has trodden wear the program that knows them (ground-trodden.js), and the ground itself never does. ?fast-trodden=0: all of it does. */
 export function createGroundCover({scene,map,art,site,tone,light,water,trace,meshes=[map.ground],lay=HOME_LAY,name='look-ground',knows=KNOWS.all,wait=ms=>new Promise(r=>setTimeout(r,ms))}){
- const olds=meshes.map(mesh=>mesh.material),material=groundMaterial(name,scene,olds[0],{art,site,tone,light,water,trace,knows,lay,shadows:()=>map.lighting?.shadows??null}),plugin=material.pluginManager.getPlugin('MoonforestLookGround');
+ const olds=meshes.map(mesh=>mesh.material),source={art,site,tone,light,water,trace,lay,shadows:()=>map.lighting?.shadows??null},plugOf=own=>own.pluginManager.getPlugin('MoonforestLookGround');
+ // (the paint of the trodden squares is made first: so they are drawn first, and what lies behind them is not painted)
+ const net=fastOn('trodden')&&trace.map?.bounds&&tone.table&&meshes.length===1&&meshes[0]===map.ground?netOf(meshes[0]):null,paint=net?groundMaterial(name+'-trodden',scene,olds[0],{...source,knows:knows|KNOWS.prints}):null,trodden=net?createTrodden({scene,ground:meshes[0],net,trace,material:paint}):null;
+ const own=knows=>net?knows&~KNOWS.prints:knows,material=groundMaterial(name,scene,olds[0],{...source,knows:own(knows)}),plugin=plugOf(material),printed_=net?plugOf(paint):plugin;if(net)material.zOffsetUnits=4;   // by the last bits of its depth behind them
  let built=false,gone=false;
  // Put on only when it can be drawn at once: until then the old ground stays.
  // The engine has two programs for one material, one for a mesh by itself and one for a mesh that is drawn together with its copies, and leaves out what its program is not there for. Every ground of the game is drawn the second way, though
  // it has no copies: the fading of shadows hangs a number on it (village-shadow-fade.js prepareShadowFade). Until 2026-12-30, 18:20 the first one was built here and waited for, nine seconds on the author's PC, and the second begun in the
  // first picture with the new ground: on a graphics chip that had never seen it there was no ground at all for ten seconds and more, only the sky below the horizon (his picture: a pale blue land under right grass).
  // So the engine's own rule is asked (hardwareInstancesForSubMesh), for every mesh that wears it. build(): again, right before it is put on: picture quality and shadows may have changed what the program has to know.
+ let has=knows;
  const build=async()=>{
-  try{await Promise.all(meshes.filter(mesh=>!mesh.isDisposed()).map(mesh=>material.forceCompilationAsync(mesh,{useInstances:hardwareInstancesForSubMesh(mesh,mesh.subMeshes?.[0])})));built=!gone;return built;}
+  try{if(has&KNOWS.prints)await trace.print?.ready?.();await Promise.all([...meshes.filter(mesh=>!mesh.isDisposed()).map(mesh=>material.forceCompilationAsync(mesh,{useInstances:hardwareInstancesForSubMesh(mesh,mesh.subMeshes?.[0])})),...(net&&has&KNOWS.prints?[paint.forceCompilationAsync(trodden.mesh)]:[])]);built=!gone;return built;}
   catch(error){console.warn('[MoonForest look] ground: its program could not be built',error);return false;}
-  finally{material.allowShaderHotSwapping=true;}   // (two of these at a time each put back what they found, and the second finds what the first has set)
+  finally{material.allowShaderHotSwapping=true;if(net)paint.allowShaderHotSwapping=true;}   // (two of these at a time each put back what they found, and the second finds what the first has set)
  },ready=build();
  // What the ground knows of snow and prints. The land begins with the least that shows what is there; what is missing is built on a material nobody sees (askGround) and put on when it is finished: the next picture is drawn with it, none is left
  // out and nothing is drawn twice. The prints left meanwhile are there then: they are kept as numbers (trace-map.js), whoever draws them.
- let aim=plugin.knows,round=0;
- const put=knows=>{if(gone||plugin.knows===knows)return;if(knows&~plugin.knows&KNOWS.prints){plugin.fresh=0;printed.add(scene.getEngine());}plugin.knows=knows;plugin.markAllDefinesAsDirty();};
- const prepare=knows=>Promise.all(meshes.filter(mesh=>!mesh.isDisposed()).map(mesh=>askGround({scene,map,tone,light,water,trace,mesh,knows}))).then(all=>all.length>0&&all.every(Boolean));
+ let aim=has,round=0;const wear=(one,knows,paint_,on)=>{if(one.knows!==knows){one.knows=knows;again(paint_,on);}};
+ const put=knows=>{if(gone||has===knows)return;if(knows&~has&KNOWS.prints){printed_.fresh=0;printed.add(scene.getEngine());}has=knows;wear(plugin,own(knows),material,meshes);if(net)wear(printed_,knows|KNOWS.prints,paint,[trodden.mesh]);};
+ const ask=(mesh,knows)=>askGround({scene,map,tone,light,water,trace,mesh,knows}),prepare=knows=>Promise.all([...meshes.filter(mesh=>!mesh.isDisposed()).map(mesh=>ask(mesh,own(knows))),...(net&&knows&KNOWS.prints?[ask(trodden.mesh,knows)]:[])]).then(all=>all.length>0&&all.every(Boolean));
  // Fulfilled when it has come so far: true; false when something else was asked for in between, or when it could not be built (then it is not asked for again: the ground stays as it is).
  async function reach(want){
-  aim=want;const mine=++round,old=()=>gone||mine!==round;let there=null,white=false;const all=prepare(want).then(ok=>{there=ok;});
+  aim=want;const mine=++round,old=()=>gone||mine!==round;let there=null,white=false;const all=(want&KNOWS.prints&&trace.print?.ready?trace.print.ready():Promise.resolve()).then(()=>old()?false:prepare(want)).catch(()=>false).then(ok=>{there=ok;});
   while(there===null){
    await Promise.race([all,wait(100)]);if(old())return false;if(there!==null)break;
    // Snow that is seen cannot wait for the prints in it (7.7 s against .7 on the author's PC): the ground is white first. As long as hardly any lies, the prints stay and the snow waits.
-   if(want===KNOWS.all&&!(plugin.knows&KNOWS.snow)&&!white&&(light.uniforms?.lkSnow?.x??0)>.04){white=true;void prepare(KNOWS.snow).then(ok=>{if(ok&&!old()&&there===null)put(KNOWS.snow);});}
+   if(want===KNOWS.all&&!(has&KNOWS.snow)&&!white&&(light.uniforms?.lkSnow?.x??0)>.04){white=true;void prepare(KNOWS.snow).then(ok=>{if(ok&&!old()&&there===null)put(KNOWS.snow);});}
   }
   if(there)put(want);return there;
  }
  const cover={
-  material,ready,build,meshes,get knows(){return plugin.knows;},
+  material,ready,build,meshes,trodden,get knows(){return has;},
   /** Asked in every picture: what the ground should know of by now (KNOWS; what it knows already stays) and the time gone by. The first time something new is asked for: a promise (reach). */
-  know(knows,dt=0){if(plugin.fresh<1)plugin.fresh=Math.min(1,plugin.fresh+dt/1.2);knows|=plugin.knows;return !plugin.lean||gone||knows===aim||knows===plugin.knows?null:reach(knows);},get shown(){return !gone&&meshes[0].material===material;},
-  show(on){if(gone)return;meshes.forEach((mesh,i)=>{if(mesh.isDisposed())return;if(on){if(built&&mesh.material!==material)mesh.material=material;return;}const back=mesh===map.ground?map.floorMaterial??olds[i]:olds[i];if(mesh.material===material)mesh.material=back;});},
-  dispose(){if(gone)return;cover.show(false);gone=true;material.dispose(false,false);},
+  know(knows,dt=0){if(printed_.fresh<1)printed_.fresh=Math.min(1,printed_.fresh+dt/1.2);knows|=has;return !plugin.lean||gone||knows===aim||knows===has?null:reach(knows);},
+  /** Asked when the picture is drawn: which squares have been trodden. on: whether the ground is seen at all. */
+  lay(on=true){trodden?.lay(on&&!gone&&(has&KNOWS.prints)!==0&&meshes[0].material===material);},get shown(){return !gone&&meshes[0].material===material;},
+  show(on){if(gone)return;meshes.forEach((mesh,i)=>{if(mesh.isDisposed())return;if(on){if(built&&mesh.material!==material)mesh.material=material;return;}const back=mesh===map.ground?map.floorMaterial??olds[i]:olds[i];if(mesh.material===material)mesh.material=back;});if(!on)trodden?.rest();},
+  dispose(){if(gone)return;cover.show(false);gone=true;trodden?.dispose();paint?.dispose(false,false);material.dispose(false,false);},
  };
  return cover;
 }
