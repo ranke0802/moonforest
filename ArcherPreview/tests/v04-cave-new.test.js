@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 globalThis.MOONFOREST_CAVE='new';
 const {NullEngine,Scene,ArcRotateCamera,Vector3}=await import('@babylonjs/core');
 const {CAVE_NEW}=await import('../src/v03/cave-new/switch.js');
-const {WAYS,ROOMS,BARS,STONES,FIXED}=await import('../src/v03/cave-new/plan.js');
+const {WAYS,ROOMS,BARS,STONES,PILLARS,FIXED}=await import('../src/v03/cave-new/plan.js');
 const {stonesGeometry,barGeometry}=await import('../src/v03/cave-new/gems.js');
 const {fields,at}=await import('../src/v03/cave-new/fields.js');
 const {columnAt,rockAt}=await import('../src/v03/cave-new/rock.js');
@@ -27,6 +27,8 @@ const {DEPTH_ROOMS}=await import('../src/v03/cave-depths.js');
 const {SUPPRESSORS}=await import('../src/v03/suppressor.js');
 const {CAVE_BREACH}=await import('../src/v03/data/destructibles.js');
 const {ELENA_SANCTUARY_WAYPOINT}=await import('../src/map-waypoints.js');
+const {struckRock,stoneAt}=await import('../src/v03/cave-new/struck.js'),{floorClearance}=await import('../src/v03/cave-new/walls.js');
+const {createSceneryStrikes,castSceneryRay,findSceneryHook}=await import('../src/scenery-strikes.js');
 
 const BODY=.34,terrain=createWitchCaveTerrain(),open=new CaveNavigation(caveObstacles()),made=await prepareNewCave({worker:false});
 const gateBox=()=>({id:'gate',shape:'box',x:CAVE_GATE.x,z:CAVE_GATE.z,yaw:CAVE_GATE.yaw,halfWidth:CAVE_GATE.halfWidth,halfDepth:CAVE_GATE.halfDepth,radius:Math.hypot(CAVE_GATE.halfWidth,CAVE_GATE.halfDepth),height:3});
@@ -43,6 +45,17 @@ test('the page has the new cave, grown whole: a skin without holes, the same eve
  let holes=0;for(const [key,n] of edges){if(n===0)continue;const a=Math.floor(key/4194304),x=rock.positions[a*3],y=rock.positions[a*3+1],z=rock.positions[a*3+2];if(y<-2.4||x<-55||x>66||z<-55||z>59||y>32.6)continue;if(at(fields().air,x,z)<.6)holes++;}
  assert.equal(holes,0,'open edges beside a way: '+holes);
  for(const part of [rock,made.floor,made.stones,...made.plug])for(const name of ['positions','normals']){let bad=0;for(const v of part[name])if(!Number.isFinite(v))bad++;assert.equal(bad,0,name);}
+});
+test('every piece of the skin is seen from outside, and shaded as it lies: the floor on its slopes, each root, each stone',()=>{
+ // (found on 31 Dec 2026: the floor leaned the other way north and south, so its light broke off where the rock comes through it; and the roots were wound inside out, gutters instead of roots)
+ const lean=(g,i)=>{const {positions:P,normals:N,indices:I}=g,a=I[i]*3,b=I[i+1]*3,c=I[i+2]*3,ux=P[b]-P[a],uy=P[b+1]-P[a+1],uz=P[b+2]-P[a+2],vx=P[c]-P[a],vy=P[c+1]-P[a+1],vz=P[c+2]-P[a+2],x=vy*uz-vz*uy,y=vz*ux-vx*uz,z=vx*uy-vy*ux,l=Math.sqrt(x*x+y*y+z*z);if(l<1e-10)return null;let d=0;for(const k of [a,b,c])d+=x*N[k]+y*N[k+1]+z*N[k+2];return d/3/l;};
+ const floor=made.floor;let least=1,sum=0,n=0;for(let i=0;i<floor.indices.length;i+=3){if(floor.indices[i]>=floor.steps)continue;const d=lean(floor,i);least=Math.min(least,d);sum+=d;n++;}assert.ok(n>15000&&least>.95&&sum/n>.999,`floor: at least ${least.toFixed(3)}, on the whole ${(sum/n).toFixed(4)}`);
+ for(const [name,g] of [['rock',made.rock],['steps',{...floor,from:floor.steps}],['stones',made.stones],...made.plug.map((p,i)=>['fall '+i,p])]){
+  const count=g.positions.length/3,up=new Int32Array(count);for(let i=0;i<count;i++)up[i]=i;const find=i=>{while(up[i]!==i)i=up[i]=up[up[i]];return i;};
+  for(let i=0;i<g.indices.length;i+=3){const a=find(g.indices[i]);up[find(g.indices[i+1])]=a;up[find(g.indices[i+2])]=a;}
+  const pieces=new Map();for(let i=0;i<g.indices.length;i+=3){if(g.indices[i]<(g.from??0))continue;const d=lean(g,i);if(d===null)continue;const k=find(g.indices[i]),r=pieces.get(k)??pieces.set(k,[0,0,i]).get(k);r[0]++;if(d<0)r[1]++;}
+  for(const [all,away,i] of pieces.values())if(all>8)assert.ok(away<=all*.3,`${name}: a piece of ${all} triangles, ${away} of them inside out, at ${[0,1,2].map(k=>g.positions[g.indices[i]*3+k].toFixed(1))}`);
+ }
 });
 
 test('along every way of the plan, in its middle and along both sides, a body walks through and never stands in rock',()=>{
@@ -173,6 +186,33 @@ test('no crystal hangs in the air: each one of the standing stones and of the ro
   for(let i=v;i<v+42;i++)if(U[i*4+3]===0){x+=(P[i*3]+ox)/12;z+=(P[i*3+2]+oz)/12;most=Math.max(most,P[i*3+1]+oy-at(ground,P[i*3]+ox,P[i*3+2]+oz));}out.push({x,z,most});}return out;};
  const all=bare(stonesGeometry());for(const [x,z,,size] of STONES){const own=all.filter(c=>Math.hypot(c.x-x,c.z-z)<size*1.5);assert.ok(own.length>=25,'crystals at '+x+','+z+': '+own.length);for(const c of own)assert.ok(c.most<.02,`${(c.most*100).toFixed(0)} cm over the ground at ${c.x.toFixed(2)},${c.z.toFixed(2)}`);}
  for(const bar of BARS){const row=barGeometry(bar),own=bare(row,row.x,row.y,row.z);assert.ok(own.length>200);for(const c of own)assert.ok(c.most<.02,`row ${bar.id}: ${(c.most*100).toFixed(0)} cm over the ground at ${c.x.toFixed(2)},${c.z.toFixed(2)}`);}
+});
+
+// (31 Dec 2026: the old cave was made of placed rocks that each answered a blade; the new one is a single skin, and a sword went through it without a sound.)
+test('the rock answers whoever strikes it: sparks, chips and a clang where the blade goes in, once a swing, and nothing in the open; the chain of light holds on to it',t=>{
+ const engine=new NullEngine(),scene=new Scene(engine);t.after(()=>engine.dispose());const chips=[],heard=[],world={scene,terrain,navigation:open,mapId:'witch-cave',cave:true,caveRock:struckRock,placementRevision:0,v03:{surfaceImpact:(point,heavy,cracked,kind)=>chips.push({...point,heavy,kind})}},strikes=createSceneryStrikes(world,{play:id=>heard.push(id)});
+ // the drawn skin in squares of a metre, to see how far from it a spark flies
+ const P=made.rock.positions,squares=new Map();for(let i=0;i<P.length;i+=3){const key=Math.floor(P[i])*1000+Math.floor(P[i+2]);(squares.get(key)??squares.set(key,[]).get(key)).push(i);}
+ const skin=p=>{let best=9;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(const i of squares.get((Math.floor(p.x)+a)*1000+Math.floor(p.z)+b)??[])best=Math.min(best,Math.hypot(P[i]-p.x,P[i+1]-p.y,P[i+2]-p.z));return best;};
+ let action=0,worst=0;const swing=(x,y,z,dx,dz,heavy=false)=>{const a=[x+dx*.25,y+1.15,z+dz*.25],b=[x+dx*1.45,y+1.25,z+dz*1.45];return {actionId:++action,contacts:[{window:{heavy},blade:[a,b],previous:[a,b]}]};};
+ // One cut from where she stands, straight ahead: 'stone' exactly when the blade ends up in stone, and then with one burst of chips where it goes in.
+ const cut=(x,z,dx,dz,what,heavy)=>{const y=terrain.heightAt(x,z),before=chips.length,s=swing(x,y,z,dx,dz,heavy),strike=()=>strikes.hit(s,'attack',{x,y,z},false,false,Math.atan2(dx,dz)),answer=strike();
+  let least=9;for(let k=0;k<=60;k++){const u=.25+1.2*k/60;least=Math.min(least,stoneAt(x+dx*u,y+1.15+.1*k/60,z+dz*u,true));}
+  if(answer===null){assert.ok(least>0,`${what}: the blade goes ${(-least).toFixed(2)} m into the stone and nothing answers`);assert.equal(chips.length,before);return null;}
+  assert.equal(answer,'stone');assert.ok(least<=.02,what+': nothing was struck');assert.equal(chips.length,before+1);const p=chips.at(-1);assert.equal(p.kind,'rockChip');assert.equal(p.heavy,heavy);const u=(p.x-x)*dx+(p.z-z)*dz-.05;assert.ok(stoneAt(p.x,p.y,p.z)<=.02&&(u<.25||stoneAt(x+dx*u,p.y,z+dz*u)>-.02),`${what}: where the stone begins, not ${stoneAt(p.x,p.y,p.z).toFixed(2)} m from it`);
+  assert.equal(strike(),null,'once a swing');assert.equal(chips.length,before+1);return p;};
+ let walls=0,asked=0,thrown=0,held=0;for(const room of ROOMS.filter(r=>!r.cut))for(let k=0;k<24;k++){const dx=Math.sin(k/24*6.2832),dz=Math.cos(k/24*6.2832);let x=room.x,z=room.z;if(floorClearance(x,z)<3||!open.free({x,z},.6,CAVE_RADIUS))continue;
+  const y=terrain.heightAt(x,z);if(stoneAt(x,y+1.2,z)>2)assert.equal(cut(x,z,dx,dz,'the middle of '+room.id,false),null);
+  // the chain of light, thrown from there, finds the wall before it, and not what lies behind it (or nothing, where one looks forty metres through the open)
+  if(stoneAt(x,y+1.3,z)>.5){thrown++;for(const exact of [true,false]){const hook=castSceneryRay(world,x,y+1.3,z,dx,0,dz,.4,40,{exact}),end=hook?hook.t-.1:40;for(let u=.5;u<end;u+=.2)assert.ok(stoneAt(x+dx*u,y+1.3,z+dz*u)>-.05,`${room.id} ${k}: stone at ${u.toFixed(1)} m, held at ${hook?.t.toFixed(1)}`);
+   if(hook){held++;assert.equal(hook.material,'stone');const {t}=hook;assert.ok(stoneAt(hook.x,hook.y,hook.z)<=.02&&stoneAt(x+dx*(t-.05),y+1.3,z+dz*(t-.05))>-.02,`${room.id} ${k}: held where the stone begins`);}}}
+  while(floorClearance(x,z)>.40&&Math.hypot(x-room.x,z-room.z)<20){x+=dx*.1;z+=dz*.1;}if(Math.hypot(x-room.x,z-room.z)>=20||!open.free({x,z},.289,CAVE_RADIUS))continue;asked++;
+  const p=cut(x,z,dx,dz,`${room.id} ${k}`,k%2===1);if(p){walls++;const d=skin(p);worst=Math.max(worst,d);assert.ok(d<.75,`${room.id} ${k}: the drawn rock is ${d.toFixed(2)} m from the sparks`);}
+ }
+ // The walls lie a step behind the edge of the floor and few are within reach of a sword; what stands in the rooms is, all round.
+ let bodies=0,answers=0;for(const o of caveObstacles().filter(o=>/^cavern-new-(?:pillar|boulder|drum|stone|vessel|cage)/.test(o.id)||PILLARS.some(p=>'cavern-new-'+p.id===o.id))){let any=false;for(let k=0;k<12;k++){const a=k/12*6.2832,dx=Math.sin(a),dz=Math.cos(a);let r=.2;while(r<4&&!open.free({x:o.x-dx*r,z:o.z-dz*r},.289,CAVE_RADIUS))r+=.05;if(r>(o.shape==='box'?Math.hypot(o.halfWidth,o.halfDepth):o.radius)+.36/* something else stands between */)continue;const up=terrain.heightAt(o.x-dx*r,o.z-dz*r)-terrain.heightAt(o.x,o.z);if(up<-.6||up+1.3>o.height/* the blade goes over it */)continue;any=true;if(cut(o.x-dx*r,o.z-dz*r,dx,dz,o.id+' '+k,false))answers++;else assert.fail(`${o.id} from ${k}: no answer at ${r.toFixed(2)} m`);}if(any)bodies++;}
+ assert.ok(asked>60&&thrown>100&&held>thrown*1.8&&bodies>=8,`walls ${asked}, throws ${thrown} (held ${held}), bodies ${bodies}`);assert.equal(heard.filter(id=>id==='parry').length,walls+answers);t.diagnostic(`${walls} of ${asked} walls within reach of the blade, ${bodies} bodies struck ${answers} times; sparks at most ${worst.toFixed(2)} m from a corner of the drawn rock`);
+ assert.equal(findSceneryHook({...world,caveRock:null},{x:-31,y:7.4,z:19},1,0),null,'(without it nothing is found)');assert.equal(findSceneryHook(world,{x:-31,y:7.4,z:19},0,-1,{range:30})?.material,'stone');strikes.dispose();
 });
 
 function visit(t){

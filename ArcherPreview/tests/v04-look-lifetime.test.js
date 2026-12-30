@@ -10,7 +10,9 @@ import '../src/babylon-side-effects.js';
 import {setupLook,setLook,change,disposeLook} from '../src/v03/look/options.js';
 import {createLook} from '../src/v03/look/index.js';
 import {createBeams} from '../src/v03/look/sky-beams.js';
-import {SHAFTS,createCaveBeams,sheetsOf} from '../src/v03/look/sky-cave-beams.js';
+import {SHAFTS,createCaveBeams,sheetsBetween,sheetsOf} from '../src/v03/look/sky-cave-beams.js';
+import {CAVE_NEW} from '../src/v03/cave-new/switch.js';
+import {SHAFT_ENDS} from '../src/v03/cave-new/places.js';
 import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder.js';
 
 const store=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)};};
@@ -66,12 +68,14 @@ test('what is kept from map to map goes when a map comes that wears none of it, 
  setLook(false);map.mapId='great-plains';look.mapChanged();assert.equal(gone,2,'the look is off and a new map stands: nobody wears it');look.dispose();assert.equal(gone,3);disposeLook();engine.dispose();
 });
 test('the moon comes down in the cave where its three cones stood, and gives them back',()=>{
- for(const [k,shaft] of SHAFTS.entries()){const [,,,above,below]=shaft,rows=sheetsOf(shaft,k),[lx,,lz,lw]=rows[0],[hx,,hz,hw]=rows[0].slice(4);assert.equal(rows.length,5);assert.ok(Math.abs(lw-below/2)<1e-9&&Math.abs(hw-above/2)<1e-9);
+ // Both caves: every sheet stands in its own shaft of light, below and above.
+ const bundles=[...SHAFTS.map((shaft,k)=>[shaft[3],shaft[4],sheetsOf(shaft,k)]),...SHAFT_ENDS.map((s,k)=>[s.above,s.below,sheetsBetween(s.low,s.high,s.below,s.above,k,s.warm??0)])];
+ for(const [above,below,rows] of bundles){const [lx,,lz,lw]=rows[0],[hx,,hz,hw]=rows[0].slice(4);assert.equal(rows.length,5);assert.ok(Math.abs(lw-below/2)<1e-9&&Math.abs(hw-above/2)<1e-9);
   for(const r of rows.slice(1)){assert.ok(Math.hypot(r[0]-lx,r[2]-lz)+r[3]<=below/2*1.15,'a sheet stands outside its shaft below');assert.ok(Math.hypot(r[4]-hx,r[6]-hz)+r[7]<=above/2*1.15,'and above');}}
  setupLook({store:store(),search:''});const {engine,scene,camera,map}=world();map.mapId='witch-cave';const cones=[0,1,2].map(i=>MeshBuilder.CreateCylinder('v03-cave-ray-'+i,{height:4,tessellation:4},scene)),bare=count(scene);
  for(let i=0;i<3;i++){
   const look=createLook({scene,engine,camera,map,parts:[{name:'sky-cave-beams',maps:['witch-cave'],create:createCaveBeams}]});look.mapChanged();look.update(.016);const beams=look.parts[0].part;
-  assert.ok(cones.every(c=>!c.isVisible));assert.equal(beams.mesh.isEnabled(false),true);assert.deepEqual(beams.cost(),{draws:1,triangles:30,textureMB:0});
+  assert.ok(cones.every(c=>!c.isVisible));assert.equal(beams.mesh.isEnabled(false),true);assert.deepEqual(beams.cost(),{draws:1,triangles:CAVE_NEW?60:30,textureMB:0});
   change('shafts',false);look.update(.016);assert.equal(beams.mesh.isEnabled(false),false);assert.ok(cones.every(c=>!c.isVisible),'the switch is for the beams, not for old or new');change('shafts',true);
   cones[0].setEnabled(false);look.update(.016);assert.equal(beams.mesh.isEnabled(false),false,'a domain hides the cave: its beams too');cones[0].setEnabled(true);look.dispose();assert.ok(cones.every(c=>c.isVisible));assert.deepEqual(count(scene),bare);
  }

@@ -1,4 +1,4 @@
-// (the new cave, ?cave=new, has its mouth elsewhere: v03/cave-new/places.js)
+// (the new cave has its mouth elsewhere than November's, ?cave=old: v03/cave-new/places.js)
 import {CAVE_NEW,newer} from './v03/cave-new/switch.js';
 import {ENTRY,PORTAL,DAWN_EXIT} from './v03/cave-new/places.js';
 export const isForestRoute=(search=globalThis.location?.search??'')=>new URLSearchParams(search).get('character')==='warrior-v4';
@@ -19,10 +19,10 @@ export const PLAINS_FOREST_PORTAL=Object.freeze({x:65,z:-72,radius:3,destination
 // The second way out of the new cave, by the altar: closed by a fall of rock until the suppressor is broken (v03/cave-new/doors.js), then the way home at dawn.
 export const CAVE_DAWN_PORTAL=CAVE_NEW?Object.freeze({...MAP_PORTALS['witch-cave'],...DAWN_EXIT}):null;
 export const mapPortals=id=>CAVE_DAWN_PORTAL&&id==='witch-cave'?[MAP_PORTALS[id],CAVE_DAWN_PORTAL]:id==='great-plains'?[MAP_PORTALS[id],PLAINS_FOREST_PORTAL]:id==='monster-forest'?[MAP_PORTALS[id],FOREST_CAVE_PORTAL]:MAP_PORTALS[id]?[MAP_PORTALS[id]]:[];
-// place: where she stood when she left. It is asked for only where two doors lead to the same land (the mouth and the dawn gap of the new cave).
+// place: where she stood when she left. It matters only where a second door leads to the same land (the dawn gap of the new cave), and only if she stood in it.
 export function portalHeadingTurn(from,to,place=null){
-  const doors=mapPortals(mapForCharacter(from)).filter(portal=>portal.destination===to),far=door=>Math.hypot(door.x-place.x,door.z-place.z);
-  const departure=place&&doors.length>1?doors.reduce((a,b)=>far(b)<far(a)?b:a):doors[0];
+  const doors=mapPortals(mapForCharacter(from)).filter(portal=>portal.destination===to);
+  const departure=place&&doors.find(door=>Math.hypot(door.x-place.x,door.z-place.z)<=door.radius+2)||doors[0];
   const returning=mapPortals(mapForCharacter(to)).find(portal=>portal.destination===from);
   if(!departure||!returning)return 0;
   // Align both road corridors, including the village's northbound exit and

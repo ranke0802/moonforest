@@ -4,13 +4,15 @@ import {CHAPTER_CAMPS,chapterQuestFamily,createChapterWildlife} from '../src/v03
 import {createChapterResidentVisits} from '../src/v03/chapter-resident-visits.js';
 import {setWorldCharacter} from '../src/world-limits.js';
 import {mapNavigation} from '../src/world.js';
+import {CAVE_NEW} from '../src/v03/cave-new/switch.js';
 
 test('all homes are clear on the real forest and cave navigation, including the larger bear',()=>{
   for(const [map,rows] of Object.entries(CHAPTER_CAMPS)){
     const cave=map==='witch-cave';setWorldCharacter(cave?'warrior-v5':'warrior-v4');
     const nav=mapNavigation({cave,forest:!cave,village:true,gameplayV03:true});
     assert.equal(new Set(rows.map(r=>r.id)).size,rows.length);
-    for(const row of rows)assert.ok(nav.free(row,row.kind==='corrupted-bear'?1.2:.68),row.id+' is blocked');
+    // The bear of the new cave sleeps with his back against a stone: there he needs no more than his body, and before him, where he gets up and turns, the room of a standing one.
+    for(const row of rows){const asleep=row.home.sleeps===true,bear=row.kind==='corrupted-bear';assert.ok(nav.free(row,bear&&!asleep?1.2:.68),row.id+' is blocked');if(asleep)assert.ok(nav.free({x:row.x+Math.sin(row.yaw)*1.6,z:row.z+Math.cos(row.yaw)*1.6},1.2),row.id+' could not get up');}
   }
   assert.equal(chapterQuestFamily('goblin-shaman'),'goblin');
   assert.equal(chapterQuestFamily('ghoul-warrior'),'ghoul-warrior');
@@ -86,12 +88,13 @@ test('leaving a cave while the camp module is pending does not import cave beast
 });
 
 test('a run through the depths: those who live in the cave come in no more, one far off goes, and they are back after it',async()=>{
-  const world={scene:{isDisposed:false},mapId:'witch-cave'},player={position:{x:-29,z:28}},handles=[];
+  const world={scene:{isDisposed:false},mapId:'witch-cave'},player={position:CAVE_NEW?{x:-25,z:22}:{x:-29,z:28}},handles=[],reach=CHAPTER_CAMPS['witch-cave'].filter(row=>{const d=Math.hypot(row.x-player.position.x,row.z-player.position.z);return d<25&&d>=3;}).length; // two camps in the old cave, three in the new: the bear lies nearer
+  assert.equal(reach,CAVE_NEW?3:2);
   const make=()=>({create:async row=>{const handle={id:row.id,encounter:{active:true,engaged:false,actor:{position:{x:row.x,z:row.z}}},retired:0,dispose(){this.retired++;}};handles.push(handle);return handle;},dispose(){}});
   const pop=createChapterWildlife({world,battle:{},getPlayer:()=>player,makeEnemies:make,makeBeasts:make,onDefeat:()=>{}});
-  await pop.update(0);await pop.update(.3);assert.equal(handles.length,2);assert.equal(pop.inspect().live,2);
+  for(let i=0;i<reach;i++)await pop.update(i?.3:0);assert.equal(handles.length,reach);assert.equal(pop.inspect().live,reach);
   const near=handles.find(h=>h.id.startsWith('black-wolf')),far=handles.find(h=>h.id.startsWith('drowned-road'));
   pop.rest(true);assert.equal(near.retired,0,'one beside her does not vanish');assert.equal(far.retired,1);
-  for(let i=0;i<8;i++)await pop.update(.3);assert.equal(handles.length,2);
-  pop.rest(false);for(let i=0;i<4;i++)await pop.update(.3);assert.equal(handles.length,3);pop.dispose();
+  for(let i=0;i<8;i++)await pop.update(.3);assert.equal(handles.length,reach);
+  pop.rest(false);for(let i=0;i<4;i++)await pop.update(.3);assert.equal(handles.length,reach+1);pop.dispose();
 });

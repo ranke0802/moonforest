@@ -11,7 +11,7 @@ import {WARRIOR_DIMENSIONS} from '../src/player-dimensions.js';
 import {CameraPitch} from '../src/camera-pitch.js';
 import {CameraZoom} from '../src/camera-zoom.js';
 import {CaveCameraGuard,caveCameraBlocked,prepareCaveCameraField} from '../src/witch-cave-camera.js';
-import {createWitchCaveTerrain} from '../src/witch-cave-terrain.js';
+import {createWitchCaveTerrain} from '../src/cave-terrain.js';
 import {createWorld,replaceWorldMap} from '../src/world.js';
 import {carryPortalPose} from '../src/map-transition.js';
 import {CharacterAnimator} from '../src/animation.js';

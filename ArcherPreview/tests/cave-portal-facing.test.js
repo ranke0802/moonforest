@@ -20,6 +20,11 @@ import {villageToPlains,plainsToVillage} from '../src/village-plains-boundary.js
 import {createMapPortal} from '../src/map-travel.js';
 import {forestToPlains,plainsToForest} from '../src/plains-forest-boundary.js';
 import {setWorldCharacter} from '../src/world-limits.js';
+import {CAVE_NEW} from '../src/v03/cave-new/switch.js';
+
+// The two caves have their mouths in different places. Which of them the page has is asked; what it must then be is written out for both.
+// turn: how far one turns on the way from the wood into it (45 degrees one way, 42 the other).
+const MOUTH=CAVE_NEW?{spawn:{x:37,z:45.6},door:{x:40.6,z:49.6},turn:Math.atan2(3.6,4),stone:{x:29,z:-14}}:{spawn:{x:-42,z:43},door:{x:-46,z:47},turn:-Math.PI/4,stone:{x:39,z:-19}};
 
 const source=readFileSync(new URL('../src/main.js',import.meta.url),'utf8').replaceAll('\r\n','\n'),noop=()=>{};
 const near=(a,b,epsilon=1e-10)=>assert.ok(Math.abs(a-b)<epsilon,`${a} != ${b}`);
@@ -37,11 +42,11 @@ function corridors(from,to){
  return {departure,returning,outward:new Vector3(departure.x-returning.arrival.x,0,departure.z-returning.arrival.z).normalize(),inward:new Vector3(departure.arrival.x-returning.x,0,departure.arrival.z-returning.z).normalize()};
 }
 
-test('actual forest and cave portal corridors require opposite 45 degree turns',()=>{
+test('actual forest and cave portal corridors require opposite turns, of 45 degrees (42 in the new cave)',()=>{
  assert.deepEqual({x:FOREST_CAVE_PORTAL.x,z:FOREST_CAVE_PORTAL.z},{x:28,z:-41});
- assert.deepEqual(MAP_PORTALS['witch-cave'].arrival,{x:28,z:-38});assert.deepEqual(CAVE_SPAWN,{x:-42,z:43});
- assert.deepEqual({x:MAP_PORTALS['witch-cave'].x,z:MAP_PORTALS['witch-cave'].z},{x:-46,z:47});
- for(const [from,to,expected]of [[...pair,-Math.PI/4],[...pair.toReversed(),Math.PI/4]]){
+ assert.deepEqual(MAP_PORTALS['witch-cave'].arrival,{x:28,z:-38});assert.deepEqual({x:CAVE_SPAWN.x,z:CAVE_SPAWN.z},MOUTH.spawn);
+ assert.deepEqual({x:MAP_PORTALS['witch-cave'].x,z:MAP_PORTALS['witch-cave'].z},MOUTH.door);
+ for(const [from,to,expected]of [[...pair,MOUTH.turn],[...pair.toReversed(),-MOUTH.turn]]){
   const {outward,inward}=corridors(from,to),turn=portalHeadingTurn(from,to);near(turn,expected);
   const rotated=Vector3.TransformNormal(outward,Matrix.RotationY(turn));assert.ok(rotated.equalsWithEpsilon(inward,1e-7));
  }
@@ -171,7 +176,7 @@ test('actual main forest/cave round trips use source direction and keep rear vie
   const from=f.runtime.snapshot().character,previousYaw=f.actor.rotation.y,previousAlpha=f.camera.alpha;
   const url=new URL(travelUrl(f.location.href,destination));url.searchParams.set('elenaReview','witch'); // also reject stale manually composed travel URLs
   assert.equal(await f.runtime.transition.travel(url.href),true);
-  const expected=destination==='warrior-v5'?-Math.PI/4:Math.PI/4;
+  const expected=destination==='warrior-v5'?MOUTH.turn:-MOUTH.turn;
   near(f.actor.rotation.y,previousYaw+expected);near(f.camera.alpha,previousAlpha-expected);angleNear(f.actor.rotation.y+f.camera.alpha,relation);
   const destinationSpawn=worldSpawn(destination,new URL(f.location.href).search);near(f.actor.position.x,destinationSpawn.x);near(f.actor.position.z,destinationSpawn.z);
   if(destination==='warrior-v5')angleNear(f.actor.rotation.y,Math.atan2(inward.x,inward.z));
@@ -189,7 +194,7 @@ test('direct cave review remains available, but leaving it disables staging befo
  f.calls.length=0;const outgoing=travelUrl(f.location.href,'warrior-v4');assert.equal(await f.runtime.transition.travel(outgoing),true);
  assert.equal(f.runtime.snapshot().elenaReviewMode,null);assert.equal(f.calls.length,0);
  const yaw=f.actor.rotation.y,alpha=f.camera.alpha;assert.equal(await f.runtime.transition.travel(travelUrl(f.location.href,'warrior-v5')),true);
- near(f.actor.rotation.y,yaw-Math.PI/4);near(f.camera.alpha,alpha+Math.PI/4);assert.equal(f.actor.position.x,CAVE_SPAWN.x);assert.equal(f.actor.position.z,CAVE_SPAWN.z);assert.equal(f.calls.length,0);
+ near(f.actor.rotation.y,yaw+MOUTH.turn);near(f.camera.alpha,alpha-MOUTH.turn);assert.equal(f.actor.position.x,CAVE_SPAWN.x);assert.equal(f.actor.position.z,CAVE_SPAWN.z);assert.equal(f.calls.length,0);
 });
 
 test('actual main disconnected map selection does not apply a fabricated portal half turn',async t=>{
@@ -263,12 +268,12 @@ test('actual forest road trigger uses main handoff and retry preserves exact pos
 test('actual minimap sanctuary callback moves in the existing cave without hiding or reviving the resident',async t=>{
  const f=mainFixture(t,{character:'warrior-v5',reviewMode:null});f.boss.playerHp=117;f.boss.residentState={alive:false,phase:2};f.actor.position.set(-10,2,5);
  const url='https://example.test/?character=warrior-v5&arrival=portal&waypoint=elena-sanctuary';assert.equal(f.runtime.travelFromMinimap(url),true);
- near(f.actor.position.x,39);near(f.actor.position.z,-19);assert.equal(f.boss.hides,0);assert.equal(f.boss.activations,0);assert.equal(f.boss.playerHp,117);assert.deepEqual(f.boss.residentState,{alive:false,phase:2});
+ near(f.actor.position.x,MOUTH.stone.x);near(f.actor.position.z,MOUTH.stone.z);assert.equal(f.boss.hides,0);assert.equal(f.boss.activations,0);assert.equal(f.boss.playerHp,117);assert.deepEqual(f.boss.residentState,{alive:false,phase:2});
  f.controller.dead=true;f.actor.position.x=0;assert.equal(f.runtime.travelFromMinimap(url),false);near(f.actor.position.x,0);f.controller.dead=false;
  f.world.navigation.free=()=>false;assert.equal(f.runtime.travelFromMinimap(url),false);near(f.actor.position.x,0);assert.equal(f.boss.hides,0);
 });
 
 test('actual minimap sanctuary from another map uses normal cave transition once and consumes the waypoint',async t=>{
  const f=mainFixture(t,{character:'warrior-v3',reviewMode:null});const url='https://example.test/?character=warrior-v5&arrival=portal&waypoint=elena-sanctuary';
- assert.equal(await f.runtime.travelFromMinimap(url),true);near(f.actor.position.x,39);near(f.actor.position.z,-19);assert.equal(f.boss.activations,1);assert.equal(new URL(f.location.href).searchParams.has('waypoint'),false);
+ assert.equal(await f.runtime.travelFromMinimap(url),true);near(f.actor.position.x,MOUTH.stone.x);near(f.actor.position.z,MOUTH.stone.z);assert.equal(f.boss.activations,1);assert.equal(new URL(f.location.href).searchParams.has('waypoint'),false);
 });

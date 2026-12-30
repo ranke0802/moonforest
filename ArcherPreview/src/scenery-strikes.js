@@ -100,6 +100,9 @@ export function findSceneryHook(world,origin,dirX,dirZ,{range=12,cosHalf=Math.co
       }
     }
   }
+  // (the new cave is one rock, not many placed ones: world.caveRock, v03/cave-new/struck.js, says where it begins)
+  const wall=materials.includes('stone')?world?.caveRock?.cast(origin.x,origin.y+height,origin.z,dirX,0,dirZ,.4,range)??Infinity:Infinity;
+  if(wall<nearest)return {material:'stone',record:world.caveRock.record,point:{x:origin.x+dirX*wall,y:origin.y+height,z:origin.z+dirZ*wall},distance:wall};
   if(!best)return null;
   const {record}=best,{ray,local,inverse,point}=hookScratch,y=Math.max(record.min.y,Math.min(origin.y+height,record.max.y));
   ray.origin.set(origin.x,origin.y+height,origin.z);point.set(aimX-origin.x,y-ray.origin.y,aimZ-origin.z);
@@ -173,6 +176,7 @@ export function castSceneryRay(world,ox,oy,oz,dx,dy,dz,tMin,tMax,{exact=false,ma
     const village=world?.villageVisibility?.cells,authored=world?.authoredPlacements?.visibility?.cells;
     village?.forEach?.(aimRecords);authored?.forEach?.(aimRecords);
   }finally{aim.list=null;aim.world=null;}
+  const wall=materials.includes('stone')?world?.caveRock?.cast(ox,oy,oz,dx,dy,dz,tMin,tMax)??Infinity:Infinity;
   if(exact){
     // A box is a lower bound: a broad canopy can enclose a nearer, separate rock.
     list.sort((a,b)=>a.t-b.t);
@@ -183,8 +187,10 @@ export function castSceneryRay(world,ox,oy,oz,dx,dy,dz,tMin,tMax,{exact=false,ma
         closest=out.t;out.record=entry.record;out.material=entry.material;found=true;
       }
     }
+    if(wall<closest){found=true;out.record=world.caveRock.record;out.material='stone';out.t=wall;out.x=ox+dx*wall;out.y=oy+dy*wall;out.z=oz+dz*wall;}
     return found?out:null;
   }
+  if(wall<aim.best){aim.best=wall;aim.record=world.caveRock.record;aim.material='stone';}
   const record=aim.record,material=aim.material,entry=aim.best;aim.record=null;
   if(!record)return null;
   out.record=record;out.material=material;out.t=entry;out.x=ox+dx*entry;out.y=oy+dy*entry;out.z=oz+dz*entry;
@@ -257,8 +263,8 @@ export function createSceneryStrikes(world,audio) {
           }
         }
       }
-      if(!near.length)return null;
-      let hit=bladeContact(world,near,sample,scratch);
+      if(!near.length&&!world.caveRock)return null;
+      let hit=near.length?bladeContact(world,near,sample,scratch):null;
       const lightSwing=state==='slash'||state==='attack';
       const finisher=state==='judgment'&&sample.contacts.some(contact=>contact.window?.heavy);
       const groundSwing=!radialCast&&Number.isFinite(heading)&&(lightSwing||finisher);
@@ -276,6 +282,8 @@ export function createSceneryStrikes(world,audio) {
         // whose painted triangles lie behind its movement collider.
         hit=world.destruction?.forwardContact?.(near,player,heading,lightSwing?1.15:1.5);
       }
+      const wall=!hit&&world.caveRock?.blade(sample.contacts,scratch.end);
+      if(wall){const point={x:wall.x,y:wall.y,z:wall.z};hit={record:world.caveRock.record,point};world.v03?.surfaceImpact?.(point,sample.contacts.some(contact=>contact.window?.heavy),true,'rockChip');}
       if(!hit)return null;
       const {record,point}=hit,material=strikeMaterial(record.placement,record.instance?.assetId??record.placement.asset);
       spent=true;

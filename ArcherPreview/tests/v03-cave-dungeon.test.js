@@ -13,6 +13,11 @@ import {
   CAVE_DUNGEON_SEALS,
   createCaveDungeon,
 } from '../src/v03/cave-dungeon.js';
+import { CAVE_SPAWN } from '../src/map-route.js';
+import { CHAPTER_CAMPS } from '../src/v03/chapter-wildlife.js';
+
+// The cave the page has (November's or the new one, src/v03/cave-new) says where one comes in and where its camps are; the relics and the boss are asked of it below.
+const MOUTH = Object.freeze({ x: CAVE_SPAWN.x, y: 0, z: CAVE_SPAWN.z }), campAt = id => { const row = CHAPTER_CAMPS['witch-cave'].find(r => r.id === id + '-0'); return { x: row.x, z: row.z }; };
 
 function memoryStorage() {
   const m = new Map();
@@ -137,20 +142,20 @@ test('0.3 witch-cave free-exploration relics work WITH closed caveGate + CAVE_BR
   assert.equal(CAVE_DUNGEON_SEALS.length, 0, 'all glowing magic corridor barriers are removed');
   assert.equal(dungeon.stage, 3, 'free exploration keeps all chambers open from arrival');
 
-  const stepBoth = (player = { x: -42, y: 0, z: 43 }) => {
+  const stepBoth = (player = MOUTH) => {
     gate.update(0.016, { mapId: 'witch-cave', player, cleared: false, free: true });
     dungeon.update(0.016, { mapId: 'witch-cave', player });
   };
   const reach = (to) => {
-    const path = world.navigation.path({ x: -42, z: 43 }, to, 0.45);
+    const path = world.navigation.path({ x: MOUTH.x, z: MOUTH.z }, to, 0.45);
     const last = path?.[path.length - 1];
     return !!last && Math.hypot(last.x - to.x, last.z - to.z) < 1.6;
   };
 
-  stepBoth({ x: -42, y: 0, z: 43 });
+  stepBoth(MOUTH);
   // Regression guard: repeated updates must NEVER ping-pong / rebuild world.navigation!
   const navAfterInit = world.navigation;
-  for (let i = 0; i < 6; i++) stepBoth({ x: -42, y: 0, z: 43 });
+  for (let i = 0; i < 6; i++) stepBoth(MOUTH);
   assert.equal(world.navigation, navAfterInit, 'caveGate + caveDungeon must never rebuild navigation per frame');
 
   assert.equal(dungeon.inspect().activeSeals, 0, 'zero active magic barriers');
@@ -158,8 +163,8 @@ test('0.3 witch-cave free-exploration relics work WITH closed caveGate + CAVE_BR
   assert.equal(world.scene.materials.some(m => /v03-dungeon-(seal|pedestal|relic)-mat/.test(m.name)), false, 'no procedural barrier/pedestal/beam materials');
 
   // With closed west iron gate, the entire east route -> central bridge -> alchemy workshop -> boss cathedral is open!
-  assert.equal(reach({ x: -15, z: 34 }), true, 'Chamber 1 zombie reachable');
-  assert.equal(reach({ x: 31, z: 10 }), true, 'Chamber 2 ghoul reachable freely');
+  assert.equal(reach(campAt('drowned-road')), true, 'Chamber 1 zombie reachable');
+  assert.equal(reach(campAt('ghoul-patrol')), true, 'Chamber 2 ghoul reachable freely');
   assert.equal(reach({ x: CAVE_DUNGEON_CLUES[0].x, z: CAVE_DUNGEON_CLUES[0].z }), true, 'Clue 1 reachable');
   assert.equal(reach({ x: CAVE_DUNGEON_CLUES[1].x, z: CAVE_DUNGEON_CLUES[1].z }), true, 'Clue 2 reachable');
   assert.equal(reach({ x: CAVE_DUNGEON_CLUES[2].x, z: CAVE_DUNGEON_CLUES[2].z }), true, 'Clue 3 reachable');

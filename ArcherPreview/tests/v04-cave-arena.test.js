@@ -1,4 +1,5 @@
 // Elena's ring: a lit circle, a dark band, warm mouths and a cold altar (src/v03/cave-arena-light.js).
+import './helpers/november-cave.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ARENA_FLOOR,ARENA_FLOOR_GLSL,ARENA_LIGHT,arenaLight} from '../src/v03/cave-arena-light.js';

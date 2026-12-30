@@ -8,6 +8,7 @@
 //   3. Real villagePrepared instancing path instantiates all rock ledges, columns, shoals, slab & lanterns
 //   4. Monster AI navigation (over === undefined) stays off the lake, while jumping player crosses cleanly
 //   5. JumpSurfaces landing, 0-damage lunar rescue, Oculus Shrine blessing, Elena 2P Domain hide/restore & clean dispose
+import './helpers/november-cave.js';
 import assert from 'node:assert/strict';
 import { MeshBuilder, NullEngine, TransformNode, Vector3 } from '@babylonjs/core';
 import { createWorld } from '../src/world.js';
