@@ -3,7 +3,7 @@
 // building is drawn round it, with its own material: the hour, the rain and the roof's shadow lie on it as they do outside.
 // A copy without its anvil, stump and leaning hammer (the bench's own stand there) and without its bellows, its coals glowing, the smith by his fire.
 //
-// Lifetime: made and disposed by one bench (forge-bench.js). It owns the copied vertices (about 9,000, 0.4 MB) and one glow; the
+// Lifetime: made and disposed by one bench (forge-bench.js). It owns the copied vertices (about 15,000, 0.5 MB) and one glow; the
 // building's material and picture, and the smith's shapes, skeleton and paint, are the village's and only borrowed.
 import {Color3,Color4} from '@babylonjs/core/Maths/math.color.js';
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
@@ -25,6 +25,8 @@ export const SMITHY_BENCH=Object.freeze({
  fire:Object.freeze({at:Object.freeze([1.62,.93,-.55]),halo:.62,floor:Object.freeze([1.05,.02,.35]),pool:1.5}),
 });
 export const SMITHY_ID=SMITHY.id;
+// Where her eyes are while she works, from the anvil: a step behind it, over its face (metres).
+const EYE=Object.freeze({back:.73,high:1.46});
 const v=new Vector3(),part=new Matrix();
 
 function shell(scene,source,world){
@@ -36,10 +38,27 @@ function shell(scene,source,world){
   for(const b of rooms)if(x>b.x[0]&&x<b.x[1]&&z>b.z[0]&&z<b.z[1]&&y<b.high)inside[i]=y>b.low?3:1;
  }
  const kept=[];for(let i=0;i<I.length;i+=3){const a=inside[I[i]],e=inside[I[i+1]],f=inside[I[i+2]];if(a&&e&&f&&(a|e|f)&2)continue;kept.push(I[i],I[i+1],I[i+2]);}
- for(const kind of ['position','normal','uv','color']){const values=kind==='position'?P:source.getVerticesData(kind);if(values)data.set(new Float32Array(values),kind);}
+ const dropped=(I.length-kept.length)/3;
+ // A board that is painted on its outer side alone is not there from within: under the eaves behind the smith's head one looked through a green hole
+ // (seen in the film's shot, 2026-12-31). Whatever turns its back on her eyes gets a second face, turned round, with the same paint.
+ const N=source.getVerticesData('normal'),second=[];
+ if(N){
+  const y=base+SMITHY_BENCH.floor+EYE.high,at=worksPoint(SMITHY,SMITHY_BENCH.anvil[0],SMITHY_BENCH.anvil[1]+EYE.back),from=Vector3.TransformCoordinates(new Vector3(at.x,y,at.z),Matrix.Invert(world)),twin=new Map();
+  const turned=i=>{let k=twin.get(i);if(k===undefined){k=n+second.length;twin.set(i,k);second.push(i);}return k;};
+  for(let i=0,end=kept.length;i<end;i+=3){
+   const a=kept[i]*3,b=kept[i+1]*3,d=kept[i+2]*3,away=(N[a]+N[b]+N[d])*(from.x-(P[a]+P[b]+P[d])/3)+(N[a+1]+N[b+1]+N[d+1])*(from.y-(P[a+1]+P[b+1]+P[d+1])/3)+(N[a+2]+N[b+2]+N[d+2])*(from.z-(P[a+2]+P[b+2]+P[d+2])/3);
+   if(away<0)kept.push(turned(kept[i]),turned(kept[i+2]),turned(kept[i+1]));
+  }
+ }
+ for(const kind of ['position','normal','uv','color']){
+  const values=kind==='position'?P:source.getVerticesData(kind);if(!values)continue;
+  const wide=values.length/n,all=new Float32Array(values.length+second.length*wide),sign=kind==='normal'?-1:1;all.set(values);
+  for(let k=0;k<second.length;k++)for(let c=0;c<wide;c++)all[(n+k)*wide+c]=sign*values[second[k]*wide+c];
+  data.set(all,kind);
+ }
  data.indices=kept;
  const mesh=new Mesh('v03-forge-smithy',scene);data.applyToMesh(mesh);mesh.material=source.material;mesh.sideOrientation=source.sideOrientation;mesh.metadata={...source.metadata};
- mesh.freezeWorldMatrix(world);mesh.dropped=I.length/3-kept.length/3;return mesh;
+ mesh.freezeWorldMatrix(world);mesh.dropped=dropped;mesh.turned=second.length;return mesh;
 }
 // A fan of light: white in the middle, nothing at its rim (additive).
 function fan(data,centre,across,up,rim=20){

@@ -60,6 +60,21 @@ test('the building the bench stands in is the one in the village; its own anvil,
   const P=copy.getVerticesData('position'),I=copy.getIndices(),W=copy.getWorldMatrix(),v=new Vector3();let left=0;
   for(const i of I){Vector3.TransformCoordinatesFromFloatsToRef(P[i*3],P[i*3+1],P[i*3+2],W,v);const dx=v.x-SMITHY.x,dz=v.z-SMITHY.z,c=Math.cos(SMITHY.yaw),s=Math.sin(SMITHY.yaw),x=dx*c-dz*s,z=dx*s+dz*c;if(Math.hypot(x-SMITHY_BENCH.anvil[0],z-SMITHY_BENCH.anvil[1])<.5&&v.y-W.getTranslation().y>.25&&v.y<1.2)left++;}
   assert.equal(left,0,'the building\'s own anvil is gone');
+  // From her eyes no way leads through the back wall: a board painted on its outer side alone is not there from within (a green hole behind the smith's head, 2026-12-31).
+  if(round===0){
+   const N=copy.getVerticesData('normal'),Q=new Float32Array(P.length),n=P.length/3,eye=worksPoint(SMITHY,SMITHY_BENCH.anvil[0],SMITHY_BENCH.anvil[1]+.73),from=new Vector3(eye.x,W.getTranslation().y+SMITHY_BENCH.floor+1.46,eye.z);let holes=0;
+   for(let i=0;i<n;i++){Vector3.TransformCoordinatesFromFloatsToRef(P[i*3],P[i*3+1],P[i*3+2],W,v);Q.set([v.x,v.y,v.z],i*3);}
+   for(let x=-2.9;x<=2.5;x+=.15)for(let y=.9;y<=2.4;y+=.12){
+    const to=worksPoint(SMITHY,x,-2.45),d=[to.x-from.x,W.getTranslation().y+y-from.y,to.z-from.z];let seen=false;
+    for(let i=0;i<I.length&&!seen;i+=3){
+     const a=I[i]*3,b=I[i+1]*3,c=I[i+2]*3,e=[Q[b]-Q[a],Q[b+1]-Q[a+1],Q[b+2]-Q[a+2]],f=[Q[c]-Q[a],Q[c+1]-Q[a+1],Q[c+2]-Q[a+2]],p=[d[1]*f[2]-d[2]*f[1],d[2]*f[0]-d[0]*f[2],d[0]*f[1]-d[1]*f[0]],det=e[0]*p[0]+e[1]*p[1]+e[2]*p[2];if(Math.abs(det)<1e-9)continue;
+     const o=[from.x-Q[a],from.y-Q[a+1],from.z-Q[a+2]],u=(o[0]*p[0]+o[1]*p[1]+o[2]*p[2])/det;if(u<0||u>1)continue;const q=[o[1]*e[2]-o[2]*e[1],o[2]*e[0]-o[0]*e[2],o[0]*e[1]-o[1]*e[0]],w=(d[0]*q[0]+d[1]*q[1]+d[2]*q[2])/det;if(w<0||u+w>1||(f[0]*q[0]+f[1]*q[1]+f[2]*q[2])/det<.05)continue;
+     Vector3.TransformNormalFromFloatsToRef(N[a]+N[b]+N[c],N[a+1]+N[b+1]+N[c+1],N[a+2]+N[b+2]+N[c+2],W,v);seen=v.x*d[0]+v.y*d[1]+v.z*d[2]<0;
+    }
+    if(!seen)holes++;
+   }
+   assert.equal(holes,0,'ways through the wall: '+holes);assert.ok(copy.turned>500,'turned boards: '+copy.turned);
+  }
   // The bench stands on the floor there, the game's camera has not moved, and the eye is at the anvil's open side.
   const anvil=scene.getMeshByName('v03-forge-anvil')??scene.meshes.find(m=>/anvil/.test(m.name)),root=scene.getTransformNodeByName('v03-forge-bench').getAbsolutePosition();
   assert.ok(anvil&&Math.hypot(root.x-SMITHY.x,root.z-SMITHY.z)<2.5);assert.ok(Math.abs(root.y-(SMITHY.yOffset+SMITHY_BENCH.floor+.79))<.02,'the anvil\'s face is its height over the floor');
