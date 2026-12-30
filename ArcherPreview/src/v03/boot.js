@@ -49,6 +49,7 @@ import {createBossSkillVfx} from './boss-skill-vfx.js';
 import {setupAccessibility,disposeAccessibility,mountAccessibilitySettings} from './accessibility.js';
 import {mountPlayerTextureSettings} from './player-texture-choice.js';
 import {mountRemasterSettings} from './remaster-theme.js';
+import {mountLookSettings} from './look/look-settings.js';
 import {mountThermalSettings} from './thermal-guard.js';
 import {simplifyPlainsDistance} from './plains-distance-choice.js';
 import {createHudBlurDiagnostic} from './hud-blur-diagnostic.js';
@@ -1071,6 +1072,7 @@ export function setupV03(api){
   mountAudioSettings({doc,host,t});mountSpeechSettings({doc,host,t});
   mountPlayerTextureSettings({doc,host,t,storage:prefs});
   if(api.world?.v03Remaster)mountRemasterSettings({doc,host,remaster:api.world.v03Remaster,t});
+  mountLookSettings({doc,host,language});
   if(api.thermalGuard)mountThermalSettings({doc,host,guard:api.thermalGuard,t});
   mountCameraTurnSettings({doc,host,t});mountGuideLightSettings({doc,host,t});mountAttackTrailSettings({doc,host,t});
   mountSwordsmanshipSettings({doc,host,t});

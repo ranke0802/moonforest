@@ -3,6 +3,7 @@
 // and collision helpers. The generated placements are built ahead of time
 // (scripts/build-fixed-layouts.mjs from great-plains-layout.js) and loaded
 // only for the plains through fixed-layouts.js.
+import BROOK_STONES from './generated/brook-stones.js';
 import {sampleGroundCurve} from './village-ground-layout.js';
 import {isSoftVegetation} from './scenery-collision-policy.js';
 import {VILLAGE_PLAINS_BOUNDARY as boundary,villageToPlains} from './village-plains-boundary.js';
@@ -45,7 +46,10 @@ export function isPlainsRiverFord(x,z){
  for(const ford of PLAINS_RIVER_FORDS)if(Math.hypot(x-ford.x,z-ford.z)<=ford.halfWidth)return true;
  return false;
 }
-export function plainsObstacles(placements,{fords=false}={}){
+// The spring and the dry bed above it, in the forest's edge, stay closed when one can wade.
+export const PLAINS_SPRING_Z=-36;
+// wade: the new land of 0.4 (the author, 2026-12-30: "물에도 들어갈 수 있게 해줘"): the stream is under the knee everywhere and stops nobody; its larger stones do.
+export function plainsObstacles(placements,{fords=false,wade=false}={}){
  const out=placements.filter(p=>!p.decorative&&!isSoftVegetation(p)&&(p.colliderRadius||p.colliderFootprint)).map(p=>{
   // Boundary offsets are physical metres after the original source's refined
   // trunk normalization. Rotate them with the same rigid scene transform.
@@ -53,8 +57,9 @@ export function plainsObstacles(placements,{fords=false}={}){
   return p.colliderFootprint?{id:p.id,x,z,shape:'box',halfWidth:p.colliderFootprint[0]/2,halfDepth:p.colliderFootprint[1]/2,yaw:p.yaw,radius:Math.hypot(...p.colliderFootprint)/2,height:1.1}:{id:p.id,x,z,radius:p.colliderRadius,height:p.kind==='tree'?8:p.kind==='rock'?2:1.5};
  });
  for(const [i,[x,z]]of PLAINS_STREAM.entries()){
-  if(fords&&isPlainsRiverFord(x,z))continue;
+  if(fords&&isPlainsRiverFord(x,z)||wade&&z>PLAINS_SPRING_Z)continue;
   out.push({id:'river-'+i,x,z,radius:2,height:.1});
  }
+ if(wade)for(const [i,[x,z,radius]]of BROOK_STONES.entries())out.push({id:'brook-stone-'+i,x,z,radius,height:.4});
  return out;
 }

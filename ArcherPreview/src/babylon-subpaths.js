@@ -38,6 +38,8 @@ export const BABYLON_SUBPATH_MAP=Object.freeze({
   Texture:'Materials/Textures/texture.js',
   ThinTexture:'Materials/Textures/thinTexture.js',
   RawTexture:'Materials/Textures/rawTexture.js',
+  RawTexture2DArray:'Materials/Textures/rawTexture2DArray.js',
+  RawTexture3D:'Materials/Textures/rawTexture3D.js',
   DynamicTexture:'Materials/Textures/dynamicTexture.js',
   RenderTargetTexture:'Materials/Textures/renderTargetTexture.js',
   MirrorTexture:'Materials/Textures/mirrorTexture.js',

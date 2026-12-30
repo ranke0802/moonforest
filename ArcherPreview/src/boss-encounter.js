@@ -310,6 +310,7 @@ export class BossEncounter {
       this.world?.noteCombatDefeat?.(this,false);
       this.onDefeat({kind:this.kind,position:this.actor.position.clone(),...(this.phase?{phase:this.phase}:{})});
       this.world?.noteCombatDefeat?.(this,true);
+      this.world?.lookClear?.(this.actor.position.x,this.actor.position.z,this.kind==='bear'||this.kind==='elena'?1.9:1.25,this.death.duration,8);   // 0.4: what lies in the new meadow is not grown through (v03/look/ground-clear.js)
       if(this.death.holdPose){this.pendingEvents=[];this.bossReaction.reset();this.knockVelocity.setAll(0);}
     }
     // Visibility is per mesh, so living enemies sharing this material do not fade.
@@ -897,6 +898,7 @@ export class BossEncounter {
     const previousHp=this.playerHp;
     this.playerHp=Math.max(0,previousHp-damage);this.playerInvulnerable=PLAYER_STAGGER;
     if(this.playerHp<previousHp)this.combat.onPlayerDamaged?.();
+    if(this.playerHp<=0)this.world?.lookClear?.(this.player.position.x,this.player.position.z,1.7,12);
     // push (metres, 0.3 chapter foes): a longer shove than the 28 cm flinch.
     this.playerReaction.start(source?this.player.position.subtract(source):new Vector3(0,0,-1),{recoil:!landed&&(!superArmor||knockdown),...(push>.28?{distance:push}:{})});
     // Caught on the blade: the blade shows it (onSwordBlock). A body white all over reads as a hit (user 2026-12-28: "그냥 맞는거 처럼 보임").

@@ -1,0 +1,290 @@
+// How the trees of the land grow (0.4, 2026-12-30): every trunk, bough and bunch of leaves is made here from a seed and a few numbers,
+// nothing is downloaded and nothing taken from anywhere. Pure arithmetic: no scene, no engine; it runs in Node as well.
+//
+// A shape is two lists of numbers that the vertex shader reads (trees-draw.js):
+//   cards  one bunch of leaves each, sixteen numbers: place 3, half size | the way it grows 2, where it lies on the crown as a whole 2 |
+//          the way its cushion looks there 2 (how light falls on it), how much open sky it sees, how far it turns to the eye (below zero: it keeps the way it grows, as a bough of a fir; below minus one: it hangs from its bough like a curtain and never turns over) | the way it looks 2,
+//          painted cell + a number of its own, height in the crown 0..1. (A way is two numbers: octahedron.) All of them are drawn at any distance, until the tree is a picture of itself (trees-far.js).
+//   wood   patches of 4 by 5 points, twelve numbers a point: place 3, shade | normal 2 (octahedron), bark u, v | the bark of the wood it grows from u, v, how much of its own it wears (0..1), thickness there
+//          in two weights: near, with every twig, and farther off, the same limbs with fewer sides (the third list is empty)
+// Lengths are metres of a tree of its own native height; a place in a map scales it.
+import {TAU,add,bezier,clamp,cross,dot,fromOctahedron,len,mix,octahedron,seeded,smooth,unit} from './trees-math.js';
+import {Chain,collarOf,rootsOf,skinLimb,skinStem,skinTwig,BARK_HIGH,BARK_WIDE} from './trees-wood.js';
+import {chainsOf,envelopeOf,growBones,lobesOf} from './trees-bones.js';
+export {fromOctahedron,octahedron,seeded};
+const {sin,cos,sqrt,abs,min,max,PI,floor,exp,pow}=Math;
+export const CARD=16,POINT=12,ACROSS=3,ALONG=4,PATCH_POINTS=(ACROSS+1)*(ALONG+1),PATCH=PATCH_POINTS*POINT;
+// The painted cells (scripts/look-trees/paint.py writes them in this order).
+export const CELLS=Object.freeze(['oak-a','oak-b','lime-a','lime-b','birch-a','birch-b','beech-a','beech-b','bloom-a','bloom-b','fir-a','fir-b','bush-a','bush-b','fern-a','fern-b','leaves','rings','bark-oak','bark-lime','bark-birch','bark-fir','bark-cherry','bark-dead']);
+export const CELL=Object.freeze(Object.fromEntries(CELLS.map((name,i)=>[name,i])));
+// The barks in the order of their colours (trees-dress.js), and the painted cell each wears. A beech is as smooth as a birch and has the same level wrinkles and closed scars: it wears that cell in its own greys.
+export const BARK_NAMES=Object.freeze(['bark-oak','bark-lime','bark-birch','bark-fir','bark-cherry','bark-dead','bark-beech']);
+export const BARK_CELL=Object.freeze(BARK_NAMES.map(name=>CELL[name]??CELL['bark-birch']));
+const FORM=Object.freeze({ACROSS,ALONG,PATCH,POINT,octahedron});
+
+/** One shape in the making. */
+class Shape{
+ constructor(seed){this.r=seeded(seed);this.form=FORM;this.cards=[];this.wood=[[]];this.clumps=[];this.top=0;this.reach=0;}
+ between(a,b){return a+(b-a)*this.r();}
+ normal(){return (this.r()+this.r()+this.r()+this.r()-2)*1.0;}
+ // A surface given by a function (s 0..1 across, t 0..1 along) -> {p,shade}; its normal is measured.
+ patch(at,{u0=0,u1=1,v0=0,v1=1,s0=0,s1=1,t0=0,t1=1,core=false,flip=false,tag={order:50},thick=.1}={}){
+  const out=new Float32Array(PATCH),e=1e-3;
+  for(let j=0,o=0;j<=ALONG;j++)for(let i=0;i<=ACROSS;i++,o+=POINT){
+   const a=i/ACROSS,b=j/ALONG,s=s0+(s1-s0)*a,t=t0+(t1-t0)*b,c=at(s,t),p=c.p;
+   let n=c.n;if(!n){const x0=at(s-e,t).p,x1=at(s+e,t).p,y0=at(s,max(0,t-e)).p,y1=at(s,min(1,t+e)).p;n=unit(cross(add(x1,x0,-1),add(y1,y0,-1)));if(flip)n=[-n[0],-n[1],-n[2]];}
+   const h=octahedron(n);out[o]=p[0];out[o+1]=p[1];out[o+2]=p[2];out[o+3]=core?-max(.004,c.shade):max(.004,c.shade);out[o+4]=h[0];out[o+5]=h[1];out[o+6]=out[o+8]=mix(u0,u1,a);out[o+7]=out[o+9]=mix(v0,v1,b);out[o+10]=1;out[o+11]=c.r??thick;
+  }
+  out.tag=core?{heart:true,order:20}:tag;
+  this.wood[0].push(out);
+ }
+ // A round bough along a curve. curve(t) -> place, radius(t); sides in threes; pieces along.
+ bough(curve,radius,{sides=2,pieces=1,shade=()=>1,bark=1,round=null,from=0,to=1}={}){
+  // A frame carried along the curve without twist.
+  const steps=pieces*ALONG,P=[],T=[],N=[],B=[];let length=0;
+  for(let k=0;k<=steps;k++){const t=from+(to-from)*k/steps,p=curve(t),q=curve(min(1,t+.01)),z=curve(max(0,t-.01));P.push(p);T.push(unit(add(q,z,-1)));}
+  let n=abs(T[0][1])<.95?unit(cross([0,1,0],T[0])):[1,0,0];
+  for(let k=0;k<=steps;k++){n=unit(add(n,T[k],-dot(n,T[k])));N.push(n);B.push(cross(T[k],n));}
+  const V=[0];for(let k=1;k<=steps;k++){length+=len(P[k][0]-P[k-1][0],P[k][1]-P[k-1][1],P[k][2]-P[k-1][2]);V.push(length);}
+  const at=(s,t)=>{const f=clamp(t)*steps,k=min(steps-1,floor(f)),g=f-k,w=from+(to-from)*clamp(t),a=s*TAU,r=radius(w)*(round?round(a,w):1),c=cos(a),d=sin(a),p=[0,0,0];
+   for(let q=0;q<3;q++)p[q]=mix(P[k][q],P[k+1][q],g)+r*(c*mix(N[k][q],N[k+1][q],g)+d*mix(B[k][q],B[k+1][q],g));return {p,shade:shade(w,p)};};
+  for(let j=0;j<pieces;j++)for(let i=0;i<sides;i++)this.patch(at,{s0:i/sides,s1:(i+1)/sides,t0:j/pieces,t1:(j+1)/pieces,u0:i/sides*bark,u1:(i+1)/sides*bark,v0:V[j*ALONG]/BARK_HIGH,v1:V[(j+1)*ALONG]/BARK_HIGH,flip:true});
+ }
+ // rank: 0 what the tree is made of, 1 and 2 what is left out first when it is farther off.
+ card(p,half,grow,cell,sky,vis,look,turn,big=sky,high=.5,rank=0){this.cards.push({p,half,grow,cell,num:this.r(),sky,vis,look,turn,big,high,rank});}
+}
+
+// Which way the open sky lies from a place on a crown, and how much of it is seen: rays against the other clumps.
+const RAYS=Array.from({length:30},(_,i)=>{const y=1-2*(i+.5)/30,r=sqrt(1-y*y),a=i*2.399963;return [cos(a)*r,y,sin(a)*r];});
+function openSky(p,n,clumps,own,thick=.9){
+ let sx=0,sy=0,sz=0,seen=0,all=0;
+ for(const w of RAYS){
+  const f=w[0]*n[0]+w[1]*n[1]+w[2]*n[2],weight=.35+.65*max(0,w[1]);if(w[1]<-.35)continue;all+=weight;if(f<-.25)continue;
+  let light=1;
+  for(let i=0;i<clumps.length;i++){if(i===own)continue;const c=clumps[i],x=(c.p[0]-p[0])/c.rx,y=(c.p[1]-p[1])/c.ry,z=(c.p[2]-p[2])/c.rz,wx=w[0]/c.rx,wy=w[1]/c.ry,wz=w[2]/c.rz,l=len(wx,wy,wz),b=(x*wx+y*wy+z*wz)/l;if(b<=0)continue;const d=x*x+y*y+z*z-b*b;if(d<thick)light*=mix(.12,1,smooth(thick*.55,thick,d));if(light<.05)break;}
+  const v=light*weight*smooth(-.25,.35,f);seen+=v;sx+=w[0]*v;sy+=w[1]*v;sz+=w[2]*v;
+ }
+ return {way:unit([sx+n[0]*.8,sy+n[1]*.8,sz+n[2]*.8]),seen:clamp(seen/all*1.25)};
+}
+
+// What there is room for: the stem and the limbs first, then the thin wood by what it is worth, each piece after the one it grows from: nothing hangs in the air, and no piece is cut in two.
+function trim(list,most){
+ const pieces=new Map(),key=t=>t.stem?-1:t.piece??-1;for(const p of list){const k=key(p.tag);if(!pieces.has(k))pieces.set(k,{order:p.tag.stem?-1:p.tag.order,main:!!(p.tag.stem||p.tag.main||p.tag.piece===undefined),list:[]});pieces.get(k).list.push(p);}
+ const all=[...pieces.values()].sort((a,b)=>a.order-b.order),main=[],thin=[];let n=0;for(const q of all)if(q.main&&(q.order<0||n+q.list.length<=most)){main.push(...q.list);n+=q.list.length;}
+ for(const q of all)if(!q.main&&n+q.list.length<=most){thin.push(...q.list);n+=q.list.length;}
+ return {main,thin};
+}
+function finish(shape,{height,trunk,crown=null}){
+ const {main,thin}=trim(shape.wood[0],shape.most??580),none=new Float32Array(PATCH);for(let i=0;i<none.length;i+=POINT){none[i+1]=-1;none[i+3]=1;none[i+10]=1;}for(const list of [main,thin])while(list.length%6)list.push(none);const patches=[...main,...thin];
+ const ordered=shape.cards,cards=new Float32Array(ordered.length*CARD);let top=0,reach=0,low=1e9;
+ ordered.forEach((c,i)=>{const o=i*CARD;cards.set([c.p[0],c.p[1],c.p[2],c.half,...octahedron(c.grow),...octahedron(c.big),...octahedron(c.sky),c.vis,c.turn,...octahedron(c.look),c.cell+min(.98,c.num),c.high],o);
+  top=max(top,c.p[1]+c.half);low=min(low,c.p[1]-c.half);reach=max(reach,sqrt(c.p[0]**2+c.p[2]**2)+c.half);});
+ // one list: all of it near by, only its first part (stem and limbs) farther off
+ const all=new Float32Array(patches.length*PATCH);patches.forEach((p,i)=>all.set(p,i*PATCH));for(let i=0;i<all.length;i+=POINT){if(top<all[i+1])top=all[i+1];if(!ordered.length)reach=max(reach,sqrt(all[i]**2+all[i+2]**2));}
+ const wood=[all,all.subarray(0,main.length*PATCH)];
+ return {cards,count:ordered.length,wood,patches:wood.map(l=>l.length/PATCH),height,trunk,top,reach,low:ordered.length?low:top,clumps:shape.clumps.map(c=>[c.p[0],c.p[1],c.p[2],c.rx,c.ry]),crown,chains:shape.chains,pieces:patches.map(p=>p.tag?.piece??-1)};
+}
+
+// How much light a piece of wood sees: the open sky between the cushions, darker in a crotch and close to the ground. One sum for stem, limbs and roots, so that no tone breaks where they meet.
+function lightOn(shape,bodies){
+ const all=shape.clumps;return (p,n)=>{const sky=all.length?openSky(add(p,n,.05),n,all,-1,1.0).seen:1,near=bodies?bodies(add(p,n,.15))/.15:1;return clamp(mix(.34,1,smooth(.06,.62,sky))*mix(.62,1,smooth(.15,.95,near))*mix(.52,1,smooth(-.05,.50,p[1]+n[1]*.06)));};
+}
+/** The wood of one stem gets its skin (trees-wood.js) in two weights. chains: its pieces (trees-bones.js), the stem first. */
+function timber(shape,o,chains){
+ shape.limb=o.r>.36?.046:.030;   // from this thickness on a piece belongs to what is drawn in the middle distance
+ const trunk=chains[0],roots=rootsOf(shape,{count:o.roots,strength:o.flare}),_=chains.forEach((c,i)=>{c.piece=(shape.chains?.length??0)+i;}),thick=chains.filter((c,i)=>i&&c.R[0]>=(o.r>.36?.040:.026)&&c.length>.5),big=[trunk,...thick],shadeAt=lightOn(shape,p=>fieldOf(big,p)),worth=new Map();
+ // what comes first when there is not room for all: what is long and thick and carries much, and nothing before the piece it grows from
+ for(const c of chains)worth.set(c,c===trunk?1e9:min(worth.get(chains[c.parent])*.999,pow(c.flow,.5)*c.length*(c.R[0]+.012)));const place=new Map([...chains].sort((a,b)=>worth.get(b)-worth.get(a)).map((c,i)=>[c,i]));
+ const around=c=>[...new Set([trunk,chains[c.parent],c,...thick.filter(q=>q.parent===c.parent&&abs(q.from-c.from)<1.2)])].filter(q=>q!==trunk||c.parent===0||chains[c.parent].parent===0).filter(q=>q===c||big.includes(q)).sort((a,b)=>a.level-b.level);
+ skinStem(shape,trunk,{r:o.r,ridge:o.ridge,burl:o.burl??0,roots,shadeAt});
+ for(const c of thick)if(big.includes(chains[c.parent]))collarOf(c,chains[c.parent]);
+ for(const c of chains){if(c===trunk)continue;const order=place.get(c),collar=thick.includes(c)&&big.includes(chains[c.parent]);
+  if(collar)skinLimb(shape,c,chains,{bodies:around(c),shadeAt,sides:c.R[0]>(o.r>.36?.165:.13)?4:c.R[0]>(o.r>.36?.085:.07)?3:2,order});else if(c.length>.14&&chains[c.parent].at(c.from).r<c.R[0]*7+.02)skinTwig(shape,c,{shadeAt,order,rows:c.length>2.2?3:c.length>1.0?2:1});}
+ // from where on each piece is to be seen (for measuring: scripts/look-trees/widths.mjs)
+ for(const c of chains)if(c!==trunk&&c.free===undefined){const lord=chains[c.parent];let s=0;while(s<c.length&&lord.dist(c.at(s).p)<c.at(s).r*1.05)s+=.02;c.free=min(s,c.length);}
+ shape.chains=(shape.chains??[]).concat(chains.map(c=>{c.lord=c.parent===null?null:chains[c.parent];return c;}));return chains;
+}
+const fieldOf=(list,p)=>{let d=1e9;for(const c of list){const v=c.dist(p);if(v<d)d=v;}return d;};
+
+// Bunches of leaves over the outside of every cushion, loose sprays that break the outline, and a dark round heart in each mass so that one does not look through.
+function foliage(shape,{cells,spray,per,half,heart=.66,under=.80,turn=.70,droop=0,mid,loose=.24,crown=null}){
+ const all=shape.clumps,reach=max(...all.map(c=>sqrt((c.p[0]-mid[0])**2+(c.p[2]-mid[2])**2)+c.rx*.6)),low=min(...all.map(c=>c.p[1]-c.ry)),high=max(...all.map(c=>c.p[1]+c.ry));
+ const inside=(p,own,deep)=>{for(let k=0;k<all.length;k++)if(k!==own){const o=all[k],x=(p[0]-o.p[0])/o.rx,z=(p[2]-o.p[2])/o.rz,h=(p[1]-o.p[1])/o.ry;if(x*x+z*z+h*h<deep)return true;}return false;};
+ const about=(face,w)=>{const s1=unit(cross(abs(face[1])>.9?[1,0,0]:[0,1,0],face)),s2=cross(face,s1);return [s1[0]*cos(w)+s2[0]*sin(w),s1[1]*cos(w)+s2[1]*sin(w),s1[2]*cos(w)+s2[2]*sin(w)];};
+ all.forEach((c,own)=>{
+  const n=c.dense===0?0:max(5,Math.round(per*c.rx*c.rx*(c.dense??1))),turnBy=shape.r()*TAU,home=c.of??c;
+  for(let i=0;i<n;i++){
+   const y=1-2*(i+.5)/n;if(y<-.5&&shape.r()>under)continue;
+   const a=i*2.399963+turnBy+shape.normal()*.2,q=sqrt(max(0,1-y*y)),n0=unit([cos(a)*q,y,sin(a)*q]),out=mix(.80,1.0,shape.r());
+   const p=[c.p[0]+n0[0]*c.rx*out*.86,c.p[1]+n0[1]*c.ry*out*.86-droop*q*c.ry*.3,c.p[2]+n0[2]*c.rz*out*.86];if(inside(p,own,.62))continue;
+   // The light lies on a lobe as on one round thing, half its own and half that of the whole crown.
+   const face=unit([n0[0]/c.rx,n0[1]/c.ry,n0[2]/c.rz]),of=crown?crown.look(p):unit([(p[0]-home.p[0])/home.rx,(p[1]-home.p[1])/home.ry,(p[2]-home.p[2])/home.rz]),sky=openSky(p,face,all,own),way=unit(add(add(face.map(v=>v*.52),of,.42),sky.way,.26)),
+    big=unit([(p[0]-mid[0])/reach,(p[1]-mid[1])/((high-low)*.5),(p[2]-mid[2])/reach]),up=clamp((p[1]-low)/(high-low)),grow=unit(add(about(face,shape.r()*TAU),[0,-1,0],droop));
+   shape.card(p,half*(.62+.70*shape.r()**1.35)*(c.leaf??1),grow,cells[floor(shape.r()*cells.length)],way,sky.seen,face,turn,big,up);shape.cards[shape.cards.length-1].stem=c.stem??home.stem??0;
+   // a twig with its leaves that stands out of the round
+   if(spray!==undefined&&y>-.75&&shape.r()<loose&&!inside(add(p,face,c.rx*.3),own,1.0)){
+    const w=unit(add(add(face,about(face,shape.r()*TAU),.55),[0,1,0],shape.between(-.25,.35)-droop)),h=half*shape.between(.50,.78),at=add(p,w,h*.55);
+    shape.card(at,h,w,spray,way,min(1,sky.seen*1.15),unit(cross(w,about(w,shape.r()*TAU))),.24,big,up);shape.cards[shape.cards.length-1].stem=c.stem??home.stem??0;
+   }
+  }
+  // the dark inside of a crown: only where several lobes lie round it, and well within them
+  if(heart>0&&!c.of&&(c.dense!==0||c.lobes>2)){const m=c.dense===0?add(c.p,crown.look(c.p),-c.rx*.34):c.p,hx=c.rx*heart,hy=c.ry*heart,hz=c.rz*heart;
+   const at=(s,t)=>{const a=s*TAU,e=(t-.5)*PI*.98,q=cos(e),n=[cos(a)*q,sin(e),sin(a)*q],p=[m[0]+n[0]*hx,m[1]+n[1]*hy,m[2]+n[2]*hz];return {p,n,shade:c.shade??.3};};
+   c.shade=openSky(c.p,[0,1,0],all,own).seen*.55;
+   const U=max(2,Math.round(TAU*hx/1.35)),V=PI*hy/1.35;for(let i=0;i<2;i++)shape.patch(at,{s0:i/2,s1:(i+1)/2,u0:i/2*U,u1:(i+1)/2*U,v0:0,v1:V,core:true});}
+ });
+}
+
+// A straight stem without limbs, thinner towards its top.
+const stemOf=(line,top,r)=>{const P=[],R=[];for(let k=0;k<=24;k++){const y=mix(-.40,top,k/24);P.push(line(y));R.push(r*mix(1.05,.10,pow(clamp(y/top),.9)));}const c=new Chain(P,R,{level:0});c.fork=2.4;return c;};
+const bendLine=(shape,{lean=.03,wave=.08,top})=>{const a=shape.r()*TAU,b=shape.r()*TAU;return y=>{const t=y/top,w=wave*sin(t*PI*1.15)*sin(t*1.7+.4);return [cos(a)*lean*y+cos(b)*w,y,sin(a)*lean*y+sin(b)*w];};};
+
+const RAD=PI/180;
+/** Broad-leaved trees. room: the envelope of the crown (metres; the stem's foot is at 0); first: the limbs a kind starts with: how many, from which height to which, at what angle from the plumb line (degrees, below and above), how long they go on their own;
+ *  leader: how high the stem goes on; gait: how its wood moves; lobe: size of one lobe of leaves; per, half: bunches a square metre, half the size of one. */
+const KINDS_OF_BROAD={
+ // A field oak: a short heavy stem, limbs that go out nearly level with elbows in them, one wide dome.
+ oak:{height:9,r:.56,flare:.95,roots:5,room:{low:3.5,wide:5.0,top:9.1,rx:4.7,rz:4.4,under:.7,full:2.05,fullLow:2.4,lobes:.055},first:{n:[6,8],from:2.15,to:3.7,off:[76,42],long:.9},leader:4.0,gait:{keep:.80,wave:.10,elbow:.50,every:1.0,lift:.07},grow:{density:8.5,kill:[.94,.51]},lobe:.58,mass:1.5,flat:.84,cells:['oak-a'],spray:'oak-b',per:20,half:.60,heart:0,fill:[24,1.12,-.42,.24],shut:26,wave:.26,lean:.045,ridge:.06,taper:.74,bark:'bark-oak'},
+ // A lime by the road: a tall full egg on a straight stem.
+ lime:{height:11,r:.44,flare:.62,roots:5,room:{low:3.4,wide:5.6,top:11.1,rx:3.6,rz:3.5,under:.5,full:1.75,fullLow:2.2,lobes:.09},first:{n:[13,16],from:2.7,to:7.6,off:[64,34],long:.55},leader:8.4,gait:{keep:.72,wave:.08,elbow:.20,every:1.3,lift:.10},grow:{density:9,kill:[.88,.52]},lobe:.62,mass:1.4,flat:.84,cells:['lime-a'],spray:'lime-b',per:20,half:.57,heart:0,fill:[22,.98,-.42,.10],shut:22,wave:.20,lean:.025,ridge:.03,taper:.86,bark:'bark-lime'},
+ // A birch: a thin white stem up to the top, light and high, the ends of its twigs hanging.
+ birch:{height:10.5,r:.25,flare:.45,roots:4,room:{low:3.6,wide:5.4,top:10.6,rx:2.35,rz:2.25,under:.2,full:1.55,fullLow:2.2,lobes:.13},first:{n:[15,18],from:3.0,to:9.3,off:[50,30],long:.45},leader:9.8,gait:{keep:.70,wave:.10,elbow:.14,every:.9,lift:.05,hang:.42},grow:{density:15,kill:[.66,.44]},lobe:.50,mass:1.05,flat:1.05,cells:['birch-a','birch-b'],spray:'birch-b',per:26,half:.47,heart:0,fill:[14,.66,-.20,.10],droop:.8,loose:.34,shut:8,wave:.34,lean:.05,ridge:.015,taper:.90,bark:'bark-birch'},
+ // Three birches from one foot: where the map has a thick stem.
+ birches:{height:10,r:.21,girth:.56,stems:3,apart:.30,spread:.105,flare:.40,roots:3,room:{low:3.8,wide:5.6,top:10.1,rx:1.75,rz:1.7,under:.2,full:1.6,fullLow:2.2,lobes:.12},first:{n:[9,11],from:3.4,to:8.8,off:[46,28],long:.40},leader:9.2,gait:{keep:.70,wave:.10,elbow:.14,every:.9,lift:.05,hang:.42},grow:{density:14,kill:[.72,.50]},lobe:.50,mass:1.0,flat:1.05,cells:['birch-a','birch-b'],spray:'birch-b',per:24,half:.47,heart:0,fill:[9,.62,-.20,.10],droop:.8,loose:.34,shut:6,wave:.30,lean:.02,ridge:.015,taper:.90,bark:'bark-birch'},
+ // A beech at the edge of a wood: a smooth grey stem that parts into many steep straight limbs, a full round crown.
+ beech:{height:11,r:.42,flare:.70,roots:6,room:{low:3.6,wide:6.3,top:11.1,rx:4.3,rz:4.1,under:.6,full:2.1,fullLow:2.3,lobes:.08},first:{n:[4,5],from:1.95,to:2.75,off:[40,16],long:2.3},leader:2.85,gait:{keep:1.05,wave:.05,elbow:.10,every:1.6,lift:.05},grow:{density:9,kill:[.88,.54],sight:3.2},lobe:.60,mass:1.5,flat:.80,cells:['beech-a'],spray:'beech-b',per:20,half:.58,heart:0,fill:[24,1.05,-.42,.14],shut:26,wave:.16,lean:.03,ridge:.012,taper:.84,bark:'bark-beech'},
+ // A young tree.
+ young:{height:4.4,r:.150,flare:.6,roots:4,room:{low:1.35,wide:2.4,top:4.45,rx:1.25,rz:1.2,under:.1,full:1.8,fullLow:2.2,lobes:.12},first:{n:[7,9],from:1.15,to:3.4,off:[54,28],long:.26},leader:3.7,gait:{keep:.72,wave:.09,elbow:.14,every:.7,lift:.08},grow:{density:46,kill:[.42,.30],step:.13,sight:1.3},lobe:.34,mass:.70,flat:.90,cells:['lime-a'],spray:'lime-b',per:48,half:.33,heart:0,fill:[9,.44,-.40,.10],loose:.30,shut:6,spur:.16,wave:.14,lean:.06,ridge:0,taper:.86,bark:'bark-lime'},
+};export const BROAD=KINDS_OF_BROAD;
+Object.assign(KINDS_OF_BROAD,{
+ // A cherry in bloom: a short stem that parts low into a few long limbs; they run out and slightly up in shallow waves; a flat umbrella, wider than high, its rim a little lower than its middle.
+ cherry:{height:7,r:.27,flare:.60,roots:4,room:{low:2.75,wide:4.3,top:6.9,rx:4.2,rz:4.0,under:.75,full:2.0,fullLow:2.4,lobes:.12},first:{n:[4,5],from:1.10,to:1.75,off:[52,34],long:1.3},leader:1.95,gait:{keep:.86,wave:.15,elbow:.30,every:.95,lift:.03,hang:.10},grow:{density:11,kill:[.80,.44]},lobe:.52,mass:1.25,flat:.76,cells:['bloom-a'],spray:'bloom-b',per:34,half:.42,heart:0,fill:[15,.86,.02,.30],along:[.028,.36,.27],loose:.34,shut:12,wave:.20,lean:.05,ridge:.03,taper:.88,bark:'bark-cherry'},
+ // The oaks of the bad wood: crooked, thin of leaf, every limb to be seen.
+ sick:{height:6,r:.40,flare:.90,roots:5,room:{low:2.35,wide:3.6,top:6.1,rx:3.0,rz:2.7,under:.5,full:2.0,fullLow:2.4,lobes:.24},first:{n:[4,6],from:1.35,to:2.7,off:[78,40],long:.7},leader:2.9,gait:{keep:.70,wave:.18,elbow:.62,every:.7,lift:.05},grow:{density:9,kill:[.90,.62]},lobe:.52,mass:1.1,flat:.66,cells:['oak-a','oak-b'],spray:'oak-b',per:20,half:.43,heart:0,fill:[7,.62,-.30,.25],loose:.34,shut:4,wave:.42,lean:.12,ridge:.10,burl:.35,taper:.70,bark:'bark-dead'},
+});
+/** What closes a crown: large bunches in its inside, in one dark tone, that never show an edge. fill: [how many, half the size of one, how much light they see (below zero: none), from which share of the crown's height]. */
+function fill(shape,o,room){
+ const [n,half,light,from]=o.fill,cells=o.cells.map(c=>CELL[c]),spots=[],near=[];
+ for(let tries=0;spots.length<n*14&&tries<n*200;tries++){const a=shape.r()*TAU,y=mix(mix(room.low,room.top,from),mix(room.low,room.top,.90),shape.r()),q=pow(shape.r(),.5)*.70,r=q*room.rim(y,a),p=[room.mid[0]+cos(a)*r,y,room.mid[1]+sin(a)*r];if(room.depth(p)<.72&&y+half*.75<room.top)spots.push(p);}
+ for(let k=0;k<n&&spots.length;k++){let best=0,m=-1;for(let i=0;i<spots.length;i++){let d=1e9;for(const q of near)d=min(d,len(q[0]-spots[i][0],(q[1]-spots[i][1])*1.15,q[2]-spots[i][2]));if(!near.length)d=shape.r();if(d>m){m=d;best=i;}}const p=spots.splice(best,1)[0],look=room.look(p),a=shape.r()*TAU;near.push(p);shape.card(p,half*shape.between(.86,1.14),unit([cos(a)*.5,shape.r()<.5?1:-1,sin(a)*.5]),cells[0],look,light,look,.5,look,clamp((p[1]-room.low)/(room.top-room.low)));}
+}
+/** Blossom sits not only at the ends: it wraps the thinner wood all along. along: [thickness of wood from which on (m), every how many metres, half the size of a bunch]. */
+function wrap(shape,o,chains,crown){
+ const [thick,every,half]=o.along,cells=o.cells.map(c=>CELL[c]);
+ for(const c of chains.slice(1))for(let s=every*(.3+shape.r()*.7);s<c.length-.1;s+=every*(.7+.6*shape.r())){const q=c.at(s);if(q.r>thick||q.r<.0042)continue;const a=shape.r()*TAU,side=unit(add(add(q.n.map(v=>v*cos(a)),q.b,sin(a)),[0,1,0],.25)),p=add(q.p,side,half*.22),look=crown.look(p),sky=openSky(p,side,shape.clumps,-1);shape.card(p,half*shape.between(.75,1.2),q.t,cells[0],unit(add(add(side.map(v=>v*.45),look,.5),sky.way,.3)),sky.seen,side,.62,look,clamp((p[1]-o.room.low)/(o.room.top-o.room.low)));}
+}
+/** A limb is seen below the crown and in a few wide gaps, as one line that runs from leaves into leaves. A short piece of it between two bunches, or its bare end, reads as a stub: such a window gets one more bunch.
+ *  Looked for from twelve sides, from a man's eye. most: how many bunches there are for it. */
+function shut(shape,o,chains,crown,most){
+ const STEP=.15,VIEWS=12,far=o.height*1.2,cells=o.cells.map(c=>CELL[c]),runs=[],spots=[];
+ for(const c of chains.slice(1)){if(c.R[0]<.020)continue;const run=[];for(let s=c.R[0]*2+.1;s<c.length;s+=STEP){const q=c.at(s);if(q.r<.009)break;run.push(spots.length);spots.push(q.p);}if(run.length)runs.push(run);}
+ const n=spots.length;if(!n)return;const aims=[],bare=new Uint8Array(n*VIEWS).fill(1);
+ for(let i=0;i<n;i++)for(let v=0;v<VIEWS;v++){const a=v/VIEWS*TAU,p=spots[i];aims.push(unit([cos(a)*far-p[0],1.7-p[1],sin(a)*far-p[2]]));}
+ const hide=(b,r)=>{for(let i=0;i<n;i++){const p=spots[i],x=b[0]-p[0],y=b[1]-p[1],z=b[2]-p[2],q=x*x+y*y+z*z;for(let v=0;v<VIEWS;v++){const o=i*VIEWS+v;if(!bare[o])continue;const d=aims[o],l=x*d[0]+y*d[1]+z*d[2];if(l>0&&q-l*l<r*r)bare[o]=0;}}};
+ for(const c of shape.cards)hide(c.p,c.half*.74);
+ const weight=new Float64Array(n),sides=Array.from({length:n},()=>[0,0,0]);
+ for(let round=0;round<most;round++){
+  weight.fill(0);for(const s of sides)s[0]=s[1]=s[2]=0;let all=0;
+  for(const run of runs)for(let v=0;v<VIEWS;v++)for(let a=0;a<run.length;){if(!bare[run[a]*VIEWS+v]){a++;continue;}let b=a;while(b+1<run.length&&bare[run[b+1]*VIEWS+v])b++;if((b-a+1)*STEP<1.25&&a>0)for(let k=a;k<=b;k++){const i=run[k],d=aims[i*VIEWS+v];weight[i]++;all++;for(let q=0;q<3;q++)sides[i][q]+=d[q];}a=b+1;}
+  if(all<VIEWS*2)break;
+  // where one bunch hides the most
+  let best=-1,most1=2.5;for(let i=0;i<n;i++){if(weight[i]<1.5)continue;let sum=0;for(let j=0;j<n;j++){const d=(spots[j][0]-spots[i][0])**2+(spots[j][1]-spots[i][1])**2+(spots[j][2]-spots[i][2])**2;if(d<.2)sum+=weight[j]*(1-d/.3);}if(sum>most1){most1=sum;best=i;}}
+  if(best<0)break;
+  const look=crown.look(spots[best]),out=unit(add(unit(sides[best]),look,.7)),half=o.half*shape.between(.84,1.04),p=add(spots[best],out,half*.42),sky=openSky(p,out,shape.clumps,-1),a=shape.r()*TAU;
+  shape.card(p,half,unit([cos(a)*.7,shape.r()-.6,sin(a)*.7]),cells[floor(shape.r()*cells.length)],unit(add(add(look.map(v=>v*.62),out,.34),sky.way,.26)),sky.seen,out,.74,look,clamp((p[1]-o.room.low)/(o.room.top-o.room.low)));hide(p,half*.74);
+ }
+}
+/** The first limbs of a stem: round it by turns of the golden angle, the lower ones flatter. */
+const firstLimbs=(shape,f)=>{const n=f.n[0]+floor(shape.r()*(f.n[1]-f.n[0]+1)),a=shape.r()*TAU,even=n<7;return Array.from({length:n},(_,i)=>{const t=n>1?i/(n-1):0;return {at:mix(f.from,f.to,t)+shape.normal()*.06,off:clamp(mix(f.off[0],f.off[1],t)+shape.normal()*5,8,84)*RAD,turn:a+(even?i/n*TAU*(n>4?2:1)+(n>4&&i*2>=n?PI/n:0):i*2.399963)+shape.normal()*.22,long:f.long*shape.between(.8,1.25)};});};
+export function growBroad(spec,seed,change={}){
+ const o={...spec,...change,room:{...spec.room,...change.room},first:{...spec.first,...change.first},gait:{...spec.gait,...change.gait},grow:{...spec.grow,...change.grow}},shape=new Shape(seed),stems=o.stems??1,turn=shape.r()*TAU,grown=[],rooms=[];let middle=[0,0,0];
+ // One stem, or a few from one foot that lean away from each other. First the skeleton, then the leaves on its twigs, at last its skin (the light on it depends on the leaves).
+ for(let k=0;k<stems;k++){
+  const own=bendLine(shape,{lean:o.lean*shape.between(.3,1.7),wave:o.wave,top:o.leader}),a=turn+k/stems*TAU,out=stems>1?o.apart*shape.between(.85,1.2):0,off=stems>1?o.spread*shape.between(.7,1.3):0,line=y=>{const p=own(y);return [p[0]+cos(a)*(out+off*y),p[1],p[2]+sin(a)*(out+off*y)];},head=line(o.leader),low=k?shape.between(.86,1):1;
+  const room=envelopeOf(shape,{...o.room,top:o.room.top*low,mid:[head[0],head[2]]}),bones=growBones(shape,{line,envelope:room,first:firstLimbs(shape,o.first).map(f=>({...f,at:f.at*low})),leader:o.leader*low,...o.gait,...o.grow}),lobes=lobesOf(shape,bones,room,{lobe:o.lobe,mass:o.mass,flat:o.flat});
+  for(const c of lobes)c.crown=room;shape.clumps.push(...lobes);grown.push(bones);rooms.push(room);middle=add(middle,room.middle,1/stems);
+ }
+ const whole={look:p=>{let best=null,least=1e9;for(const c of shape.clumps){const d=(c.p[0]-p[0])**2+(c.p[1]-p[1])**2+(c.p[2]-p[2])**2;if(d<least){least=d;best=c;}}return best.crown.look(p);}};
+ foliage(shape,{cells:o.cells.map(c=>CELL[c]),spray:CELL[o.spray],per:o.per,half:o.half,mid:middle,droop:o.droop??0,heart:o.heart??.60,loose:o.loose??.24,crown:whole});
+ if(o.fill)for(const room of rooms)fill(shape,o,room);
+ const wood=grown.map(bones=>chainsOf(bones,{r:o.r,taper:o.taper??.80,spur:o.spur}));
+ if(o.along)for(const chains of wood)wrap(shape,o,chains,whole);
+ if(o.shut)for(const chains of wood)shut(shape,o,chains,whole,o.shut);
+ for(const chains of wood)timber(shape,o,chains);
+ return finish(shape,{height:o.height,trunk:o.girth??o.r,crown:{mid:middle,rx:o.room.rx,ry:(o.room.top-o.room.low)*.5}});
+}
+/** Firs: one straight stem to the very tip, whorls of boughs every hand's breadths, farther apart below. A bough leaves the stem level or sinking and lifts its end; from it the twigs hang down side by side like a
+ *  curtain; above, the boughs are short and rise. The curtains of one whorl close the gap to the next, so that one sees neither through the crown nor any dark core. (Measured on a free-standing Norway spruce.) */
+export const FIR=Object.freeze({height:12,r:.27,foot:1.25,wide:2.85,whorls:29,boughs:[5,6],sink:.34,curtain:1,bark:'bark-fir'});
+export function growFir(seed,change={}){
+ const o={...FIR,...change},shape=new Shape(seed),R=shape.r,line=bendLine(shape,{lean:.006*shape.between(0,2),wave:.07,top:o.height}),lack=R()*TAU,full=shape.between(.94,1.08);
+ // how far the boughs reach at a height: widest a little over the lowest, then an even cone; a side with less light has shorter ones
+ const reach=t=>o.wide*full*(t<.10?mix(.80,1,t/.10):.045+.955*pow(1-(t-.10)/.92,.92)),top=o.height-.42,way=(a,e)=>[cos(a)*cos(e),sin(e),sin(a)*cos(e)],over=(d,a)=>{const u=unit(cross(cross([-sin(a),0,cos(a)],d),d));return u[1]<0?u.map(v=>-v):u;},limbs=[];
+ let turn=R()*TAU;for(let q=0;q<o.whorls;q++){
+  // closer together towards the top
+  const t=1-pow(1-(q+.35)/o.whorls,1.22),n=q>o.whorls-4?o.boughs[0]-(q>o.whorls-2?1:0):o.boughs[0]+floor(R()*(o.boughs[1]-o.boughs[0]+1));turn+=1.1+R()*.5;
+  for(let k=0;k<n;k++){
+   const a=turn+k/n*TAU+shape.normal()*.16,y=mix(o.foot,top,t)+shape.normal()*.05,c=line(y),L=max(.20,reach(clamp(t+shape.normal()*.012))*(1-.15*max(0,cos(a-lack)))*shape.between(.84,1.10)*(R()<.06?.66:1)),up=smooth(.55,1,t);
+   // its line: level or sinking at the stem, then lifting; high up it rises from the start
+   const e0=mix(-o.sink*mix(1,.55,t),.72,up)+shape.normal()*.06,lift=mix(.62,.34,t)*shape.between(.75,1.25),angle=s=>e0+lift*pow(s,1.8)*1.9,bent=s=>{const m=8;let p=[c[0],y,c[2]];for(let i=0;i<m;i++)p=add(p,way(a,angle((i+.5)/m*s)),L*s/m);return p;},vis=mix(.62,1,pow(t,.7)),big=unit([cos(a),.22,sin(a)]),lit=unit([cos(a)*.74,.68,sin(a)*.74]),side=[-sin(a),0,cos(a)];
+   // the bough itself, seen from above; its end, which lifts
+   {const from=bent(.10),to=bent(.86),d=unit(add(to,from,-1)),h=len(...add(to,from,-1))*.60;if(L>.5)shape.card(from.map((v,i)=>mix(v,to[i],.52)),h,d,CELL['fir-b'],lit,vis*.95,over(d,a),-.30,big,t);}
+   {const e=angle(.92),d=way(a+shape.normal()*.10,e),h=.10+.17*L;shape.card(add(bent(.80),d,h*.70),h,d,CELL['fir-a'],unit([cos(a)*.62,.80,sin(a)*.62]),1,over(d,a),-.42,big,t);}
+   // the curtains: twigs that hang from it, the outer ones longest; turned left and right by turns
+   const m=L>1.9?4:L>1.2?3:L>.6?1+(k%2):0;for(let j=0;j<m*o.curtain;j++){const s=mix(.90,.28,m>1?(j+.2)/m:.3),sg=j%2?1:-1,q2=a+sg*shape.between(.15,.55),fall=mix(1.32,.75,pow(t,1.4))*shape.between(.90,1.08),d=way(q2,-fall),h=(.13+.125*L)*mix(.92,1.10,s)*shape.between(.85,1.15),p=add(add(bent(s),side,sg*L*.05*(1.2-s)),d,h*.86),look=unit([cos(q2)*sin(fall),cos(fall),sin(q2)*sin(fall)]);
+    shape.card(p,h,d,CELL['fir-a'],unit([cos(q2)*.90,.34,sin(q2)*.90]),vis*mix(.46,.92,s),look,-1.16,big,clamp(t+(s-.8)*.06));}
+   if(L>.9&&t<.72)limbs.push({L,bent,r:.011+.0095*L});
+  }
+ }
+ // the top: one straight shoot with a few short ones round it
+ {const c=line(o.height-.30);shape.card([c[0],o.height-.24,c[2]],.26,[0,1,0],CELL['fir-a'],unit([cos(lack),.5,sin(lack)]),1,[cos(lack+.8),0,sin(lack+.8)],-.7,[0,1,0],1);shape.card([c[0],o.height-.34,c[2]],.22,[0,1,0],CELL['fir-a'],unit([-cos(lack),.5,-sin(lack)]),.95,[cos(lack+2.3),0,sin(lack+2.3)],-.7,[0,1,0],1);}
+ for(let q=0;q<6;q++){const t=(q+.5)/6,y=mix(o.foot,o.height-.5,t),c=line(y);shape.clumps.push({p:[c[0],y-reach(t)*.16,c[2]],rx:reach(t)*.92,ry:(o.height-o.foot)/6*.62+reach(t)*.12,rz:reach(t)*.92});}
+ const chain=stemOf(line,o.height*.985,o.r),lit=(p,n)=>clamp(mix(1,.26,smooth(o.foot-.6,o.foot+.8,p[1]))*mix(.72,1,.5+.5*n[1])*mix(.52,1,smooth(-.05,.50,p[1])));
+ skinStem(shape,chain,{r:o.r,ridge:.03,roots:rootsOf(shape,{count:4,strength:.85}),shadeAt:lit});
+ limbs.sort((x,y)=>y.L-x.L).slice(0,46).forEach((b,i)=>{const P=[],T=[];for(let k=0;k<=8;k++){P.push(b.bent(k/8*.94));T.push(mix(b.r,.004,pow(k/8,.8)));}const c=new Chain(P,T,{level:1,parent:0});c.piece=i+1;skinTwig(shape,c,{shadeAt:()=>.42,order:i+1,rows:1});});
+ return finish(shape,{height:o.height,trunk:o.r,crown:{mid:[0,o.height*.45,0],rx:o.wide,ry:o.height*.5}});
+}
+/** Bushes: cushions on the ground, shoots that stand up out of them. */
+export const BUSH=Object.freeze({height:1.3,wide:.92,masses:[3,5],size:.60,per:52,half:.21,cells:['bush-a'],spray:'bush-b',bark:'bark-dead'});
+export function growBush(seed,change={}){
+ const o={...BUSH,...change},shape=new Shape(seed),R=shape.r,n=o.masses[0]+floor(R()*(o.masses[1]-o.masses[0]+1)),turn=R()*TAU,out=[];
+ for(let i=0;i<n;i++){const s=o.size*(i?shape.between(.62,.95):1.12),a=turn+i/max(1,n-1)*TAU+shape.normal()*.3,w=i?o.wide*shape.between(.42,.66):0,y=s*(i?.52:.62);out.push({p:[cos(a)*w,y,sin(a)*w],rx:s,ry:s*(i?.80:.92),rz:s*shape.between(.9,1.1)});}
+ for(const c of [...out]){const m=2+floor(R()*2);for(let j=0;j<m;j++){const a=R()*TAU,e=shape.between(.1,1.1),s=c.rx*shape.between(.42,.60);out.push({p:[c.p[0]+cos(a)*cos(e)*c.rx*.66,c.p[1]+sin(e)*c.ry*.72,c.p[2]+sin(a)*cos(e)*c.rz*.66],rx:s,ry:s*.9,rz:s,of:c,dense:1.1,leaf:.92});}}
+ shape.clumps=out;const mid=[0,o.height*.28,0];
+ foliage(shape,{cells:o.cells.map(c=>CELL[c]),spray:CELL[o.spray],per:o.per,half:o.half,mid,heart:.78,under:.05,loose:o.loose??.30});
+ // what would grow into the ground is left out
+ shape.cards=shape.cards.filter(c=>c.p[1]>.05);
+ for(let q=0;q<4;q++){const c=out[floor(R()*n)],a=R()*TAU,to=[c.p[0]*1.15,c.p[1]+c.ry*.5,c.p[2]*1.15];shape.bough(bezier([cos(a)*.06,-.08,sin(a)*.06],[to[0]*.3,to[1]*.4,to[2]*.3],[to[0]*.8,to[1]*.8,to[2]*.8],to),t=>mix(.022,.007,t),{sides:1,pieces:1,shade:()=>.5,bark:1});}
+ return finish(shape,{height:o.height,trunk:.02,crown:{mid,rx:o.wide,ry:o.height*.5}});
+}
+/** A fern: fronds that rise from one foot and bow over. */
+export function growFern(seed,change={}){
+ const o={height:.62,fronds:[10,14],long:.74,...change},shape=new Shape(seed),R=shape.r,n=o.fronds[0]+floor(R()*(o.fronds[1]-o.fronds[0]+1));
+ for(let i=0;i<n;i++){
+  const a=(i+shape.normal()*.3)/n*TAU*1.62,L=o.long*shape.between(.70,1.10),e0=shape.between(.75,1.15),e1=e0-shape.between(.95,1.35),out=[cos(a),0,sin(a)],cell=CELL[R()<.5?'fern-a':'fern-b'],d0=[out[0]*cos(e0),sin(e0),out[2]*cos(e0)],d1=[out[0]*cos(e1),sin(e1),out[2]*cos(e1)];
+  // the frond is painted bowed in itself, one bunch is enough: it stands on the chord from its foot to its tip
+  const mid=[out[0]*.02+d0[0]*L*.34+d1[0]*L*.16,.01+d0[1]*L*.34+d1[1]*L*.16,out[2]*.02+d0[2]*L*.34+d1[2]*L*.16],dir=unit([d0[0]*.60+d1[0]*.40,d0[1]*.60+d1[1]*.40,d0[2]*.60+d1[2]*.40]),across=[-out[2],0,out[0]],up=unit(cross(across,dir));
+  shape.card(mid,L*.50,dir,cell,unit([out[0]*.5,.9,out[2]*.5]),shape.between(.75,1),up[1]<0?up.map(v=>-v):up,-.30,unit([out[0],.8,out[2]]),.8);
+ }
+ return finish(shape,{height:o.height,trunk:0});
+}
+/** A tree without leaves: a leaning stem, few limbs, broken long ago. */
+export function growDead(seed,change={}){
+ const o={height:6,r:.34,flare:1.0,roots:5,leader:3.9,lean:.10,wave:.40,ridge:.10,burl:.30,taper:.70,...change},shape=new Shape(seed),line=bendLine(shape,{lean:o.lean*shape.between(.4,1.5),wave:o.wave,top:o.leader}),head=line(o.leader),room=envelopeOf(shape,{low:2.0,wide:3.6,top:6.1,rx:2.4,rz:2.1,under:.3,lobes:.22,mid:[head[0],head[2]]}),bones=growBones(shape,{line,envelope:room,first:firstLimbs(shape,{n:[4,6],from:1.7,to:3.5,off:[70,38],long:.6}),leader:o.leader,density:2.6,kill:[1.05,.85],keep:.70,wave:.20,elbow:.62,every:.6,lift:.05});
+ timber(shape,o,chainsOf(bones,{r:o.r,taper:o.taper}));return finish(shape,{height:o.height,trunk:o.r});
+}
+/** A trunk that fell long ago: lying along x, sunk a little, its ends broken, a bough or two left. u beyond 50 means the cut of the wood (rings). */
+export function growLog(seed,change={}){
+ const o={long:4.5,r:.36,...change},shape=new Shape(seed),R=shape.r,p1=R()*TAU,p2=R()*TAU,half=o.long/2,line=t=>[mix(-half,half,t),o.r*.86+.03*sin(t*5+p1),.10*sin(t*3.1+p2)],thick=t=>o.r*mix(1.16,.84,t)*(1+.05*sin(t*9+p1)),round=(a,t)=>1+.05*sin(a*3+p1+t*4)+.04*sin(a*7+p2),ragged=(a,end)=>.10+.09*sin(a*5+p2+end)+.07*sin(a*11+p1*end);
+ const at=(s,t)=>{const a=s*TAU,c=line(t),r=thick(t)*round(a,t),end=t<.5?-1:1,e=smooth(.0,.10,min(t,1-t)),x=c[0]+(1-e)*end*ragged(a,end);return {p:[x,max(-.12,c[1]+sin(a)*r),c[2]+cos(a)*r],shade:mix(.40,1,smooth(-.4,.5,sin(a)))};};
+ for(let j=0;j<4;j++)for(let i=0;i<4;i++)shape.patch(at,{s0:i/4,s1:(i+1)/4,t0:j/4,t1:(j+1)/4,u0:i/4*3,u1:(i+1)/4*3,v0:j*o.long/4*.75,v1:(j+1)*o.long/4*.75});
+ // the broken ends, hollowed
+ for(const t of [0,1]){const c=line(t),dir=t?1:-1,face=(s,k)=>{const a=s*TAU*dir,r=thick(t)*round(a*1,t),q=1-k,x=c[0]+dir*(ragged(a,dir)*q-.16*k*k);return {p:[x,max(-.12,c[1]+sin(a)*r*q),c[2]+cos(a)*r*q],shade:mix(.95,.42,k),n:unit([dir,.15*sin(a)*q,.15*cos(a)*q])};};
+  for(let i=0;i<2;i++){const out=shape.wood[0].length;shape.patch(face,{s0:i/2,s1:(i+1)/2});for(const list of shape.wood){const f=list[list.length-1];if(f&&out>=0)for(let q=0,o2=0;q<PATCH_POINTS;q++,o2+=POINT){const a=(i+(q%(ACROSS+1))/ACROSS)/2*TAU*dir,k=floor(q/(ACROSS+1))/ALONG;f[o2+6]=100+.5+cos(a)*(1-k)*.49;f[o2+7]=.5+sin(a)*(1-k)*.49;}}}}
+ for(let q=0;q<2+floor(R()*2);q++){const t=shape.between(.25,.85),a=shape.between(.6,2.6),c=line(t),L=shape.between(.35,.95),d=[shape.between(-.3,.6),sin(a),cos(a)],e=add(add(c,d,L),[0,.12,0]);shape.bough(bezier(add(c,d,o.r*.6),add(c,d,L*.6),add(e,[.1,-.05,0]),e),k=>mix(.085,.035,k),{sides:1,pieces:1,shade:()=>.85,bark:1});}
+ return finish(shape,{height:1.15,trunk:o.r});
+}
+const MAKERS={fir:growFir,bush:growBush,fern:growFern,dead:growDead,log:growLog},WEAR={bramble:'bush',birches:'birch'},BARK_OF={fir:'bark-fir',bush:'bark-dead',fern:'bark-dead',dead:'bark-dead',log:'bark-dead'};
+export function grow(kind,seed,change={}){
+ const make=MAKERS[kind],shape=make?make(seed,change):growBroad(BROAD[kind],seed,change);shape.dress=change.dress??WEAR[kind]??(kind==='dead'||kind==='log'?'sick':kind);shape.bark=change.bark??BARK_OF[kind]??BROAD[kind].bark;return shape;
+}

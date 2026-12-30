@@ -5,6 +5,7 @@ import {readMapManifest} from './map-manifests.js';
 import {MapLoadLifetime,mapLoadAbortError,mapLoadSnapshot,checkMapLoadSnapshot} from './map-load-lifetime.js';
 import {releaseMapTexture} from './map-texture-lifetime.js';
 import {repairCachedResource} from './resource-repair.js';
+import {landIsNew} from './v03/look/sky-old.js';
 
 // Hex tiling of the detail (2026-11-30, user asked whether the ground's repeat can be broken; shown
 // before/after first): each detail read becomes three reads at random offsets on a hex grid, blended
@@ -69,7 +70,17 @@ function groundTextureError(role,url,message,cause){
   return Object.assign(new Error('마을 바닥 텍스처를 불러오지 못했습니다.',{cause}),{code:moduleFailed?'APP_MODULE_LOAD_FAILED':'GROUND_TEXTURE_LOAD',textureRole:role,resourceUrl:url,loaderMessage,loaderCause});
 }
 
-export async function applyVillageGround(world,{signal,lifetime,timeoutMs,timers,repairResource=repairCachedResource,createTexture=(scene,callbacks)=>new Texture(null,scene,{noMipmap:false,invertY:true,samplingMode:Texture.TRILINEAR_SAMPLINGMODE,...callbacks})}={}){
+// 0.4: the new look of the land (v03/look) paints the ground itself. Its old picture (0.7 to 1.3 MB on the way, 6 MB on the graphics chip) is not fetched any more: the floor keeps one plain colour for
+// the moment until then, behind the picture of the arrival. Should the new ground not come about, its part asks for this one after all (world.oldGround, once, for as long as the map stands).
+export const PLAIN_GROUND=Object.freeze([.40,.48,.29]);
+function plainGround(world){
+  world.releaseGround?.();const material=world.floorMaterial;material.unfreeze();material.diffuseColor=new Color3(...PLAIN_GROUND);material.specularColor=Color3.Black();
+  world.groundProfile={colorSize:0,detailSize:0,gpuBytes:0,extraDrawCalls:0};
+  const ask=()=>{if(world.oldGround===ask)world.oldGround=null;return applyVillageGround(world,{old:true});},release=()=>{if(world.oldGround===ask)world.oldGround=null;if(world.releaseGround===release)world.releaseGround=null;};
+  world.oldGround=ask;world.releaseGround=release;world.v03Remaster?.onGroundReady?.();
+}
+export async function applyVillageGround(world,{old=false,signal,lifetime,timeoutMs,timers,repairResource=repairCachedResource,createTexture=(scene,callbacks)=>new Texture(null,scene,{noMipmap:false,invertY:true,samplingMode:Texture.TRILINEAR_SAMPLINGMODE,...callbacks})}={}){
+  if(!old&&landIsNew(world)){plainGround(world);return;}
   const ownLifetime=!lifetime;lifetime??=new MapLoadLifetime({signal,timeoutMs,timers,stage:'ground'});const snapshot=mapLoadSnapshot(world),scene=snapshot.scene,material=snapshot.floorMaterial,textures=new Set(),disposedTextures=new WeakSet();let released=false,installed=false;
   const disposeTexture=texture=>{if(disposedTextures.has(texture))return;disposedTextures.add(texture);releaseMapTexture(texture,scene);};
   const release=()=>{if(released)return;released=true;if(!installed)lifetime.abort(mapLoadAbortError());for(const texture of textures)disposeTexture(texture);textures.clear();scene.onDisposeObservable.remove(observer);if(world.releaseGround===release)world.releaseGround=null;};

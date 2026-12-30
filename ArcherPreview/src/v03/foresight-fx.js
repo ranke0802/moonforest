@@ -150,9 +150,11 @@ export function createForesight({scene,encounters=()=>null,ground=()=>NaN,camera
   const m=slot.at;if(m[0]===a&&m[1]===b&&m[2]===c&&m[3]===d&&m[4]===e&&m[5]===f&&m[6]===g)return true;
   m[0]=a;m[1]=b;m[2]=c;m[3]=d;m[4]=e;m[5]=f;m[6]=g;return false;
  }
+ // The meadow of the new look (look/ground-clear.js) keeps its blades low where a blow is told on the ground.
+ const low=(x,z,r)=>{scene.metadata?.lookClear?.(x,z,r,.25);};
  // The place in front of (or all round) a foe: rings of N points, a little over its border, which the picture itself draws.
  function fan(slot,flash){
-  const half=slot.zone===SHAPE_CIRCLE?Math.PI:Math.min(Math.PI,Math.max(.2,slot.angle)),R=slot.reach,wide=half>=Math.PI?Math.PI:Math.min(Math.PI,half+.12),code=FAN+Math.min(.999,slot.fill)+(flash>0?.001+flash*.99:0),pts=slot.pts;
+  const half=slot.zone===SHAPE_CIRCLE?Math.PI:Math.min(Math.PI,Math.max(.2,slot.angle)),R=slot.reach,wide=half>=Math.PI?Math.PI:Math.min(Math.PI,half+.12),code=FAN+Math.min(.999,slot.fill)+(flash>0?.001+flash*.99:0),pts=slot.pts;low(slot.zx,slot.zz,R*1.03);
   if(!laid(slot,1,slot.zx,slot.zz,slot.zyaw,R,half,slot.zy)){
    const sin=Math.sin(slot.zyaw),cos=Math.cos(slot.zyaw);
    for(let band=0,q=0;band<BANDS;band++)for(let i=0;i<N;i++)for(let e=0;e<2;e++,q+=5){
@@ -170,7 +172,8 @@ export function createForesight({scene,encounters=()=>null,ground=()=>NaN,camera
  }
  // A lane of the ground from `from` to `to` metres ahead of where the blow starts.
  function lane(slot,x,y,z,yaw,from,to,half,wiped){
-  if(used>=FORESIGHT.strips)return;const pts=slot.pts,base=used++*N;
+  if(used>=FORESIGHT.strips)return;const pts=slot.pts,base=used++*N,span=(to-from),n=Math.min(4,Math.max(1,Math.ceil(span/Math.max(1.4,half*2))));
+  for(let i=0;i<n;i++){const d=from+span*(i+.5)/n;low(x+Math.sin(yaw)*d,z+Math.cos(yaw)*d,Math.max(half,span/n*.55));}
   if(!laid(slot,2,x,z,yaw,from,to,half)){
    const sin=Math.sin(yaw),cos=Math.cos(yaw);
    for(let i=0,q=0;i<N;i++)for(let e=0;e<2;e++,q+=5){const d=from+(to-from)*i/(N-1),w=e?half:-half,wx=x+sin*d+cos*w,wz=z+cos*d-sin*w,h=ground(wx,wz);pts[q]=wx;pts[q+1]=(Number.isFinite(h)?h:y)+LIFT;pts[q+2]=wz;}

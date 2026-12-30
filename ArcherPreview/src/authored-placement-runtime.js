@@ -26,18 +26,20 @@ import {buildEditedTerrain,publishEditedTerrain} from './terrain-edit.js';
 import {prepareChestOpening,createChestOpening} from './chest-opening.js';
 import {lootRarity} from './loot-rarity.js';
 import {Color3} from '@babylonjs/core';
+import {drawnByHand,landIsNew,lightModel} from './v03/look/sky-old.js';
 
 const geometry=container=>container.meshes.filter(mesh=>mesh.getTotalVertices?.()>0);
 const clone=value=>structuredClone(value);
 
 /** The files of the near models of placed props, one promise for each kind (a kind that cannot be read names none). Also asked by the first download (authored-map-loader.js). */
-export function placedSources(instances,{catalog,baseUrl,world,readManifest=readMapManifest,signal,known=()=>false}){
+export function placedSources(instances,{catalog,baseUrl,world,readManifest=readMapManifest,signal,known=()=>false,light=(id,config)=>config}){
  const seen=new Set(),reads=[];
  for(const instance of instances){
   const key=instance.assetId+'@'+instance.assetVersion;if(seen.has(key)||known(key))continue;seen.add(key);
   reads.push((async()=>{
    const entry=placementCatalogAsset(catalog,instance.assetId,instance.assetVersion),url=new URL(entry.runtime.manifest,baseUrl);
-   const manifest=await readManifest(url,{signal}),config=manifest.assets?.[entry.runtime.assetKey];if(!config)return [];
+   const manifest=await readManifest(url,{signal}),found=manifest.assets?.[entry.runtime.assetKey];if(!found)return [];
+   const config=light(entry.runtime.assetKey,found);
    const levels=config.geometryLod?villageLodSources(config,world.touchDevice,world.gameplayV03):config.lods?.length?config.lods:[{...config,level:0}];
    return levels.find(row=>row.level===0)?.resources??[];
   })().catch(()=>[]));
@@ -114,13 +116,15 @@ export class AuthoredPlacementRuntime {
   const visibility=this.world.villageVisibility;if(visibility){visibility.timer=0;visibility.shadowTimer=0;}if(this.world.villageOutlines)this.world.villageOutlines.next=0;
  }
  _key(instance){return instance.assetId+'@'+instance.assetVersion;}
+ // 0.4: trees and rocks placed by hand are drawn by the new land as well; of the old model only a light one stays, for blows and feet (v03/look/sky-old.js).
+ _light(id,config){return this.publish&&landIsNew(this.world)?lightModel(id,config,!!this.world.touchDevice):config;}
  // 0.3: the files of every new source in one download batch (four at a time, packs shared) before apply()
  // loads the sources one after another. Taken in turn each source fetched its own files first: on a first
  // visit load:map-ready -> load:authored-map took 9.2 s on the plains, 1.6 s once stored (2026-12-04).
  // Best effort: whatever fails here is met again by the loop, which reports it as before.
  async _warmSources(instances,generation){
   if(!this.world.gameplayV03||!this.world.prefetchResources)return;
-  const reads=placedSources(instances,{catalog:this.catalog,baseUrl:this.baseUrl,world:this.world,readManifest:this.readManifest,signal:this.controller.signal,known:key=>this.assets.has(key)});
+  const reads=placedSources(instances,{catalog:this.catalog,baseUrl:this.baseUrl,world:this.world,readManifest:this.readManifest,signal:this.controller.signal,known:key=>this.assets.has(key),light:(id,found)=>this._light(id,found)});
   if(reads.length<2)return;
   const resources=[...new Set((await Promise.all(reads)).flat())];
   if(!resources.length||!this._current(generation))return;
@@ -138,9 +142,9 @@ export class AuthoredPlacementRuntime {
     try{
      this._check(generation);this.initialized??=this.initialize();await lifetime.wait(this.initialized);this._check(generation);
      entry.url=new URL(catalog.runtime.manifest,this.baseUrl);const manifest=await lifetime.wait(this.readManifest(entry.url,{signal:lifetime.signal}));this._check(generation);
-     const config=manifest.assets?.[catalog.runtime.assetKey];if(!config)throw new Error('Placement asset missing from runtime manifest');
+     let config=manifest.assets?.[catalog.runtime.assetKey];if(!config)throw new Error('Placement asset missing from runtime manifest');
      if(new URL(config.lods?.[0]?.model??config.model,entry.url).href!==new URL(catalog.runtime.model,this.baseUrl).href)throw new Error('Placement catalog/runtime asset version conflict');
-     entry.config=config;entry.levels=config.geometryLod?villageLodSources(config,this.world.touchDevice,this.world.gameplayV03):config.lods?.length?config.lods:[{...config,level:0}];
+     config=this._light(catalog.runtime.assetKey,config);entry.config=config;entry.levels=config.geometryLod?villageLodSources(config,this.world.touchDevice,this.world.gameplayV03):config.lods?.length?config.lods:[{...config,level:0}];
      await this._loadTier(entry,0,deferred);this._check(generation);return entry;
     }finally{lifetime.close();this.lifetimes.delete(lifetime);}
    })();entry.pending.catch(()=>{});
@@ -342,9 +346,11 @@ export class AuthoredPlacementRuntime {
   if(this.applied&&next.revision<=this.document.revision){if(JSON.stringify(next)===JSON.stringify(this.document))return clone(this.document);throw new PlacementValidationError('revision','commits require a newer document revision','REVISION_CONFLICT');}
   const terrainChanged=JSON.stringify(next.terrainPatches??[])!==JSON.stringify(this.document.terrainPatches??[]),terrain=terrainChanged?this.editedTerrain(next.terrainPatches??[]):this.world.terrain;
   for(const instance of next.instances)this.validateSurface(instance,terrain);
+  // 0.4: rows whose place the new meadow has taken stay in the document and are not drawn.
+  const drawn=this.publish?drawnByHand(this.world,next.instances):next.instances;
   const generation=this.generation,request=++this.request,staged=new Map(),created=[];let preparedOutlines,editedCaveClearance;
   try{
-   await this._warmSources(next.instances,generation);this._check(generation);if(request!==this.request)throw mapLoadAbortError();
+   await this._warmSources(drawn,generation);this._check(generation);if(request!==this.request)throw mapLoadAbortError();
    const preparation=this._loadPreparation(generation),deferred=preparation?[]:null;
    // 0.3: pre-decode distinct new placement assets in bounded parallel (4-way) so meshopt
    // and KTX2 worker pools overlap instead of decoding each placed model strictly serially.
@@ -352,7 +358,7 @@ export class AuthoredPlacementRuntime {
    try{
     if(this.world.gameplayV03){
      const uniqueNew=[],seenKeys=new Set();
-     for(const instance of next.instances){
+     for(const instance of drawn){
       const old=this.records.get(instance.instanceId);
       if(old&&this._key(old.instance)===this._key(instance))continue;
       const key=this._key(instance);
@@ -374,7 +380,7 @@ export class AuthoredPlacementRuntime {
       this._check(generation);if(request!==this.request)throw mapLoadAbortError();
      }
     }
-    for(const instance of next.instances){
+    for(const instance of drawn){
      const old=this.records.get(instance.instanceId);
      if(old&&this._key(old.instance)===this._key(instance)){staged.set(instance.instanceId,old);continue;}
      const entry=await this._acquire(instance,deferred);this._check(generation);
@@ -397,7 +403,7 @@ export class AuthoredPlacementRuntime {
   }catch(error){preparedOutlines?.dispose();for(const record of created)this._disposeRecord(record);throw error;}
   if(terrainChanged)try{publishEditedTerrain(this.world,terrain);this.terrainEdited=!!next.terrainPatches?.length;}catch(error){preparedOutlines?.dispose();for(const record of created)this._disposeRecord(record);throw error;}
   this.outlines?.dispose();this.outlines=null;this.visibility?.dispose();this.visibility=null;
-  for(const instance of next.instances){const record=staged.get(instance.instanceId);this._setTransform(record,instance);
+  for(const instance of drawn){const record=staged.get(instance.instanceId);this._setTransform(record,instance);
    record.authoredSuppressed=!!(record.chestOpening&&(this.chestsAway===true||this.lootedChests.has(instance.instanceId)));record.root.setEnabled(!record.authoredSuppressed&&!this.world.elenaDomainActive);}
   for(const [id,record]of this.records)if(staged.get(id)!==record)this._disposeRecord(record);
   this._disposeRecord(this.previewRecord);this.previewRecord=null;this.previewRequest=(this.previewRequest??0)+1;

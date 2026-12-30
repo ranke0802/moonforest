@@ -1,5 +1,6 @@
 import index from './authored-map-index.json' with {type:'json'};
 import {authoredMapPath} from './authored-map-path.js';
+import {drawnByHand,landIsNew,lightModel} from './v03/look/sky-old.js';
 
 export const authoredMapStorageKey=mapId=>'moonforest-0.1:placements:applied:'+mapId;
 export const authoredMapDraftKey=mapId=>'moonforest-0.1:placements:draft:'+mapId;
@@ -72,7 +73,7 @@ export async function authoredMapResources(world,options={}){
   const reference=authoredMapReference(world.mapId,options.storage,options.registry);if(!reference||world.duelArena)return [];
   const placed=reference.document??await preloadAuthoredMap(world.mapId,options);if(!placed?.instances)return [];
   const [{ASSET_CATALOG},{placedSources}]=await loadAuthoredModules(),{instances}=await placedOnly(world,placed);
-  return [...new Set((await Promise.all(placedSources(instances,{catalog:ASSET_CATALOG,world,baseUrl:new URL(import.meta.env?.BASE_URL??'/',globalThis.location?.href??'http://localhost/')}))).flat())];
+  return [...new Set((await Promise.all(placedSources(drawnByHand(world,instances),{catalog:ASSET_CATALOG,world,light:(id,config)=>landIsNew(world)?lightModel(id,config,!!world.touchDevice):config,baseUrl:new URL(import.meta.env?.BASE_URL??'/',globalThis.location?.href??'http://localhost/')}))).flat())];
  }catch{return [];}
 }
 

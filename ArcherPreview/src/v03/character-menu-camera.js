@@ -1,3 +1,4 @@
+import {canvasPicture} from './look/sky-canvas.js';
 import {hardwareInstancesForSubMesh,subMeshMaterial} from '../render-variant-state.js';
 import {Color4} from '@babylonjs/core/Maths/math.color.js';
 import {ObjectRenderer} from '@babylonjs/core/Rendering/objectRenderer.js';
@@ -79,7 +80,7 @@ export function createCharacterPortrait(scene){
     const scissorX=Math.floor((frameRect.left-canvasRect.left)*width/canvasRect.width);
     const scissorY=Math.floor((canvasRect.top+canvasRect.height-frameRect.top-frameRect.height)*pixelHeight/canvasRect.height);
     const pass=engine.currentRenderPassId,oldOutline=scene.getOutlineRenderer?.()?.enabled;
-    let init=false,scissor=false;
+    let init=false,scissor=false,leave=null,drawn=false;
     engine.beginFrame();
     try{
       camera.setTarget(aim,false,true,true);
@@ -92,7 +93,7 @@ export function createCharacterPortrait(scene){
       renderer.renderList=(meshes??[]).filter(m=>m.getTotalVertices?.()>0&&m.isEnabled()&&m.isVisible);
       if(!renderer.renderList.length)return false;
       renderer.activeCamera=camera;
-      engine.restoreDefaultFramebuffer();
+      leave=canvasPicture(engine);
       renderer.initRender(width,pixelHeight);init=true;
       engine.currentRenderPassId=renderer.renderPassId;
       // This draw only needs the visible colour pass. A full mesh readiness check also
@@ -110,10 +111,11 @@ export function createCharacterPortrait(scene){
       engine.clear(PORTRAIT_BACKDROP,true,true,true);
       engine.enableScissor(scissorX,scissorY,Math.ceil(frameRect.width*width/canvasRect.width),Math.ceil(frameRect.height*pixelHeight/canvasRect.height));scissor=true;
       renderer.render();
-      return true;
+      drawn=true;return true;
     }finally{
       if(scissor)engine.disableScissor();
       if(init)renderer.finishRender();
+      leave?.(drawn);
       engine.currentRenderPassId=pass;
       if(oldOutline!==undefined)scene.getOutlineRenderer().enabled=oldOutline;
       camera.setTarget(target,false,true,true);camera.alpha=alpha;camera.beta=beta;camera.radius=radius;

@@ -1,0 +1,22 @@
+// The rows of colours of the ground (new look, L1), from the game's own painted distance (the wood and the mountains) and its present meadow and road: warm olive greens with a cool blue-green
+// in the shade, ochre earth, grey-brown stone. Numbers 0..255 as a painter reads them; shader and grass read the same array.
+export const ROWS=Object.freeze({turf:[0,5],soil:[5,4],stone:[9,3],leaf:[12,5],rock:[17,4]}),RAMP_COUNT=21;
+const BASE={
+ turf:[[94,119,90],[111,133,86],[129,146,89],[150,158,99],[181,174,120]],
+ soil:[[141,119,86],[161,140,102],[173,154,113],[185,168,130]],
+ stone:[[140,139,133],[162,155,141],[179,170,150]],
+ leaf:[[112,97,75],[138,114,82],[165,126,82],[186,152,93],[166,168,98]],
+ rock:[[142,138,127],[157,150,134],[150,152,128],[176,182,138]],
+};
+// What a season does to the row of grass and leaves: a colour to lean to and how far.
+const SEASON={
+ spring:{turf:[[.96,1.05,.90],0]},
+ summer:{turf:[[1,1,1],0]},
+ autumn:{turf:[[1.13,.98,.80],.16],leaf:[[1.10,.98,.86],0]},
+};
+/** the 21 colours as vec4 (0..1) for the shader; the fourth number is free */
+export function groundRamp(season='summer',out=new Float32Array(RAMP_COUNT*4)){
+ for(const [name,[from,count]] of Object.entries(ROWS)){const lean=SEASON[season]?.[name];
+  for(let i=0;i<count;i++){const c=BASE[name][i],dry=BASE[name][Math.min(count-1,i+1)],k=lean?.[1]??0,m=lean?.[0];for(let j=0;j<3;j++)out[(from+i)*4+j]=Math.min(1,(c[j]*(1-k)+dry[j]*k)*(m?m[j]:1)/255);out[(from+i)*4+3]=1;}}
+ return out;
+}

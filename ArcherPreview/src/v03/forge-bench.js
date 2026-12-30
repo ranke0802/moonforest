@@ -10,6 +10,7 @@
 // (town-shop.js); it holds only its own meshes and shares the worn piece's geometry
 // and material. Cost: anvil, both arms (one mesh), hammer, piece (each + its ink shell), heat
 // glow, the smithy and its fire, the smith, and, for a moment after a strike, the anvil flash and one spark batch.
+import {canvasPicture} from './look/sky-canvas.js';
 import {Color3,Color4} from '@babylonjs/core/Maths/math.color.js';
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
@@ -421,10 +422,10 @@ function buildForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMesh
    if(fx&&!impacted&&t-strikeAt>=FORGE_VIEW.strikeMs){impacted=true;impact();}
    animate(t);
    const width=engine.getRenderWidth(),height=engine.getRenderHeight(),pass=engine.currentRenderPassId;
-   let init=false;
+   let init=false,leave=null,drawn=false;
    engine.beginFrame();
    try{
-    engine.restoreDefaultFramebuffer();
+    leave=canvasPicture(engine);
     if(!renderer.isReadyForRendering(width,height)){
      // The building's paint does not come: the picture instead, before the shop gives the 3D bench up.
      if(yard&&++waited>WAIT_FOR_YARD)dropYard();
@@ -432,9 +433,10 @@ function buildForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMesh
     }
     engine.clear(yard?yard.outside:BACKGROUND,true,true,true);
     renderer.initRender(width,height);init=true;renderer.render();
-    return true;
+    drawn=true;return true;
    }finally{
     if(init)renderer.finishRender();
+    leave?.(drawn);
     engine.currentRenderPassId=pass;scene.resetCachedMaterial();engine.endFrame();
    }
   },

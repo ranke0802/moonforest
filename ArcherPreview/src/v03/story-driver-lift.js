@@ -118,6 +118,8 @@ export function createDriverLiftController({
   const ox = hips.absolutePosition.x - root.position.x, oy = hips.absolutePosition.y - root.position.y, oz = hips.absolutePosition.z - root.position.z;
   const rest = ground + F.contact.lift(F.ankle), lying = hy - oy;
   root.position.set(hx - ox + (at.x - hx + ox) * stand, F.state === 'thrown' ? Math.max(rest, lying) : rest + Math.max(0, lying - rest) * lie, hz - oz + (at.z - hz + oz) * stand);
+  // Where he lies and sits, the new meadow (0.4, look/ground-clear.js) stays low.
+  api.world?.lookClear?.(hx, hz, 1.45, .5);
   if (F.state === 'rising' && time >= standAt + D.standSeconds) {
    const member = F.member, yaw = F.headYaw + Math.PI;
    resetDriver();
