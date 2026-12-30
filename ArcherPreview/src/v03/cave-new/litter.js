@@ -1,9 +1,9 @@
 // What a cave drops and grows by itself, laid into the same skin as the rock (one drawing, one light): chips of slate and rounded stones at the foot of the walls, round the columns and on the scree, and
 // strap ferns with small shoots where water stands. All of it lies outside the line people walk in (fields.js floor > 0, a little less for what is flat): no foot ever goes through a stone or a leaf.
 // Stones wear the rock's own paint (skin.js: nothing marked), leaves a colour of their own, dark at the root and light at the tip (things.js does the same for what people left).
-import {ROCK,noise,columnAt,rockAt} from './rock.js';
+import {ROCK,noise,columnAt,rockAt,relief,layNets} from './rock.js';
 import {fields,at,brookAt} from './fields.js';
-import {PILLARS} from './plan.js';
+import {PILLARS,BOULDERS} from './plan.js';
 import {withParts} from './drip.js';
 import {ROOTED,TIPS} from './paint.js';
 export const LITTER=Object.freeze({stones:520,ferns:210});
@@ -32,8 +32,19 @@ function boulder(o,x,y,z,size,r){
  const ids=q.map((p,i)=>{let n=[p[0]-mid[0],(p[1]-mid[1])*1.5,p[2]-mid[2]];const l=Math.hypot(...n)||1;return o.put(p[0],p[1],p[2],n[0]/l,n[1]/l,n[2]/l);});
  for(const [a,b,d] of SIDES){const m=cross(q[a],q[b],q[d]),out=m[0]*(q[a][0]-mid[0])+m[1]*(q[a][1]-mid[1])+m[2]*(q[a][2]-mid[2])>0;if(q[a][1]<y-.05&&q[b][1]<y-.05&&q[d][1]<y-.05)continue;out?idx.push(ids[a],ids[d],ids[b]):idx.push(ids[a],ids[b],ids[d]);}
 }
+// A great block that came down long ago (plan.js BOULDERS): grown like the rock itself, only finer - flat sides where it broke off, its beds and chips the wall's own - and half sunk in the floor.
+function* greatBoulders(o){
+ for(const [n,[x,z,size]] of BOULDERS.entries()){
+  const foot=at(fields().height,x,z),a=size,b=size*1.02,c=size*.90,y=foot+b*.30,turn=n*1.9+.6,A=Math.cos(turn),B=Math.sin(turn),r=.35,wide=Math.hypot(a,c)*.92+r,box={x0:x-wide,x1:x+wide,y0:foot-.45,y1:y+b+r,z0:z-wide,z1:z+wide};
+  const skin=yield* layNets(box,.21,(X,Z,line,ny,y0,step)=>{for(let j=0;j<ny;j++){const Y=y0+j*step,u=((X-x)*A-(Z-z)*B)/a,w=((X-x)*B+(Z-z)*A)/c,v=Math.max(0,Y-y)/b,round=Math.sqrt(u*u+v*v+w*w);let flat=0;
+   for(let k=0;k<7;k++){const q=k*2.399+n*1.7,e=(k-1.6)*.17,h=Math.sqrt(1-e*e);flat=Math.max(flat,(u*Math.cos(q)*h+v*e+w*Math.sin(q)*h)/(.72+.070*((k*3+n)%4)));}
+   // (under its waist it goes straight down into the floor: what broke off it lies round its foot)
+   line[j]=Math.min(.4,(Math.max(round*.94,flat)-1)*Math.min(a,b,c)+.34*relief(X*2.1+n*3.1,Y*2.1,Z*2.1)-.09-.16*Math.max(0,1-(Y-foot)/.35));}},40);
+  const P=skin.positions,N=skin.normals,idx=o.list(x,z),from=o.put(P[0],P[1],P[2],N[0],N[1],N[2]);for(let i=3;i<P.length;i+=3)o.put(P[i],P[i+1],P[i+2],N[i],N[i+1],N[i+2]);for(const i of skin.indices)idx.push(from+i);yield n;
+ }
+}
 export function* addStones(skin){
- const o=collector(skin),r=chance(0x51a7e),f=fields();let laid=0,tries=0;
+ const o=collector(skin),r=chance(0x51a7e),f=fields();let laid=0,tries=0;yield* greatBoulders(o);
  const lay=(x,z,size,round)=>{const y=ground(x,z);if(y===null)return false;const e=ground(x+.18,z),w=ground(x,z+.18);if(e===null||w===null||Math.abs(e-y)>.15||Math.abs(w-y)>.15)return false;(round?boulder:chip)(o,x,y,z,size,r);laid++;return true;};
  // one large stone, its children beside it
  while(laid<LITTER.stones-90&&tries<9000){

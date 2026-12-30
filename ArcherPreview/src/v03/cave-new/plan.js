@@ -71,11 +71,13 @@ export const BARS=Object.freeze([
  Object.freeze({id:'lip',room:'mana',x:-21.4,z:15.9,yaw:-1.265,half:4.1,high:2.6,out:Object.freeze([.954,-.301]),camps:Object.freeze(['black-bear','black-wolf'])}),
  Object.freeze({id:'drain',room:'lab',x:-22.8,z:-26.8,yaw:-1.069,half:4.5,high:2.8,violet:true,out:Object.freeze([.877,-.481]),camps:Object.freeze(['ghoul-patrol'])}),
 ]);
-// Where one sees out: a passage through the rock from inside to the open [x,y,z] to [x,y,z], half its width, half its height, and what lies before it. Nobody walks there (the portals stand before them), and the lens
+// Where one sees out: a passage through the rock from inside to the open [x,y,z] to [x,y,z], half its width, half its height, how high its floor lies at the inner end (sill), and what lies before it. Nobody walks there (the portals stand before them), and the lens
 // keeps the wall. out: which way the picture outside looks; sky: 'night' over the wood before the mouth, 'dawn' beyond the gap.
 export const OUTLETS=Object.freeze([
- Object.freeze({id:'mouth',a:Object.freeze([39.4,15.7,48.2]),b:Object.freeze([46.2,17.2,59.6]),wide:3.7,high:3.5,lean:.42,sky:'night'}),
- Object.freeze({id:'gap',a:Object.freeze([56.8,12.2,-27.6]),b:Object.freeze([61.4,14.6,-12.4]),wide:3.6,high:3.8,lean:-.50,sky:'dawn'}),
+ Object.freeze({id:'mouth',a:Object.freeze([39.4,15.7,48.2]),b:Object.freeze([46.2,17.2,59.6]),wide:3.5,high:3.5,sill:14.10,lean:.42,sky:'night'}),
+ Object.freeze({id:'gap',a:Object.freeze([56.8,12.2,-27.6]),b:Object.freeze([61.4,14.6,-12.4]),wide:3.4,high:3.7,sill:10.42,lean:-.50,sky:'dawn'}),
 ]);
+// Great boulders of the cave's own stone (litter.js): x, z, half their width, radius of the body nobody walks through.
+export const BOULDERS=Object.freeze([[-30.6,9.9,1.30,1.15],[-29.8,30.4,1.15,1.05]].map(Object.freeze));
 // The great crystals (light.js lights them, gems.js grows them, paint.js mirrors them): x, z, turn, size, radius on the ground, violet.
 export const STONES=Object.freeze([[-43.4,14.6,.3,3.2,2.3],[-45.2,24.2,.9,1.3,.8],[-20.6,21.4,2,1.1,.7],[-24.2,9.9,2.7,1.2,.7],[-18.4,17.6,.4,1,.6],[-36.4,8.6,1.2,.9,.6],[17.8,3.5,.6,.8,.5],[45.8,4.6,2,.8,.5],[-38,-25.6,1,.9,.6,true],[-26.4,-21.4,2,.7,.5,true]].map(Object.freeze));

@@ -65,8 +65,8 @@ export function columnAt(x,z,c={},plain=false){
  c.hole=1e3;for(const h of HOLES)c.hole=Math.min(c.hole,Math.sqrt((x-h.x)**2+(z-h.z)**2)-h.r);
  return c;
 }
-/** Metres to stone (about): positive in the open, negative in the rock. plain: without the relief, which only ever makes more room. */
-export function rockAt(c,y,plain=false){
+/** Metres to stone (about): positive in the open, negative in the rock. plain: without the relief, which only ever makes more room; ways: but with the two passages to the open. */
+export function rockAt(c,y,plain=false,ways=false){
  const {x,z}=c;let wall=-c.air+clamp((y-c.foot-1.5)*.3,0,1.1);
  // (a thin ridge between two rooms ends ragged, high here and low there, not cut off)
  if(c.thin>.01&&wall>-2)wall+=c.thin*(plain?-.62:(noise(x*.52,y*.38,z*.52)-.5)*1.25+(noise(x*1.3,y*1.1,z*1.3)-.5)*.5);
@@ -89,9 +89,11 @@ export function rockAt(c,y,plain=false){
   const out=.45+.95*smooth(1.7,4.4,up)+.4*smooth(.2,2.2,beside)*smooth(1.7,3.2,up),slab=Math.abs(v)-f.deep-out*(1-n),end=beside-FRAME_WIDE+(plain?0:.7*n);d=least(d,most(most(mouth,slab,.6),end,.8),.7);
  }
  for(let i=0;i<c.pillars;i++){const {p,d:away}=c.near[i],up=Math.max(0,y-c.height),down=Math.max(0,c.roof-y),r=p.r*(.70+.34*Math.exp(-up*.75)+1.15*Math.exp(-down*.26))+(plain?.08+.62*smooth(2.4,8,up):0),turn=Math.atan2(z-p.z,x-p.x),e=away-r+(plain?0:.30*fold(turn*1.27+p.x,y*.07,p.z)+.34*relief(x*1.5+p.x,y*.9,z*1.5));d=least(d,e,1.1);}
- // the passages to the open: only what one sees knows of them, a lens keeps the wall
- if(!plain&&(z>45||x>53))for(const o of OUTLETS){const [ax,ay,az]=o.a,[bx,by,bz]=o.b,X=bx-ax,Y=by-ay,Z=bz-az,t=clamp(((x-ax)*X+(z-az)*Z)/(X*X+Z*Z),0,1.4),dx=x-ax-X*t,dz=z-az-Z*t,q=Math.hypot(dx,dz);if(q>7)continue;// a leaning cleft: slabs that fell against one another. s: across, h: up from its middle; the point of it lies to one side
-  const L=Math.hypot(X,Z),s=(dx*Z-dz*X)/L,h=y-ay-Y*t,k=1+.22*t,w=o.wide*k,H=o.high*k,full=(h+H*.62)/(H*1.72),e=Math.min(w*(1.06-full)*1.02-Math.abs(s-o.lean*w*(full-.35)),h+H*.62+.10*s*Math.sign(o.lean))+1.15*relief(x*1.3+7,y*1.3,z*1.3)-.42;d=most(d,e,.7);}
+ // the passages to the open: only what one sees knows of them, a lens keeps the wall (ways: whoever asks for the light in them may ask plainly too)
+ if((!plain||ways)&&(z>45||x>53))for(const o of OUTLETS){const [ax,ay,az]=o.a,[bx,by,bz]=o.b,X=bx-ax,Y=by-ay,Z=bz-az,t=clamp(((x-ax)*X+(z-az)*Z)/(X*X+Z*Z),0,1.4),dx=x-ax-X*t,dz=z-az-Z*t,q=Math.hypot(dx,dz);if(q>7)continue;
+  // a breach where a wall came down: s: across, h: up from its middle; steep on the side where the stump stands, aslant on the other, its roof falls from the one to the other. Its floor goes on from the room's, a hand
+  // higher (that hides where the ground's mesh ends), and climbs a little to the open. What fell lies in it (wood.js clefts)
+  const L=Math.hypot(X,Z),e=Math.sign(o.lean),s=(dx*Z-dz*X)/L*e,h=y-ay-Y*t,k=1+.20*t,w=o.wide*k,H=o.high*k,full=(h+H*.62)/(H*1.72),worn=plain?.45:relief(x*1.3+7,y*1.3,z*1.3),side=Math.min(w*(1.18-.42*full)-s,w*(1.10-.10*full)+s,H*1.16-h+s*.24)+1.15*worn-.42,low=y-o.sill-(by-ay)*.62*t+.05*s-.22*(plain?.5:noise(x*.8,4,z*.8))+(plain?0:.16*relief(x*1.9,y*2,z*1.9));d=most(d,least(side,low,.5),.7);}
  if(c.step){const {s,k}=c.step,m=Math.min(s[2],s[3]),deep=Math.max(0,s[4]-y),e=(k-1)*m-Math.min(1.1,deep*.2)+(plain?0:.38*smooth(.1,.9,deep)*relief(x*1.4,y*1.3,z*1.4+9));d=least(d,most(e,y-s[4],.12),.5);}
  return d;
 }
