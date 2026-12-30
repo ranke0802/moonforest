@@ -3,6 +3,7 @@
 import * as wet from './wet-figures.js';
 import {createFires,createShelter} from './wet-shelter.js';
 import {createDrops} from './wet-drops.js';
+import {createFigureShade} from './figure-shade.js';
 
 const clamp=v=>v<0?0:v>1?1:v;
 export function createWetPart(ctx){
@@ -25,4 +26,4 @@ export function createWetPart(ctx){
   dispose(){drops.dispose();wet.enter(null);if(ctx.shelter===shelter)ctx.shelter=null;},
  };
 }
-export default [{name:'wet',create:createWetPart}];
+export default [{name:'wet',create:createWetPart},{name:'shaded',create:createFigureShade}];

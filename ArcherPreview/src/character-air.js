@@ -9,7 +9,14 @@ export const CHARACTER_AIR=Object.freeze({
  closeUp:.55,                       // the same for a figure while a told scene is on
  rain:Object.freeze([.80,.86,.94]),mist:Object.freeze([.93,.95,.98]),cloud:Object.freeze([.93,.95,.98]),
  pale:Object.freeze({rain:.16,mist:.10,cloud:.05,night:.14}),   // colour lost
+ // in the shade of a crown or a house (v03/look/figure-shade.js): what is left of red, green and blue as one sees it, and how much of that a figure takes while a told scene is on
+ shade:Object.freeze([.74,.80,.90]),shadeTold:.75,
 });
+// what the shade takes, in linear light
+const LOST=CHARACTER_AIR.shade.map(v=>1-v**2.2);
+let sunOf=null;
+/** fn(mesh or joint): whoever it belongs to, {sun: 0..1, air}, or null. null: nobody is asked. */
+export function setFigureSun(fn){sunOf=fn;}
 const NONE=Object.freeze([1,1,1,1]),clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,known=new WeakMap();
 // The four numbers for the shader (linear light, and the share of colour kept) at a state of the theme.
 export function airOf(state,share,out=[1,1,1,1]){
@@ -23,6 +30,8 @@ export function characterAir(scene,mesh){
  let row=known.get(state);if(!row){row={r:-1,g:-1,b:-1,w:-1,n:-1,told:false,figure:[1,1,1,1],scenery:[1,1,1,1]};known.set(state,row);}
  const tint=state.airTint??state.sunTint,w=(state.rainIntensity??0)+4*(state.fogIntensity??0)+16*(state.cloudIntensity??0),told=metadata.toldScene===true;
  if(row.r!==tint[0]||row.g!==tint[1]||row.b!==tint[2]||row.w!==w||row.n!==state.skyNight||row.told!==told){row.r=tint[0];row.g=tint[1];row.b=tint[2];row.w=w;row.n=state.skyNight;row.told=told;airOf(state,told?CHARACTER_AIR.closeUp:CHARACTER_AIR.figure,row.figure);airOf(state,CHARACTER_AIR.scenery,row.scenery);}
- return mesh?.metadata?.scenery===true?row.scenery:row.figure;
+ const base=mesh?.metadata?.scenery===true?row.scenery:row.figure;if(sunOf===null||!mesh)return base;   // (a horse that stands and waits takes the whole hour, as the trees do)
+ const who=sunOf(mesh);if(!who||!(who.sun<.996))return base;
+ const own=who.air??=new Float32Array(4),k=(1-who.sun)*(told?CHARACTER_AIR.shadeTold:1);for(let i=0;i<3;i++)own[i]=base[i]*(1-LOST[i]*k);own[3]=base[3];return own;
 }
 export const AIR_CODE='finalDiffuse = mix(vec3(dot(finalDiffuse,vec3(.2126,.7152,.0722))),finalDiffuse,characterAir.w)*characterAir.rgb;';

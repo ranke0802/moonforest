@@ -20,6 +20,7 @@ class Figure{
   this.of=new WeakRef(skeleton);this.mesh=null;this.seen=0;this.left=-1;this.x=NaN;this.z=NaN;this.y=0;this.speed=0;this.ask=0;this.cover=0;this.fire=0;this.level=-1e3;
   this.unit=1;this.floor=0;this.tall=1.7;this.fur=0;this.measured=false;this.era=0;this.seed=0;this.high=1.7;this.drip=null;this.dripping=0;   // drip: the places he drips from (wet-drops.js)
   this.vx=this.vz=0;this.ax=NaN;this.az=0;this.jolt=0;this.shaken=0;this.stride=0;this.foot=1;this.effort=0;this.breath=(made*.37)%1;this.lay=0;   // his pace; which way he looks; how hard he has just turned or stopped (wet-drops.js takes it back); how much he has run; how far his breath is; how much snow lay on him before this step
+  this.sun=1;this.lit=NaN;this.litAsk=0;this.litX=this.litZ=0;this.air=null;   // how much sun he has (1: all of it), what was last asked, when and where (figure-shade.js); what his paint makes of it (character-air.js)
   this.body=undefined;this.heads=new Float32Array(16).fill(-1);this.waits=null;   // what was read off his net (wet-body.js), null: nothing to read; how far each run of water is on its way, less than 0: none
  }
 }
