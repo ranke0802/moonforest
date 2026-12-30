@@ -15,21 +15,24 @@ import {STAGE_SETS} from '../src/v03/data/chapter2/stage.js';
 import {bareCast} from './helpers/cast-rig.js';
 import {bareStage} from './helpers/party-stage.js';
 import {passTime,useFrameClock} from './helpers/chapter2-fixture.js';
+import {smithVisual} from './helpers/smith-visual.js';
+import {STAGE_PLAYS} from '../src/v03/party/stage-plays.js';
+import makeForge,{BEAT,LOUD,ROUND,blowAt} from '../src/v03/party/plays/act3-forge.js';
 (0,eval)(readFileSync(new URL('../scripts/check-penetration.js',import.meta.url),'utf8'));
 
 test('no line of act 3 names a painting, none is said on a black screen',()=>{
  for(const [id,lines] of Object.entries(ACT3))for(const [i,line] of lines.entries())if(Array.isArray(line))assert.ok(typeof line[1]==='number',id+'#'+i+' '+line[1]);else assert.ok(!line.black,id+'#'+i+' black');
 });
 const cuesOf=id=>{const out=[];let cue=null;for(const row of ACT3[id])if(Array.isArray(row)){out.push(cue);cue=null;}else cue={...cue,...row};return out;};
-async function put(t,at=[0,0,46]){
+async function put(t,at=[0,0,46],more={}){
  const warn=console.warn;console.warn=(...a)=>{if(!/fetch failed|not implemented/.test(String(a[1]??a[0])))warn(...a);};t.after(()=>{console.warn=warn;});
  const {scene}=bareStage(t),{document}=parseHTML('<html><head></head><body><main id="app"></main></body></html>'),world={scene,camera:scene.activeCamera,mapId:'village',terrain:{heightAt:()=>0},shadows:null,lighting:null},bodies=new Map();let act=null;
  for(const [name,id,height] of [['elena','apprentice-elena',1.6],['joachim','joachim',1.8]]){const body=createPartyBody({world,id,height,makeWorld:(w,s)=>createDirectCastWorld(w,s,bareCast)});await body.load();bodies.set(name,body);}
- const restore=useFrameClock(),actor={position:new Vector3(...at),rotation:{y:0}},director=createStageDirector({doc:document,api:{world,input:{setSuspended(){}},getPlayer:()=>actor,forwardYaw:()=>0},party:{on:true,active:'elena',body:name=>bodies.get(name)??null,stage:value=>{act=value;}}});
+ const restore=useFrameClock(),actor={position:new Vector3(...at),rotation:{y:0}},director=createStageDirector({doc:document,api:{world,input:{setSuspended(){}},getPlayer:()=>actor,forwardYaw:()=>0},party:{on:true,active:'elena',body:name=>bodies.get(name)??null,stage:value=>{act=value;}},...more});
  t.after(()=>{restore();director.dispose();for(const body of bodies.values())body.dispose();});
  const frame=async(dt=1/30)=>{passTime(dt*1000);director.update(dt);act?.draw(dt,bodies);for(const body of bodies.values())body.live(dt);await new Promise(resolve=>setImmediate(resolve));};
  const joint=(name,id)=>{const {node}=bodies.get(name).rig.joint(id);node.computeWorldMatrix(true);return node.getAbsolutePosition().clone();};
- return {director,bodies,frame,joint,async run(seconds,dt=1/30){for(let i=Math.round(seconds/dt);i>0;i--)await frame(dt);},async open(cue){let up=false;void director.open(cue).then(()=>{up=true;});for(let i=0;i<900&&!up;i++)await frame();for(let i=0;i<30&&director.covered;i++)await frame();},line(cue){if(cue)director.line({cue});}};
+ return {scene,director,bodies,frame,joint,async run(seconds,dt=1/30){for(let i=Math.round(seconds/dt);i>0;i--)await frame(dt);},async open(cue){let up=false;void director.open(cue).then(()=>{up=true;});for(let i=0;i<900&&!up;i++)await frame();for(let i=0;i<30&&director.covered;i++)await frame();},line(cue){if(cue)director.line({cue});}};
 }
 // The skin of one hand, in the world.
 function handOf(body,side){
@@ -68,4 +71,29 @@ test('she runs to him, falls short and stays there: nothing shakes at 60, at 144
   assert.ok(most<.12,'metres a second '+most.toFixed(3));const between=gap(handOf(s.bodies.get('elena'),'Left'),handOf(s.bodies.get('joachim'),'Left'));assert.ok(between>.06&&between<.42,'between them '+between);s.director.end();
  }
  assert.equal(STAGE_SETS.reach.play,'act3-reach');
+});
+// 2026-12-30: he stood a step beside them and looked at them while Joachim told her "가릭 씨한테도 그냥 쓸 데가 있다고만 했고요".
+test('the smith talks to them, then he has turned to his anvil and works: every blow comes down on the bar and is heard softly, his feet stay where they are, and nothing is left of it',async t=>{
+ const own=globalThis.fetch;globalThis.fetch=async(url,...rest)=>String(url).startsWith('file:')?new Response(readFileSync(new URL(String(url)))):own(url,...rest);t.after(()=>{globalThis.fetch=own;});
+ let smith=null,play=null;const heard=[],plays={...STAGE_PLAYS,'act3-forge':async()=>({default:(stage,set)=>play=makeForge(Object.defineProperty(Object.create(stage),'load',{value:bareCast.load}),set)})};
+ const s=await put(t,[0,0,46],{plays,sound:(name,options)=>heard.push([name,options]),member:id=>id==='smith'?smith:null}),d=s.director;smith={npc:{id:'smith'},visual:await smithVisual(s.scene)};t.after(()=>smith.visual.dispose());
+ // His body is drawn after the stage has spoken, as in the game.
+ const frame=async dt=>{await s.frame(dt);smith.visual.update(dt);},run=async(seconds,dt=1/30)=>{for(let i=Math.round(seconds/dt);i>0;i--)await frame(dt);};
+ const cues=cuesOf('c2-day-smith'),{hold,then,...first}=cues[0];assert.ok(hold>0&&then==='s');await s.open(first);await run(.5);const away=()=>{const one=d.person('s'),he=d.person('j'),by=Math.atan2(he.x-one.x,he.z-one.z)-one.yaw;return Math.abs(Math.atan2(Math.sin(by),Math.cos(by)))*180/Math.PI;};
+ for(const cue of cues.slice(1,3)){s.line(cue);await run(.6);}assert.ok(away()<20,'he speaks to them');assert.equal(smith.visual.layered,false);assert.deepEqual(heard,[]);
+ const {before,...said}=cues[3];s.line(before);await frame(1/60);assert.ok(away()>80,'he has turned from them '+away());assert.equal(smith.visual.layered,true);
+ const find=name=>smith.visual.asset.transformNodes.find(node=>node.name==='mixamorig:'+name),at=name=>{const line=[];for(let up=find(name);up;up=up.parent)line.unshift(up);for(const one of line)one.computeWorldMatrix(true);return find(name).absolutePosition.clone();},FEET=['LeftFoot','RightFoot','LeftToeBase','RightToeBase'],stood=FEET.map(at);
+ const hammer=s.scene.getTransformNodeByName('v04-told-hammer'),bar=s.scene.getMeshByName('v04-told-iron').position,low=()=>{hammer.computeWorldMatrix(true);let y=9,x=0,z=0;for(const a of [-.83,-.77])for(const b of [-.043,.043]){const p=Vector3.TransformCoordinates(new Vector3(a,.135,b),hammer.getWorldMatrix());y=Math.min(y,p.y);x+=p.x/4;z+=p.z/4;}return {over:y-bar.y-.022,beside:Math.hypot(x-bar.x,z-bar.z)};};
+ let slid=0,toes=0,deepest=9,rests=0,beside=0,was=play.beat;
+ for(const steps of [[1/60],[1/144],[1/60,1/60,1/22,1/144,1/30,1/60,1/45]]){let time=0;for(let i=0;time<ROUND*2;i++){
+  const dt=steps[i%steps.length];await frame(dt);time+=dt;assert.ok(play.beat>was,'it never begins anew');was=play.beat;const now=FEET.map(at);now.forEach((p,k)=>{const by=Math.hypot(p.x-stood[k].x,p.z-stood[k].z);if(k<2)slid=Math.max(slid,by);else toes=Math.max(toes,by);});
+  const face=low();deepest=Math.min(deepest,face.over);const into=play.beat%ROUND;if(into>BEAT.down+BEAT.spring+.02&&into<BEAT.down+BEAT.spring+BEAT.rest-.02){rests++;beside=Math.max(beside,face.beside);assert.ok(Math.abs(face.over)<.012,'on the bar '+face.over);}
+  if(i===40)s.line(said);
+ }}
+ t.diagnostic(`${heard.length} blows; deepest ${(-deepest*1000).toFixed(0)} mm into the bar, ${(beside*1000).toFixed(0)} mm beside its mark; ankles ${(slid*1000).toFixed(1)} mm, toes ${(toes*1000).toFixed(1)} mm`);
+ assert.ok(rests>12&&beside<.03);assert.ok(deepest>-.012,'never through it');assert.ok(slid<.006,'feet '+slid);assert.ok(toes<.012);
+ assert.ok(heard.length>=5&&heard.length<=7);for(const [name,options] of heard){assert.match(name,/^v03_forge_hit_/);assert.ok(options.volume<=.2,'under the words');assert.ok(Math.hypot(options.position.x-bar.x,options.position.z-bar.z)<.01);}assert.ok(Math.max(...LOUD)<=.2);
+ for(let t0=0;t0<ROUND*3;t0+=.001)assert.ok(Math.abs(blowAt(t0+.001)-blowAt(t0))<.003,'no jump in the cut');
+ // The picture comes down: his body is his own again.
+ const blows=heard.length;d.end();await run(ROUND*2);assert.equal(heard.length,blows);assert.equal(smith.visual.layered,false);assert.equal(smith.visual.driven,false);assert.ok(!s.scene.meshes.some(mesh=>/^v04-told-(iron|forge)/.test(mesh.name)));assert.equal(s.scene.getTransformNodeByName('v04-told-hammer'),null);
 });

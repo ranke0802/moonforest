@@ -5,7 +5,7 @@
 // Cue (data/chapter2/act*.js): {act (of the set's play, stage-plays.js), set, cam, hour, weather, slow (seconds the weather takes, before the reader’s eyes), fade, sound, flash, silence, hold, then, halt, by (whose words they are, a role, where two have one name), e:{pose, look}, j:{…}, h:{…}, c:{…}}
 //   season: 'bloom' | 'green' | 'autumn' | 'winter' (snow: [how deep it lies, how thick it falls], 0..1), until another cue names one, null, or the stage comes down; white: this change goes through white, slowly, not through the dark.
 //   r:{blade}: how Rika has her sword (party-rival.js): 'stance', 'low', 'drawn', 'sheathed'; ['drawn','sheathed',1.2]: first so, 1.2 s later so.
-//   e Elena, j Joachim, h Halian, c the chief, r Rika, n the herbalist. look: 'e'|'j'|'h'|'c'|'n' that person's face, 'arm' the other's hands, 'hand' his own (the higher one), 'driver' the coachman beside her, 'down', 'out', 'sky'.
+//   e Elena, j Joachim, h Halian, c the chief, r Rika, n the herbalist, s the smith. look: 'e'|'j'|'h'|'c'|'n'|'s' that person's face, 'arm' the other's hands, 'hand' his own (the higher one), 'driver' the coachman beside her, 'down', 'out', 'sky'.
 //
 // The warrior's actor waits at the played one's place; the bodies are the party's (party.js hands them over while a stage
 // is up). Camera: story.js cameraFocus → main.js follows it exactly. Cuts, with a slow drift inside a shot.
@@ -60,9 +60,9 @@ html:is([data-v04-stage],[data-v03-talk]) #stream-loading{display:none!important
 html[data-v04-stage] .v04-chat{bottom:clamp(20px,calc(6vh / var(--v03-ui,1)),60px)}
 @media (prefers-reduced-motion:reduce){.v04-fade{transition:none}.v04-beat{animation:none}}
 `;
-const ROLE=Object.freeze({e:'elena',j:'joachim',h:'halian',c:'chief',r:'rika',n:'herbalist',v:'vivian',g:'sick-boy',a:'guard-1',b:'guard-2',i:'innkeeper',m:'trainee-boy',y:'youth'}); // g: he who lies in the ward (sickbed.js); a, b: the two guards; m: Baltan's pupil (for the miller's child, whose face nobody sees)
+const ROLE=Object.freeze({e:'elena',j:'joachim',h:'halian',c:'chief',r:'rika',n:'herbalist',v:'vivian',g:'sick-boy',a:'guard-1',b:'guard-2',i:'innkeeper',m:'trainee-boy',y:'youth',s:'smith'}); // g: he who lies in the ward (sickbed.js); a, b: the two guards; m: Baltan's pupil (for the miller's child, whose face nobody sees)
 // Who says a line, by the name it is written under.
-const ROLE_OF=Object.freeze({엘레나:'e',요아힘:'j',할리안:'h',촌장:'c',리카:'r',약초사:'n',비비앙:'v','꼬마 훈련병':'g','여관 주인':'i',보초병:'a'});
+const ROLE_OF=Object.freeze({엘레나:'e',요아힘:'j',할리안:'h',촌장:'c',리카:'r',약초사:'n',비비앙:'v','꼬마 훈련병':'g','여관 주인':'i',보초병:'a',대장장이:'s'});
 const lerp=(a,b,k)=>a+(b-a)*k;
 const RIDE_WAITS=125;
 const FADE_MS=280,SLOW='.9s',WHITE_MS=920; /* the light after a journey, and a change through white */

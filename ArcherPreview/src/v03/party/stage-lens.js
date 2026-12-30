@@ -16,7 +16,7 @@ export const LENS=Object.freeze({
  meet:.34,      // and that of somebody who looks another in the eyes who is lower
  clear:.36,     // whoever stands this near the line between lens and face steps out of the picture
 });
-export const SOLO=Object.freeze({e:'e',j:'j',h:'h',c:'c',r:'r',n:'n',eface:'e',esit:'e',jface:'j',jsit:'j',bed2:'e',bed3:'e',v:'v',vface:'v',hface:'h',enear:'e',eside:'e',vnear:'v'});
+export const SOLO=Object.freeze({e:'e',j:'j',h:'h',c:'c',r:'r',n:'n',eface:'e',esit:'e',jface:'j',jsit:'j',bed2:'e',bed3:'e',v:'v',vface:'v',hface:'h',enear:'e',eside:'e',vnear:'v',s:'s'});
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 
 // one: {role, head:{x,y,z}, face} with face the way the head looks (radians). eye: the camera.

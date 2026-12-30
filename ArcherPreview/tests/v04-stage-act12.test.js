@@ -71,10 +71,10 @@ test('in the tower his head sinks and comes down on her shoulder: slowly, never 
 // 2026-12-30: in c2-meet it lay on the side where she kneels, under her knees, and only its grip and pommel were seen past his leg; in the rain under the hem of her skirt; as he slept at the wall of the tower under his boots.
 test('his sword, taken off as he sits down, lies beside him and in nobody: at the gate, under the oak, up in the tower',async t=>{
  const s=await tower(t),{director:d}=s,LOW=['LeftLeg','RightLeg','LeftFoot','RightFoot','LeftToeBase','RightToeBase','LeftHand','RightHand','LeftHandMiddle1','RightHandMiddle1'];let least=9;
- // From its pommel to the tip of the sheath, metres before and behind its mouth (party-sword.js lay()); skin reaches about 6 cm from a joint, the sheath 4 cm from its middle.
+ // From its pommel to the tip of the sheath, metres before and behind its mouth (party-sword.js lay()); skin reaches about 6 cm from a joint, a boot's tip 10, the sheath 4 cm from its middle. (Where it lay before: 0.00, 0.06 and 0.14 m.)
  const near=(p,l)=>{const S=Math.sin(l.yaw),C=Math.cos(l.yaw),along=Math.max(-.92,Math.min(.29,(p.x-l.x)*S+(p.z-l.z)*C));return Math.hypot(p.x-l.x-S*along,p.z-l.z-C*along);};
  const asked=async(name,cues)=>{for(const cue of cues){if(cue.set)await s.open(cue);else d.line({cue});for(let i=0;i<40;i++)s.frame(1/30);const lies=s.act.laid('joachim');assert.ok(lies,name+' he sits and it is off');
-   for(const role of ['e','j'])for(const bone of LOW){const p=joint(d.person(role),bone);if(p.y-(lies.y-.03)>.22)continue;const by=near(p,lies);least=Math.min(least,by);assert.ok(by>.115,`${name} ${cue.cam} ${role} ${bone} ${by.toFixed(3)} m`);}}
+   for(const role of ['e','j'])for(const bone of LOW){const p=joint(d.person(role),bone);if(p.y-(lies.y-.03)>.22)continue;const by=near(p,lies);least=Math.min(least,by);assert.ok(by>.16,`${name} ${cue.cam} ${role} ${bone} ${by.toFixed(3)} m`);}}
   d.end();for(let i=0;i<3;i++)s.frame(1/30);};
  await asked('c2-meet',[{set:'gate',cam:'ej',j:{pose:'sitOffer',look:'e'},e:{pose:'kneel',look:'j',at:[-.02,.72,170]}},{cam:'ribbon2',j:{pose:'sitTie'},e:{pose:'kneelTie',look:'arm',at:[.40,.745,172]}}]);
  await asked('c2-rain',[{set:'tree',cam:'both',e:{pose:'sitHeels',look:'j'},j:{pose:'sitClose',look:'e',at:[-.33,0,12]}}]);

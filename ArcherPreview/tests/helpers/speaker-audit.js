@@ -137,16 +137,16 @@ export function talkRows(aspectName,{ways=8,far=1.8}={}){
 }
 
 // ---- told sets, played from the chapter's first line to its last ----
-// Under the roofs of the clinic and the ward the walking map above is no judge: it is the village without them (village-works.js), with the oak that stood there until they were built, and with none of their walls. There
+// Under the roofs of the clinic, the ward and (over the anvil, which one walks round) the smithy the walking map above is no judge: it is the village without them (village-works.js), with the oak that stood there until they were built, and with none of their walls. There
 // what is asked is what the lens meets: the way from it to the face against the real shapes of the place (lens-scenery.js), all but what the set puts away for its scene (`hide`).
-const ROOMS=new Set(['clinic','ward']),built=new Map();
-/** (eye, face) → true: nothing solid between them. null: this set stands under no roof of the two. */
+const ROOMS=new Set(['clinic','ward','smithy']),built=new Map();
+/** (eye, face) → true: nothing solid between them. null: this set stands under none of these roofs. */
 export async function roomView(name){
  const set=STAGE_SETS[name];if(!ROOMS.has(set?.needs))return null;
  if(!built.has(set.needs))built.set(set.needs,(async()=>sceneryOf('village',await mapScenePlacements('village'),[{x:set.at.x,z:set.at.z}],{reach:16}))());
  const things=(await built.get(set.needs)).list.filter(one=>!set.hide?.includes(one.id));return (a,b)=>!things.some(one=>one.meets(a.x,a.y,a.z,b.x,b.y,b.z));
 }
-const ROLE={엘레나:'e',요아힘:'j',할리안:'h',촌장:'c',리카:'r',약초사:'n',비비앙:'v','꼬마 훈련병':'g'},/* pray: her face from right above as she lies; a stand-in body has no lying head to look for (it was looked at in the picture) */THINGS=new Set(['boots','palms','him','stoneLow','device','hands','pray']),LOW=new Set(['lying','lyingWake','lyingPray','lyingHear','abed','abedWake']);
+const ROLE={엘레나:'e',요아힘:'j',할리안:'h',촌장:'c',리카:'r',약초사:'n',비비앙:'v','꼬마 훈련병':'g',대장장이:'s'},/* pray: her face from right above as she lies; a stand-in body has no lying head to look for (it was looked at in the picture) */THINGS=new Set(['boots','palms','him','stoneLow','device','hands','pray']),LOW=new Set(['lying','lyingWake','lyingPray','lyingHear','abed','abedWake']);
 // A figure of the village keeps no head of a pose here: how high it is as the picture has her (metres over her ground). voice: the one who is heard is not there yet, the picture is of her who hears it.
 const KNEELS={vassal:.80,vKnee:1.00},HEARS={voice:'e'};
 // every: also the lines nobody says; then it is of whoever of the set is nearest to the lens (rows {told:true}; lens-told.js).
