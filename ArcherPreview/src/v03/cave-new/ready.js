@@ -2,7 +2,7 @@
 // for the old cave's camera field); then it is worked out beside the game, in a worker, and where there is none in slices of a few milliseconds. Once for the page: a second visit finds it here.
 import {fields,fieldsReady,adoptFields,growFields} from './fields.js';
 import {growRock,growPlug} from './rock.js';
-import {addDrips} from './drip.js';
+import {addDrips,addColumns} from './drip.js';
 import {addWood} from './wood.js';
 import {growSkin} from './skin.js';
 import {createNewCaveTerrain,floorMesh} from './terrain.js';
@@ -12,7 +12,7 @@ let job=null,made=null,times=null;
 /** Everything of the cave that is worked out, one step at a time. */
 export function* growCave(){
  yield* growFields();
- const bare=yield* growRock(),rock=yield* addWood(yield* addDrips(bare)),coat=yield* growSkin(rock);
+ const bare=yield* growRock(),rock=yield* addWood(yield* addColumns(yield* addDrips(bare))),coat=yield* growSkin({...rock,own:bare.positions.length/3});
  const floor=floorMesh(createNewCaveTerrain()),lie=yield* growSkin(floor,{floor:true});
  const map=yield* growPaintedMap(),plug=[];for(const stone of yield* growPlug())plug.push({...stone,...yield* growSkin(stone)});
  yield 1;const stones=stonesGeometry();

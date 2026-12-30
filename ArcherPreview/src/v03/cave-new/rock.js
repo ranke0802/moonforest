@@ -2,7 +2,7 @@
 // A field says for every point how far it is to stone (positive in the open); where it is zero the skin is laid (surface nets on a lattice of CELL metres, one z-slice after another,
 // so only two slices are ever held). Stone only ever steps BACK from the line the plan drew: whoever stays inside that line - feet, camera, a told picture - never meets it.
 // No engine, no page: runs in a worker, on the page in slices (growRock yields), or in Node, and gives the same bytes from the same seed everywhere.
-import {PILLARS,STEPS,HOLES,FRAMES,PLUG} from './plan.js';
+import {PILLARS,STEPS,HOLES,FRAMES,PLUG,OUTLETS} from './plan.js';
 import {fields,at,distances,brookAt,N,STEP,MIN} from './fields.js';
 export const ROCK=Object.freeze({seed:30122026,cell:.62,x0:-56,x1:67,y0:-3.1,y1:33.5,z0:-56,z1:60,most:2.3,tile:14});
 const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);},clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -18,10 +18,20 @@ export function noise(x,y,z){
 const fold=(x,y,z)=>1-Math.abs(2*noise(x,y,z)-1);// 1 along a net of cracks, 0 on the lumps between them
 // How far the stone steps back here, 0..1: great bays, ribs that run down the wall as water made them, boulders with cracks between them, and here and there a shelf.
 export function relief(x,y,z){
- const warp=noise(x*.12+5,y*.09,z*.12)*2.8,bay=noise(x*.105+warp*.25,y*.07+3,z*.105),rib=noise(x*.34+warp*.7,y*.055+9,z*.34);
- const lump=fold(x*.235+warp*.45,y*.19+warp*.2,z*.235+11),chip=fold(x*.57+3,y*.5+warp,z*.57);
- const course=y*.31+noise(x*.05,1,z*.05)*4.5,part=course-Math.floor(course),shelf=smooth(0,.4,part)*(1-smooth(.55,1,part))*smooth(.45,.75,noise(x*.09+20,y*.05,z*.09));
- return clamp(bay*.58+rib*.34+lump*lump*.34+chip*chip*.12-shelf*.26-.17,0,1);
+ const warp=noise(x*.12+5,y*.09,z*.12)*2.8,bay=noise(x*.105+warp*.25,y*.07+3,z*.105),broken=smooth(.40,.58,noise(x*.062+31,y*.05,z*.062)*.7+noise(x*.17,y*.13+8,z*.17)*.3);
+ let worn=0,cut=0;
+ if(broken<1){
+  const rib=noise(x*.34+warp*.7,y*.055+9,z*.34),lump=fold(x*.235+warp*.45,y*.19+warp*.2,z*.235+11),chip=fold(x*.57+3,y*.5+warp,z*.57);
+  const course=y*.31+noise(x*.05,1,z*.05)*4.5,part=course-Math.floor(course),shelf=smooth(0,.4,part)*(1-smooth(.55,1,part))*smooth(.45,.75,noise(x*.09+20,y*.05,z*.09));
+  worn=bay*.58+rib*.34+lump*lump*.34+chip*chip*.12-shelf*.26-.17;
+ }
+ if(broken>0){
+  // broken along its beds and joints: every block stands back as far as it likes, its face at its own slant; the beds dip as the painted ones do (paint.js)
+  const Y=(y+x*.12-z*.075+noise(x*.045,3.3,z*.045)*2.4)*.66+noise(x*.3,y*.2,z*.3)*.35,j=Math.floor(Y),f=Y-j,r=table[(j*131+77)&32767],C=.866,S=.5,u=(x*C+z*S)*(.13+.20*r)+r*9.7+warp*.16,v=(z*C-x*S)*(.13+.20*r)+r*5.3-warp*.16,iu=Math.floor(u),iv=Math.floor(v),k=((iu*73856093)^(iv*19349663)^(j*83492791))>>>0;
+  const h=table[k%32749],h1=table[(k*7+13)%32749],h2=table[(k*11+29)%32749],fu=u-iu,fv=v-iv,gap=Math.min(f,1-f)*1.5,joint=Math.min(gap,fu,1-fu,fv,1-fv);
+  cut=bay*.52+h*.44+(fu-.5)*(h1-.5)*.9+(fv-.5)*(h2-.5)*.9+(.5-f)*.20-.12+(joint<.05?(.05-joint)*2.4:0);
+ }
+ return clamp(worn*(1-broken)+cut*broken,0,1);
 }
 // ----- what the field needs besides fields.js: how thick the stone is behind a wall (a thin wall must not be eaten through)
 let extra=null;
@@ -43,12 +53,12 @@ export const brookLevel=(x,z,height)=>{const b=brookAt(x,z);return b?Math.min(b.
 const FRAME_WIDE=2.6;// how far the stone beside a door reaches
 /** plain: only what a lens or a body asks for (rockAt with plain), without the relief's own numbers. */
 export function columnAt(x,z,c={},plain=false){
- const g=fields();c.x=x;c.z=z;c.air=at(g.air,x,z);c.floor=at(g.floor,x,z);c.height=at(g.height,x,z);c.roof=at(g.roof,x,z);c.low=at(g.low,x,z);c.lake=at(g.lake,x,z);c.back=plain?0:at(depths().back,x,z);
+ const g=fields();c.x=x;c.z=z;c.air=at(g.air,x,z);c.floor=at(g.floor,x,z);c.height=at(g.height,x,z);c.roof=at(g.roof,x,z);c.low=at(g.low,x,z);c.lake=at(g.lake,x,z);c.back=at(depths().back,x,z);c.thin=1-smooth(.35,.95,c.back);if(plain)c.back=0;
  c.ground=c.floor<1.5?groundAt(x,z,c.height):c.height;c.foot=c.height+(Math.max(c.low,0)-c.height)*smooth(.6,2.4,c.floor);
  c.sag=c.rise=0;
  // the roof sags in broad bosses where nobody walks under it, or where it is very high
  {const high=clamp((c.roof-c.foot-10)/12,0,1);if(high>0)c.sag=high*2.6*smooth(.48,.86,noise(x*.17,7.3,z*.17));if(!plain)c.rise=1.7*noise(x*.23+9,2.2,z*.23)+.5*noise(x*.7,4.1,z*.7);}
- c.pillars=0;for(const p of PILLARS){const d=(x-p.x)**2+(z-p.z)**2;if(d<49)(c.near??=[])[c.pillars++]={p,d:Math.sqrt(d)};}
+ c.pillars=0;if(plain)for(const p of PILLARS){const d=(x-p.x)**2+(z-p.z)**2;if(d<49)(c.near??=[])[c.pillars++]={p,d:Math.sqrt(d)};}
  c.step=null;for(const s of STEPS){const dx=Math.abs(x-s[0])/s[2],dz=Math.abs(z-s[1])/s[3];if(dx<2.4&&dz<2.4){const k=Math.sqrt(Math.sqrt(dx**4+dz**4));if(!c.step||k<c.step.k)c.step={s,k};}}
  c.frame=null;for(const f of FRAMES){const dx=x-f.x,dz=z-f.z,C=Math.cos(f.yaw),S=Math.sin(f.yaw),u=dx*C-dz*S,v=dx*S+dz*C;if(Math.abs(v)<4.5&&Math.abs(u)<9)c.frame={f,u,v};}
  c.hole=1e3;for(const h of HOLES)c.hole=Math.min(c.hole,Math.sqrt((x-h.x)**2+(z-h.z)**2)-h.r);
@@ -57,6 +67,8 @@ export function columnAt(x,z,c={},plain=false){
 /** Metres to stone (about): positive in the open, negative in the rock. plain: without the relief, which only ever makes more room. */
 export function rockAt(c,y,plain=false){
  const {x,z}=c;let wall=-c.air+clamp((y-c.foot-1.5)*.3,0,1.1);
+ // (a thin ridge between two rooms ends ragged, high here and low there, not cut off)
+ if(c.thin>.01&&wall>-2)wall+=c.thin*(plain?-.62:(noise(x*.52,y*.38,z*.52)-.5)*1.25+(noise(x*1.3,y*1.1,z*1.3)-.5)*.5);
  if(!plain&&wall<1.2&&wall>-c.back-1.2)wall+=c.back*relief(x,y,z);
  let up=c.roof-y-c.sag+c.rise;
  if(c.hole<3){const n=plain?0:(noise(x*.5,y*.4,z*.5)-.5)*1.5;up=most(up,-c.hole+n,1.2);}
@@ -71,11 +83,14 @@ export function rockAt(c,y,plain=false){
  d=least(d,floor,1.5);
  // a door's mouth: stone at both its sides and over it, as thick as the door needs, no further than the way is wide
  if(c.frame){
-  const {f,u,v}=c.frame,up=y-c.height,n=plain?0:relief(x*.85+3,y*.75,z*.85),beside=Math.abs(u)-f.half,mouth=least(-beside+.14*n,f.top-up-.55*smooth(.35,1,Math.abs(u)/f.half)+.16*n,1.2);
+  const {f,u,v}=c.frame,up=y-c.height,n=plain?0:clamp(.62*noise(x*.55+3,y*.48,z*.55)+.38*fold(x*.9,y*.8+5,z*.9)-.05,0,1),beside=Math.abs(u)-f.half,mouth=least(-beside+.14*n,f.top-up-(f.hewn?.12:.55)*smooth(.35,1,Math.abs(u)/f.half)+.16*n,f.hewn?.5:1.2);
   // below a man's height it keeps to its line (places.js obstacles), above it bulges and hangs over as any rock does
   const out=.45+.95*smooth(1.7,4.4,up)+.4*smooth(.2,2.2,beside)*smooth(1.7,3.2,up),slab=Math.abs(v)-f.deep-out*(1-n),end=beside-FRAME_WIDE+(plain?0:.7*n);d=least(d,most(most(mouth,slab,.6),end,.8),.7);
  }
- for(let i=0;i<c.pillars;i++){const {p,d:away}=c.near[i],up=Math.max(0,y-c.height),down=Math.max(0,c.roof-y),r=p.r*(.70+.34*Math.exp(-up*.75)+1.15*Math.exp(-down*.26))+(plain?.08:0),turn=Math.atan2(z-p.z,x-p.x),e=away-r+(plain?0:.30*fold(turn*1.27+p.x,y*.07,p.z)+.34*relief(x*1.5+p.x,y*.9,z*1.5));d=least(d,e,1.1);}
+ for(let i=0;i<c.pillars;i++){const {p,d:away}=c.near[i],up=Math.max(0,y-c.height),down=Math.max(0,c.roof-y),r=p.r*(.70+.34*Math.exp(-up*.75)+1.15*Math.exp(-down*.26))+(plain?.08+.62*smooth(2.4,8,up):0),turn=Math.atan2(z-p.z,x-p.x),e=away-r+(plain?0:.30*fold(turn*1.27+p.x,y*.07,p.z)+.34*relief(x*1.5+p.x,y*.9,z*1.5));d=least(d,e,1.1);}
+ // the passages to the open: only what one sees knows of them, a lens keeps the wall
+ if(!plain&&(z>45||x>53))for(const o of OUTLETS){const [ax,ay,az]=o.a,[bx,by,bz]=o.b,X=bx-ax,Y=by-ay,Z=bz-az,t=clamp(((x-ax)*X+(z-az)*Z)/(X*X+Z*Z),0,1.4),dx=x-ax-X*t,dz=z-az-Z*t,q=Math.hypot(dx,dz);if(q>7)continue;// a leaning cleft: slabs that fell against one another. s: across, h: up from its middle; the point of it lies to one side
+  const L=Math.hypot(X,Z),s=(dx*Z-dz*X)/L,h=y-ay-Y*t,k=1+.22*t,w=o.wide*k,H=o.high*k,full=(h+H*.62)/(H*1.72),e=Math.min(w*(1.06-full)*1.02-Math.abs(s-o.lean*w*(full-.35)),h+H*.62+.10*s*Math.sign(o.lean))+1.15*relief(x*1.3+7,y*1.3,z*1.3)-.42;d=most(d,e,.7);}
  if(c.step){const {s,k}=c.step,m=Math.min(s[2],s[3]),deep=Math.max(0,s[4]-y),e=(k-1)*m-Math.min(1.1,deep*.2)+(plain?0:.38*smooth(.1,.9,deep)*relief(x*1.4,y*1.3,z*1.4+9));d=least(d,most(e,y-s[4],.12),.5);}
  return d;
 }
@@ -124,7 +139,7 @@ export function* layNets(box,cell,line,T=ROCK.tile){
 /** Grows the rock of the cave. */
 export function* growRock({cell=ROCK.cell}={}){
  const c={},g=fields();depths();
- return yield* layNets(ROCK,cell,(x,z,out,ny,y0,step)=>{if(at(g.air,x,z)>ROCK.most+1.6){out.fill(-1);return;}columnAt(x,z,c);for(let j=0;j<ny;j++)out[j]=rockAt(c,y0+j*step);});
+ return yield* layNets(ROCK,cell,(x,z,out,ny,y0,step)=>{if(at(g.air,x,z)>ROCK.most+1.6&&!(z>45&&x>34&&x<52)&&!(x>53&&z>-32&&z<-4)){out.fill(-1);return;}columnAt(x,z,c);for(let j=0;j<ny;j++)out[j]=rockAt(c,y0+j*step);});
 }
 /** The stones that close the dawn gap: each a skin of its own, so that each can fall. {x,y,z: its middle, b: half its height, foot: the floor under it, ...skin} */
 export function* growPlug(){
