@@ -9,6 +9,7 @@ import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import * as options from './options.js';
 import {LOOK_LIGHT_GLSL,LOOK_SAMPLERS,LOOK_UNIFORMS} from './sky-glsl.js';
 import {createTile,turnTile} from './sky-tile.js';
+import {skyWay} from './sky-way.js';
 import {LOW_SUN_UNDER,lowSunAt,lowSunHides} from '../../low-sun.js';
 
 const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,lin=v=>Math.pow(Math.max(0,v),2.2),smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t);};
@@ -67,7 +68,7 @@ export function createSkyLight({scene,camera,map}){
  const moved=(i,v)=>{v|=0;if(seen[i]===v)return false;seen[i]=v;return true;};
  // A painted light of the sky on the side the real one comes from, as high as the hour has it. stays: gone down it has no way of its own any more (straight down, remaster-theme.js), but its evening is still in the sky (low-sun.js): it stays on
  // this side, just under the land, until that is over. (At 19.66 h the gold stood on the other side of the world from one picture to the next: the photographer, 2026-12-30.)
- const hang=(sky,name,from,to,stays=false)=>{if(!from)return;let y=from[1];if(y<-.5){if(!stays)return;y=LOW_SUN_UNDER;}const x=sun.toward.x,z=sun.toward.z,l=Math.sqrt(x*x+z*z)||1,flat=Math.sqrt(Math.max(0,1-y*y));to.copyFromFloats(x/l*flat,y,z/l*flat);sky.setVector3(name,to);};
+ const hang=(sky,name,from,to,stays=false)=>{if(!from)return;let y=from[1];if(y<-.5){if(!stays)return;y=LOW_SUN_UNDER;}const x=sun.toward.x,z=sun.toward.z,l=Math.sqrt(x*x+z*z)||1,flat=Math.sqrt(Math.max(0,1-y*y));skyWay(map.sky.mesh,x/l*flat,y,z/l*flat,to);sky.setVector3(name,to);};
  u.lkShadeAt.set(0,0,1,0);u.lkNear.set(0,0,17,25);
  // The colours of hour and weather. lit: what a white surface facing the light gets now in the game (theme: sunTint), shade: what is left of it in the shade.
  function colours(st){

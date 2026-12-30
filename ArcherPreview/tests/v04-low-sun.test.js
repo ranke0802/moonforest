@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {Color3,FreeCamera,NullEngine,Scene,Texture,Vector3} from '@babylonjs/core';
+import {Color3,FreeCamera,Matrix,NullEngine,Scene,Texture,Vector3} from '@babylonjs/core';
+import {skyHung} from '../src/v03/party/plays/sky-hung.js';
 import {LOW_SUN_COLOURS,LOW_SUN_HOURS,lowSunAt,lowSunGlsl,lowSunHides,lowSunSky} from '../src/low-sun.js';
 import {MovingSky} from '../src/sky.js';
 import {createWaterSky,WATER_SKY_GLSL,WATER_SKY_UNIFORMS} from '../src/v03/look/water-sky.js';
@@ -59,6 +60,11 @@ test('the gold never changes sides: from one picture to the next the sun of the 
   for(let h=from;h<=to;h+=.01){theme.setHour(h);if(look)light.update(1/60);const now=u.sunDirection.slice();seen+=u.lowSun[3]>0?1:0;if(last){turned=Math.max(turned,apart(side(now),side(last)));rose=Math.max(rose,Math.abs(Math.asin(now[1])-Math.asin(last[1]))*D);}if(look)assert.ok(apart(side(now),Math.atan2(.2,.98)*D)<.01,h.toFixed(2)+' h: where the light comes from');last=now;}
   assert.ok(seen>200,'an evening and a morning: '+seen);assert.ok(turned<1,`${from} to ${to} h${look?'':', without the look'}: it turns by ${turned.toFixed(1)} degrees in one picture`);assert.ok(rose<.25,'and rises or sinks by '+rose.toFixed(2));}
  theme.setHour(22);light.update(1/60);assert.equal(u.sunDirection[1],-1,'at night it is down');assert.equal(material._vectors4.skyNight.w,0,'and the moon is there');theme.setHour(18.8);light.update(1/60);assert.equal(material._vectors4.skyNight.w,1,'in the evening she is not');theme.setHour(12);light.update(1/60);assert.equal(material._vectors4.skyNight.w,0);
+ // The ball of the sky is turned over the plains (outdoor-vista.js): what is asked for in its own space has to come out where the light of the land comes from. (Until 2026-12-31 sun and moon stood 66.8 degrees beside it there.)
+ const ball={rotation:{y:0}},out=(name,turned)=>{const v=Vector3.TransformNormal(new Vector3(...u[name]),Matrix.RotationY(turned));return [v.x,v.y,v.z];};world.sky.mesh=ball;
+ for(const turned of [1.166,-2.3,0])for(const [h,name] of [[6.5,'sunDirection'],[12,'sunDirection'],[18.3,'sunDirection'],[20.5,'moonDirection'],[23,'moonDirection']]){ball.rotation.y=turned;theme.setHour(h);light.update(1/60);assert.ok(apart(side(out(name,turned)),Math.atan2(.2,.98)*D)<.01,`${h} h, the ball turned by ${turned}: ${name}`);}
+ // and so has a sun that a told picture hangs up for itself
+ for(const turned of [1.166,0]){ball.rotation.y=turned;const before=[],hung=skyHung({scene:{onBeforeRenderObservable:{add:f=>before.push(f),remove(){}}},set:{yaw:.4,cams:{a:{sun:[30,12]}}},cam:'a',age:0,api:{world}});hung.open();before[0]();const v=out('sunDirection',turned);assert.ok(apart(side(v),.4*D+30)<.01&&Math.abs(Math.asin(v[1])*D-12)<.01,'told: '+v);hung.close();}
 });
 // Until 2026-12-31 the clouds' picture was turned over at its edges: on the side away from the sun a cloud stood mirrored in itself like a gate, all day long (the photographer). It was painted to be laid side by side: its left column and its right one are
 // 7 shades of 255 apart, where two neighbours are 3 and two strangers 34 (story/acts13/sky).
