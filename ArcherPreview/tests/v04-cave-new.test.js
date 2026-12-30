@@ -21,6 +21,7 @@ const {CAVE_SPAWN,CAVE_RADIUS,MAP_PORTALS,mapPortals}=await import('../src/map-r
 const {CAVE_GATE}=await import('../src/v03/cave-gate.js');
 const {CAVE_DUNGEON_CLUES}=await import('../src/v03/cave-dungeon.js');
 const {CHAPTER_CAMPS}=await import('../src/v03/chapter-wildlife.js');
+const {ACTOR_DEFINITIONS,validateActorSpawn}=await import('../src/actor-definitions.js'),{BEAR_V02_SIZE}=await import('../src/bear-size.js'),{regularWolfSize}=await import('../src/regular-wolf-spec.js'),{setWorldCharacter}=await import('../src/world-limits.js');
 const {DEPTH_ROOMS}=await import('../src/v03/cave-depths.js');
 const {SUPPRESSORS}=await import('../src/v03/suppressor.js');
 const {CAVE_BREACH}=await import('../src/v03/data/destructibles.js');
@@ -131,7 +132,12 @@ test('whatever the game puts into the cave stands on its floor, free of rock, an
   ...CHAPTER_CAMPS['witch-cave'].map(row=>['camp '+row.id,row,.8]),...Object.entries(DEPTH_ROOMS).map(([id,room])=>['depths '+id,room,1.2]),
  ];
  for(const [name,spot,near] of rows){const walk=reaches(open,from,spot,near);assert.ok(walk!==null,name+' cannot be reached');}
- for(const row of CHAPTER_CAMPS['witch-cave'])assert.ok(open.free(row,.7,CAVE_RADIUS),'camp in rock '+row.id);
+ // The game's own rule lets each of them in, with the room its body takes there (a bear of three metres: .896; on 30 December he was missing, because this line asked for .7).
+ const room={'corrupted-bear':[ACTOR_DEFINITIONS['guardian-bear.standard'],BEAR_V02_SIZE.radius],'corrupted-wolf':[ACTOR_DEFINITIONS['guardian-bear.standard'],regularWolfSize('gray-wolf').radius]};
+ setWorldCharacter('warrior-v5');for(const row of CHAPTER_CAMPS['witch-cave']){
+  const [definition,radius]=room[row.kind]??[ACTOR_DEFINITIONS['guardian-bear.standard'],.7],let_in=validateActorSpawn({...definition,collider:{...definition.collider,radius}},{mapId:'witch-cave',navigation:open},{position:{x:row.x,y:0,z:row.z},player:{position:{x:0,y:0,z:0}}});
+  assert.equal(let_in.valid,true,row.id+': '+let_in.reason);
+ }
  // What stands there stands on the ground (its foot no more than a hand off it) and not in the way in.
  const c={};for(const p of CAVE_PLACEMENTS){if(p.elevation===undefined)continue;columnAt(p.x,p.z,c);if(p.kind!=='rock')assert.ok(rockAt(c,p.elevation+.4)>.08,p.id+' stands in rock');assert.ok(Math.abs(p.elevation-terrain.heightAt(p.x,p.z))<.32,p.id+' stands '+(p.elevation-terrain.heightAt(p.x,p.z)).toFixed(2)+' m off the floor');}
  assert.ok(open.free(CAVE_ENTRY,BODY,CAVE_RADIUS));
