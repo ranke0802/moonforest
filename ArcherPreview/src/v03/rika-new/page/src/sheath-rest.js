@@ -3,6 +3,8 @@
 // brought to where they are in every picture. So its inner side lies on the skirt whether she stands, runs, fences, rolls or jumps, and the skirt and thigh push it aside by as much as they need.
 // Along her side it hangs by its weight: a damped pendulum about its mouth, which the hips' own rise and fall and starts and stops set swinging a little.
 // Two calls in a picture: before() as soon as the game has set its place (all that lays a hand on hilt or sheath, and the skirt's giving way, sees it where it hangs), update() when she stands as she will be drawn.
+// Her hands go with it: it comes to its place last of all, after blade and hands were laid to it. What is still in it or on its hilt is taken along, and where her left hand holds it (s.palm, 0..1: draw.js, run.js)
+// that hand is laid on its real outer face, with room for her fingers between it and the skirt.
 // leave() gives the game's own place back.
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 const D=Math.PI/180,clamp=(v,a,b)=>v<a?a:v>b?b:v,smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
@@ -15,9 +17,12 @@ export const REST=Object.freeze({
  // the straps: how they draw it in (metres at the mouth, radians of the point inwards), how quickly (rad/s) and how damped; as far as it goes at most
  pull:[-.0045,-.020,0],hertz:[2.6,2.0,3.0],damping:[1,.70,.9],most:[-.022,.095,-11*D,20*D,-10*D,17*D],guard:.030,
  inertia:[8,150],              // how much easier than going aside it turns about its mouth, and about its own length
- press:.010,                   // pushed out of its place it presses the cloth in by up to this much (the skirt gives way before it, a thigh does not)
+ press:.010,yields:.10,        // pushed out of its place it presses the cloth in by up to this much (the skirt gives way before it, a thigh does not), and in what time (s): at once the two would push each other to and fro, a picture each
  // its weight: the slant it goes for (degrees under the level), how much of the hips' tilt it takes over, between which; the pendulum
  slant:[42,.35,37,48],swing:{hertz:1.55,damping:.42,feel:.40,most:7*D},
+ // her left hand round it: the wrist so far behind the mouth, over its middle line towards the upper edge, and off it (the last two of the hand's own length); room for her fingers behind it, from where to where
+ // how far each finger's three joints are bent round the lower edge (degrees), and how far the thumb is lifted off its face
+ hold:{back:.076,over:.72,off:.48,room:.0195,wide:.056,from:.030,to:.145,lift:.045,quick:.09,bend:{Index:[20,80,44],Middle:[14,88,66],Ring:[20,80,62],Pinky:[20,40,32]},thumb:8},
  low:{pflug_left:[-.030,-.034],alber:[-.030,-.022]},ground:.022});
 export function createSheathRest({rig,meshes,scale=()=>1,spec=REST}){
  const V=()=>new Vector3(),Q=()=>new Quaternion(),hips=rig.joint('Hips'),short=n=>n.replace(/^.*mixamorig:/,'');let A=null;
@@ -37,7 +42,7 @@ export function createSheathRest({rig,meshes,scale=()=>1,spec=REST}){
  const LONG=spec.hull.at(-1)[0],B0=-.32,STEP=.015,NB=Math.ceil((LONG-B0)/STEP)+1,N2=NB*2,need=new Float64Array(N2),where=new Float64Array(N2),side=new Float64Array(N2),was=new Float64Array(N2);
  const half=[0,0],hull=s=>{const H=spec.hull;let i=1;while(i<H.length-1&&H[i][0]<s)i++;const a=H[i-1],b=H[i],t=clamp((s-a[0])/(b[0]-a[0]),0,1);half[0]=a[1]+(b[1]-a[1])*t;half[1]=a[2]+(b[2]-a[2])*t;return half;};
  // t: metres out at the mouth; y: radians, the point out; r: radians about its own length, its lower edge out; s: radians steeper; and how fast. fix: what a guard moves its mouth by
- const st={t:0,y:0,s:0,r:0,vt:0,vy:0,vs:0,vr:0},done={t:0,y:0,s:0,r:0,x:0,l:0},low=V(),base={p:V(),q:Q(),on:false},v={p:V(),v:V(),a:V(),on:false};let first=true,on=true,live=false,deepest=0,held=false;const next={t:0,y:0,s:0,r:0,x:0,l:0},same=(a,b)=>{for(const k in next)a[k]=b[k];};
+ const st={t:0,y:0,s:0,r:0,vt:0,vy:0,vs:0,vr:0},done={t:0,y:0,s:0,r:0,x:0,l:0},low=V(),base={p:V(),q:Q(),on:false},v={p:V(),v:V(),a:V(),on:false};let first=true,on=true,live=false,deepest=0,held=false,pressed=0;const next={t:0,y:0,s:0,r:0,x:0,l:0},same=(a,b)=>{for(const k in next)a[k]=b[k];};
  const q=Q(),q1=Q(),q2=Q(),a=V(),b=V(),c=V(),e=V(),inv=new Matrix(),X=Vector3.RightReadOnly,Zz=new Vector3(0,0,1);
  // the correction as a turn and a way in the anchor's own axes (across x, to the hilt y, to her z)
  const Yy=Vector3.UpReadOnly,q3=Q(),turnOf=(o,out)=>{Quaternion.RotationAxisToRef(Zz,o.s,q1);Quaternion.RotationAxisToRef(X,o.y,q2);q1.multiplyToRef(q2,q3);Quaternion.RotationAxisToRef(Yy,o.r,q2);return q3.multiplyToRef(q2,out);};
@@ -46,20 +51,50 @@ export function createSheathRest({rig,meshes,scale=()=>1,spec=REST}){
   lift=(n,o,k)=>{// and off again
   turnOf(o,q);Quaternion.InverseToRef(q,q2);n.rotationQuaternion.multiplyInPlace(q2);a.copyFromFloats(o.x/k,o.l/k,-o.t/k);a.rotateByQuaternionToRef(n.rotationQuaternion,b);n.position.subtractInPlace(b);};
  const unit=n=>{const m=n.getWorldMatrix().m;return Math.hypot(m[4],m[5],m[6])/scale();};
- function ask(m,k,sheathed){// m: the sheath's place with nothing but its slant put right; needs are metres on her
+ // ---- her arms: [upper arm, forearm, hand], how long the hand is, and what turns 'to the fingers, to the thumb' into the hand's own joint
+ const basis=(f,t,out)=>{Vector3.CrossToRef(f,t,c);Matrix.FromXYZAxesToRef(f,t,c,inv);return Quaternion.FromRotationMatrixToRef(inv,out);};
+ const arms=['Left','Right'].map(n=>{const j=o=>rig.joint(n+o),[u,f,h,m,x,k]=['Arm','ForeArm','Hand','HandMiddle1','HandIndex1','HandPinky1'].map(j);if(!u||!f||!h||!m||!x||!k)return null;const way=m.restP.subtract(h.restP),size=way.length();way.normalize();const t=x.restP.subtract(k.restP);t.subtractInPlace(way.scale(Vector3.Dot(t,way))).normalize();return {u:u.node,f:f.node,h:h.node,size,back:Quaternion.Inverse(basis(way,t,Q())).multiply(h.restQ).normalize(),
+   fingers:n==='Right'?[]:['Index','Middle','Ring','Pinky'].flatMap(f=>[1,2,3].map(i=>{const o=j('Hand'+f+i),up=o&&rig.joints[o.parent];return up?.restQ&&{n:o.node,f,i,up:Quaternion.Inverse(up.restQ),q:o.restQ,to:Q(),open:Quaternion.Inverse(up.restQ).multiply(o.restQ).normalize()};})).filter(Boolean),t:t.scale(-1),lift:null,thumb:j('HandThumb1')?.node,rest:h.restQ,way};});
+ // the fingers of that hand as they lie round it
+ function bend(){const L=arms[0];if(!L)return;for(const g of L.fingers)g.up.multiplyToRef(Quaternion.RotationAxis(L.t,spec.hold.bend[g.f][g.i-1]*D),g.to),g.to.multiplyInPlace(g.q).normalize();L.lift=Quaternion.Inverse(L.rest).multiply(Quaternion.RotationAxis(L.way.scale(-1),spec.hold.thumb*D)).multiply(L.rest).normalize();}bend();
+ const p0=V(),q0=Q(),S=V(),E=V(),T=V(),TQ=Q(),e1=V(),e2=V(),e3=V(),r1=Q(),r2=Q();let palm=0,along=0,rightly=0,sword;
+ const turnTo=(n,w)=>{line(n.parent);Quaternion.InverseToRef(n.parent.absoluteRotationQuaternion,r2);r2.multiplyToRef(w,n.rotationQuaternion);n.rotationQuaternion.normalize();n.markAsDirty();n.computeWorldMatrix(true);};
+ // two bones to a place, the elbow in the plane where it is; then the hand as it is asked for
+ function reach(o){line(o.h);S.copyFrom(o.u.getAbsolutePosition());E.copyFrom(o.f.getAbsolutePosition());const la=Vector3.Distance(S,E),lb=Vector3.Distance(E,o.h.getAbsolutePosition());E.subtractToRef(S,e1);e1.scaleInPlace(1/la);T.subtractToRef(S,e2);let far=e2.length();e2.scaleInPlace(1/far);far=clamp(far,Math.abs(la-lb)*1.05,(la+lb)*.998);
+  e1.subtractToRef(e2.scaleToRef(Vector3.Dot(e1,e2),e3),e3);const l=e3.length();if(l<1e-4)return;e3.scaleInPlace(1/l);const co=clamp((la*la+far*far-lb*lb)/(2*la*far),-1,1),si=Math.sqrt(1-co*co);e3.scaleInPlace(si).addInPlace(e2.scaleToRef(co,b)).normalize();Quaternion.FromUnitVectorsToRef(e1,e3,r1);r1.multiplyToRef(o.u.absoluteRotationQuaternion,r1);turnTo(o.u,r1.clone());
+  line(o.h);E.copyFrom(o.f.getAbsolutePosition());o.h.getAbsolutePosition().subtractToRef(E,e1);e1.normalize();e2.scaleInPlace(far).addInPlace(S).subtractInPlace(E).normalize();Quaternion.FromUnitVectorsToRef(e1,e2,r1);r1.multiplyToRef(o.f.absoluteRotationQuaternion,r1);turnTo(o.f,r1.clone());turnTo(o.h,TQ);}
+ const bent=(o,way,q)=>{Quaternion.InverseToRef(q,r2);way.rotateByQuaternionToRef(r2,b);b.applyRotationQuaternionInPlace(o.rest);const a=Math.atan2(-Vector3.Dot(b,o.t),Vector3.Dot(b,o.way))-o.straight;return Math.atan2(Math.sin(a),Math.cos(a));};
+ const own=new Quaternion(),turned=(q,u)=>{const a=2*Math.atan2(q.x*u.x+q.y*u.y+q.z*u.z,q.w);return Math.atan2(Math.sin(a),Math.cos(a));};
+ // where the forearm points as seen from the upper arm: an elbow has one hinge, and an arm that was laid anew keeps to it
+ const hinged=o=>{line(o.h);const d=o.h.getAbsolutePosition().subtract(o.f.getAbsolutePosition()).normalize();return d.rotateByQuaternionToRef(Quaternion.InverseToRef(o.u.absoluteRotationQuaternion,r2),d);};
+ function aslant(o,m,w,was){if(!o.bones){const [U,F,H]=['LeftArm','LeftForeArm','LeftHand'].map(n=>rig.joint(n)),way=H.restP.subtract(F.restP).normalize(),not=q=>Quaternion.Inverse(q);o.bones={elbow:not(F.restQ).multiply(U.restQ),wrist:not(H.restQ).multiply(F.restQ),line:way.rotateByQuaternionToRef(not(F.restQ),new Vector3()),up:F.restP.subtract(U.restP).normalize().rotateByQuaternionToRef(not(U.restQ),new Vector3())};o.straight=Math.atan2(-Vector3.Dot(way,o.t),Vector3.Dot(way,o.way));}
+  {const u=o.bones.up,now=hinged(o),a=was.subtract(u.scale(Vector3.Dot(was,u))),b=now.subtract(u.scale(Vector3.Dot(now,u))),bends=Math.min(a.length(),b.length()),k=Math.atan2(Vector3.Dot(Vector3.Cross(a,b),u),Vector3.Dot(a,b))*smooth(.08,.25,bends);
+   if(Math.abs(k)>.002&&Math.abs(k)<60*D){const F=o.f.absoluteRotationQuaternion.clone();turnTo(o.u,o.u.absoluteRotationQuaternion.multiply(Quaternion.RotationAxisToRef(u,k,own)).normalize());turnTo(o.f,F);}}
+  line(o.h);const way=o.h.getAbsolutePosition().subtract(o.f.getAbsolutePosition()).normalize(),is=bent(o,way,TQ),over=Math.min(45*D,Math.abs(is)-22*D);let to=TQ.clone();
+  if(over>0){const Z=new Vector3(m[8],m[9],m[10]).normalize();let least=Math.abs(is);for(const k of [over,-over]){const q=Quaternion.RotationAxis(Z,k).multiply(TQ).normalize(),v=Math.abs(bent(o,way,q));if(v<least){least=v;to=q;}}}
+  const {elbow,wrist,line:u}=o.bones,F=o.f.absoluteRotationQuaternion.clone(),e=turned(elbow.multiply(Quaternion.Inverse(o.u.absoluteRotationQuaternion)).multiply(F),u),h=turned(Quaternion.Inverse(F).multiply(to).multiply(wrist),u),k=w*(1-smooth(110*D,160*D,Math.abs(h)))*(h-e)*.5;
+  if(Math.abs(k)>.002)turnTo(o.f,F.multiply(Quaternion.RotationAxisToRef(u,k,own)).normalize());turnTo(o.h,to);}
+ function hands(dt,s,busy,n,size){// n stands where it will be drawn; p0, q0: where they took it to be
+  const step=dt/spec.hold.quick,to=(x,y)=>x+clamp(y-x,-step,step);const tube=busy&&!!s.tube;along=tube?1:to(along,0);rightly=to(rightly,tube?1:0);sword??=rig.body.sword;let under=false;for(let k=sword?.parent;k&&!under;k=k.parent)under=k===n;
+  const at=n.getAbsolutePosition(),is=n.absoluteRotationQuaternion,by=along;if(busy&&by>.002){Quaternion.InverseToRef(q0,q2);is.multiplyToRef(q2,q);Quaternion.SlerpToRef(Quaternion.Identity(),q,by,q1);const go=(x,out)=>{x.subtractToRef(p0,out);out.rotateByQuaternionToRef(q1,out);out.addInPlace(p0);out.x+=(at.x-p0.x)*by;out.y+=(at.y-p0.y)*by;out.z+=(at.z-p0.z)*by;return out;};
+   if(sword&&!under&&sword.parent){line(sword);const w=q1.multiply(sword.absoluteRotationQuaternion);go(sword.getAbsolutePosition(),e1);sword.parent.getWorldMatrix().invertToRef(inv);Vector3.TransformCoordinatesToRef(e1,inv,sword.position);turnTo(sword,w);}
+   const R=arms[1];if(R&&rightly>.002){line(R.h);const w=rightly*rightly*(3-2*rightly);q1.multiplyToRef(R.h.absoluteRotationQuaternion,TQ);go(R.h.getAbsolutePosition(),T);Vector3.LerpToRef(R.h.getAbsolutePosition(),T,w,T);Quaternion.SlerpToRef(R.h.absoluteRotationQuaternion,TQ,w,TQ);reach(R);}}
+  const L=arms[0],H=spec.hold;if(palm>.002&&L){const m=n.getWorldMatrix().m,k=1/Math.hypot(m[4],m[5],m[6]);e1.copyFromFloats(m[0],m[1],m[2]).normalize();e2.copyFromFloats(m[4]*k,m[5]*k,m[6]*k);e3.copyFromFloats(m[8],m[9],m[10]).normalize();const g=L.size*size;line(L.h);T.copyFrom(at);T.subtractInPlace(e2.scaleToRef(H.back*size,b)).subtractInPlace(e1.scaleToRef(H.over*g,b)).subtractInPlace(e3.scaleToRef(H.off*g,b));basis(e1,e2,r1);r1.multiplyToRef(L.back,TQ);const w=palm*palm*(3-2*palm),shut=smooth(.55,1,palm);Vector3.LerpToRef(L.h.getAbsolutePosition(),T,w,T);T.subtractInPlace(e3.scaleToRef(H.lift*size*4*w*(1-w),b));Quaternion.SlerpToRef(L.h.absoluteRotationQuaternion,TQ,w,TQ);const was=hinged(L);reach(L);aslant(L,m,w,was);
+   for(const g of L.fingers){Quaternion.SlerpToRef(g.n.rotationQuaternion,g.to,w,g.n.rotationQuaternion);if(shut<w)Quaternion.SlerpToRef(g.open,g.n.rotationQuaternion,1-(w-shut),g.n.rotationQuaternion);g.n.markAsDirty();}if(L.thumb){Quaternion.SlerpToRef(Quaternion.Identity(),L.lift,w,r1);r1.multiplyToRef(L.thumb.rotationQuaternion,L.thumb.rotationQuaternion);L.thumb.markAsDirty();}}}
+ function ask(m,k,sheathed,room=0){// m: the sheath's place with nothing but its slant put right; needs are metres on her
   need.fill(-9);const ox=m[12],oy=m[13],oz=m[14],i3=1/k;let xl=1/Math.hypot(m[0],m[1],m[2]),yl=1/Math.hypot(m[4],m[5],m[6]),zl=1/Math.hypot(m[8],m[9],m[10]);const x0=m[0]*xl,x1=m[1]*xl,x2=m[2]*xl,y0=m[4]*yl,y1=m[5]*yl,y2=m[6]*yl,z0=m[8]*zl,z1=m[9]*zl,z2=m[10]*zl;
   for(let i=0;i<N;i++){const o=i*3,X0=px[o],Y0=px[o+1],Z0=px[o+2];let x=0,y=0,z=0;for(let f=from[i];f<from[i+1];f++){const M=bones[bi[f]].M.m,w=bw[f];x+=w*(X0*M[0]+Y0*M[4]+Z0*M[8]+M[12]);y+=w*(X0*M[1]+Y0*M[5]+Z0*M[9]+M[13]);z+=w*(X0*M[2]+Y0*M[6]+Z0*M[10]+M[14]);}
-   x-=ox;y-=oy;z-=oz;const s=-(x*y0+y*y1+z*y2)*i3;if(s<B0||s>LONG)continue;const us=(x*x0+y*x1+z*x2)*i3,u=us<0?-us:us;let hw,ht;
+   x-=ox;y-=oy;z-=oz;const s=-(x*y0+y*y1+z*y2)*i3;if(s<B0||s>LONG)continue;const us=(x*x0+y*x1+z*x2)*i3,u=us<0?-us:us;if(room>0&&us>.010&&us<spec.hold.wide&&s>spec.hold.from&&s<spec.hold.to){const w=(x*z0+y*z1+z*z2)*i3,r=room+spec.air[pk[i]]-w;if(w>-.10&&w<.16){const g=Math.floor((s-B0)/STEP)*2+1;if(r>need[g]){need[g]=r;where[g]=s;side[g]=us;}}}let hw,ht;
    if(s>=0||!sheathed&&s>-.014){hull(s<0?0:s);hw=half[0];ht=half[1];}else{if(!sheathed)continue;let h=null;for(const r of spec.hilt)if(s>=r[0]&&s<r[1])h=r;if(!h)continue;hw=h[2];ht=h[3];}
    if(u>hw+spec.edge)continue;const w=(x*z0+y*z1+z*z2)*i3;if(w<-.16||w>.16)continue;let d;if(u<hw){const t=u/hw;d=ht*Math.pow(1-Math.pow(t,2.6),.3846);}else{const t=(u-hw)/spec.edge;d=-.045*t*t;}
    const r=d+spec.air[pk[i]]-w,g=Math.floor((s-B0)/STEP)*2+(us>0?1:0);if(r>need[g]){need[g]=r;where[g]=s;side[g]=us>hw?hw:us<-hw?-hw:us;}}}
  return {state:st,places:N,done,need,where,side,B0,STEP,get deepest(){return deepest;},get turn(){return st.y;},get on(){return on;},set on(k){on=k;if(!k)this.rest();},
   // as soon as the game has set it: where it hung in the picture before, from there on
-  before(){const n=find();if(!n||!n.isEnabled())return;n.rotationQuaternion??=Quaternion.FromEulerVector(n.rotation);(n.metadata??={}).press=spec.press*smooth(.004,.024,st.t);n.metadata.guard=held;base.p.copyFrom(n.position);base.q.copyFrom(n.rotationQuaternion);base.on=true;base.up=n.parent;done.on=false;if(!on||!live)return;line(n);const k=unit(n);same(done,next);lay(n,done,k);done.on=true;n.computeWorldMatrix(true);},
+  before(){const n=find();if(!n||!n.isEnabled())return;n.rotationQuaternion??=Quaternion.FromEulerVector(n.rotation);(n.metadata??={}).press=pressed;n.metadata.guard=held;base.p.copyFrom(n.position);base.q.copyFrom(n.rotationQuaternion);base.on=true;base.up=n.parent;done.on=false;if(!on||!live)return;line(n);const k=unit(n);same(done,next);lay(n,done,k);done.on=true;n.computeWorldMatrix(true);},
   leave(){if(!base.on||!A)return;base.on=false;if(A.parent!==base.up)return;A.position.copyFrom(base.p);A.rotationQuaternion.copyFrom(base.q);A.markAsDirty();},
-  rest(){this.leave();for(const k in st)st[k]=0;for(const k in next)next[k]=done[k]=0;low.setAll(0);first=true;live=false;v.on=false;},
+  rest(){this.leave();for(const k in st)st[k]=0;for(const k in next)next[k]=done[k]=0;low.setAll(0);first=true;live=false;v.on=false;palm=along=rightly=pressed=0;},
   update(dt,s,busy=false){
-   const n=find();if(!n||!n.isEnabled()||!base.on||!on)return;line(n);const k=unit(n),size=scale();for(const o of bones){line(o.node);o.inv.multiplyToRef(o.node.getWorldMatrix(),o.M);}
+   const n=find(),held1=s.palm??0;s.palm=0;if(!n||!n.isEnabled()||!base.on||!on)return;line(n);const k=unit(n),size=scale();p0.copyFrom(n.getAbsolutePosition());q0.copyFrom(n.absoluteRotationQuaternion);palm+=clamp(held1-palm,-dt/spec.hold.quick,dt/spec.hold.quick);for(const o of bones){line(o.node);o.inv.multiplyToRef(o.node.getWorldMatrix(),o.M);}
    if(done.on)lift(n,done,k);n.computeWorldMatrix(true);
    // ---- its slant: weight, and what sets it swinging
    const m=n.getWorldMatrix().m,yl=1/Math.hypot(m[4],m[5],m[6]),dy=m[5]*yl,flat=Math.sqrt(Math.max(1e-6,1-dy*dy)),slant=Math.atan2(dy,flat)/D,hx=-m[4]*yl/flat,hz=-m[6]*yl/flat,S=spec.swing,up=hips.node.absoluteRotationQuaternion;Quaternion.InverseToRef(hips.restQ,q);up.multiplyToRef(q,q1);Vector3.UpReadOnly.rotateByQuaternionToRef(q1,c);
@@ -73,18 +108,17 @@ export function createSheathRest({rig,meshes,scale=()=>1,spec=REST}){
    // ---- her body: asked with the slant right and the mouth in its place
    const o={t:0,y:0,s:st.s,r:0,x:0,l:0};if(low.lengthSquared()>1e-9){// (given in her own axes: ahead, up)
     c.copyFromFloats(low.x*-hx,low.y,low.x*-hz);const xl=1/Math.hypot(m[0],m[1],m[2]);o.x=c.x*m[0]*xl+c.y*m[1]*xl+c.z*m[2]*xl;o.l=c.x*m[4]*yl+c.y*m[5]*yl+c.z*m[6]*yl;}
-   held=!!s.inSheath;lay(n,o,k);n.computeWorldMatrix(true);was.set(need);ask(n.getWorldMatrix().m,size,!!s.inSheath);
+   held=!!s.inSheath;lay(n,o,k);n.computeWorldMatrix(true);was.set(need);ask(n.getWorldMatrix().m,size,!!s.inSheath,spec.hold.room*palm);
    if(held){let mx=-9;const g0=Math.ceil(-B0/STEP)*2;for(let g=g0-2;g<g0+10;g++)if(need[g]>mx)mx=need[g];mx=Math.max(mx,.012)+spec.guard;for(let g=0;g<g0-1;g++)if(need[g]>mx)need[g]=mx;}
    const wt=2*Math.PI*spec.hertz[0],wy=2*Math.PI*spec.hertz[1],wr=2*Math.PI*spec.hertz[2],J=spec.inertia[0],R1=spec.inertia[1],M=spec.most,dm=spec.damping,pl=spec.pull,rounds=first?90:steps,hh=first?1/120:h;
    for(let i=0;i<rounds;i++){const f=first?1:(i+1)/steps,t0=st.t,y0=st.y,r0=st.r;st.vt+=(wt*wt*(pl[0]-st.t)-2*dm[0]*wt*st.vt)*hh;st.vy+=(wy*wy*(pl[1]-st.y)-2*dm[1]*wy*st.vy)*hh;st.vr+=(wr*wr*(pl[2]-st.r)-2*dm[2]*wr*st.vr)*hh;st.t+=st.vt*hh;st.y+=st.vy*hh;st.r+=st.vr*hh;
     for(let n1=0;n1<6;n1++){let any=false;for(let g=0;g<N2;g++){let R=need[g];if(R<-1)continue;const R0=was[g];if(R0>-1&&f<1)R=R0+(R-R0)*f;const x=where[g],u=side[g],C=R-st.t-st.y*x-st.r*u;if(C>0){any=true;const l=C/(1+J*x*x+R1*u*u);st.t+=l;st.y+=l*J*x;st.r+=l*R1*u;}}if(!any)break;}
     st.t=clamp(st.t,M[0],M[1]);st.y=clamp(st.y,M[2],M[3]);st.r=clamp(st.r,M[4],M[5]);if(hh>0){st.vt=clamp((st.t-t0)/hh,-1.4,1.4);st.vy=clamp((st.y-y0)/hh,-4,4);st.vr=clamp((st.r-r0)/hh,-6,6);}}
-   if(first){st.vt=st.vy=st.vr=0;}deepest=0;for(let g=0;g<N2;g++)if(need[g]>-1)deepest=Math.max(deepest,need[g]-st.t-st.y*where[g]-st.r*side[g]);
+   {const to=spec.press*smooth(.004,.024,st.t);pressed=first?to:pressed+(to-pressed)*(1-Math.exp(-dt/spec.yields));}if(first){st.vt=st.vy=st.vr=0;}deepest=0;for(let g=0;g<N2;g++)if(need[g]>-1)deepest=Math.max(deepest,need[g]-st.t-st.y*where[g]-st.r*side[g]);
    lift(n,o,k);next.t=st.t;next.y=st.y;next.s=st.s;next.r=st.r;next.x=o.x;next.l=o.l;
-   // while she draws or puts away the blade slides along it and her hand is round it already: then it goes there with the next picture, and stays now as they found it
-   const put=busy?done:next;lay(n,put,k);n.computeWorldMatrix(true);
+   const put=next;lay(n,put,k);n.computeWorldMatrix(true);
    // its point stays off the ground
-   {const w=n.getWorldMatrix().m,l=1/Math.hypot(w[4],w[5],w[6]),tip=w[13]-w[5]*l*LONG*size,lack=rig.body.ground+spec.ground-tip;if(lack>0&&!busy){const c1=Math.sqrt(Math.max(.01,1-(w[5]*l)**2));lift(n,put,k);next.s-=Math.min(.6,lack/(LONG*size*c1));lay(n,put,k);n.computeWorldMatrix(true);}}
+   {const w=n.getWorldMatrix().m,l=1/Math.hypot(w[4],w[5],w[6]),tip=w[13]-w[5]*l*LONG*size,lack=rig.body.ground+spec.ground-tip;if(lack>0){const c1=Math.sqrt(Math.max(.01,1-(w[5]*l)**2));lift(n,put,k);next.s-=Math.min(.6,lack/(LONG*size*c1));lay(n,put,k);n.computeWorldMatrix(true);}}
    same(done,put);
-   done.on=true;live=true;first=false;for(const x of n.getChildren()){x.markAsDirty?.();}n.computeWorldMatrix(true);for(const x of n.getDescendants(false))x.computeWorldMatrix?.(true);}};
+   done.on=true;live=true;first=false;for(const x of n.getChildren()){x.markAsDirty?.();}n.computeWorldMatrix(true);for(const x of n.getDescendants(false))x.computeWorldMatrix?.(true);hands(dt,s,busy,n,size);},get palm(){return palm;},arms,spec,bend};
 }
