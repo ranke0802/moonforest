@@ -1,4 +1,4 @@
-import {Constants, Mesh, ShaderMaterial, Vector3, VertexData} from '@babylonjs/core';
+import {Constants, Mesh, ShaderMaterial, Vector3, Vector4, VertexData} from '@babylonjs/core';
 import {prepareModelShaders} from '../boss-shader-warmup.js';
 import {CAVE_FOG_GLSL} from '../cave-fog-cover.js';
 import {bindCaveFogMaterial} from '../cave-fog-binding.js';
@@ -36,6 +36,10 @@ import {acquireVfxAtlas,releaseVfxAtlas} from './vfx-atlas.js';
 // Heavy longsword cuts (cut(), same day): in the two-handed stance the plain Judgment does not swing, so no
 // heavy blow marked the ground. The groove now also follows the path of the point over the ground, as wide as
 // the point came near it; a cut that stays high leaves none.
+//
+// On the land of 0.4 (land(), 2026-12-31) the point does not write with ink: it throws cut grass and crumbs of earth, on a way earth
+// alone, on snow lumps of snow, in the light of the hour, and the furrow is torn earth. Black slivers lay in the painted meadow
+// beside her foot (seen in the film's shots and in plain play). In the cave, on its stone, it stays as it was.
 //
 // Both shaders always carry the cave sight mask (sword-trail.js approach: a uniform branch, one program
 // on every map) and are prepared through prepareModelShaders when this object is made, which boot.js
@@ -111,6 +115,7 @@ const markVertex=`
  attribute vec4 markMotion;
  uniform mat4 viewProjection, view;
  uniform float elapsed;
+ uniform vec4 land, landGrows;
  varying vec3 markPoint;
  varying vec4 markLook;
  varying vec2 markCut;
@@ -118,6 +123,7 @@ const markVertex=`
    float age=elapsed-markInfo.x,life=markInfo.z;
    vec3 p=position;
    markCut=vec2(1.,${MARK_REVEAL.toFixed(2)});
+   if(land.a>0.5&&markInfo.w>0.5)life*=1.7;
    if(markInfo.w<0.5){
      // Groove: positions are world points on the terrain, written when the mark was made.
      // markMotion.x: how much of it stays (a wave that ended early), .y: seconds its cut takes to open.
@@ -141,6 +147,18 @@ const markVertex=`
      float k=age/life;
      float len=markMotion.w*(0.05+0.030*speed);
      float width=0.022*(1.-0.4*k)*(0.7+0.6*fract(markMotion.w*13.7));
+     if(land.a>0.5){
+       // Blades of grass, slender and tumbling, and crumbs between them (markInfo.y: how bare the ground is there). The air holds them back.
+       float own=fract(markMotion.w*91.7),far=(1.-exp(-2.4*age))/2.4,crumb=step(own,0.30+0.70*max(markInfo.y,landGrows.a)),fall=mix(5.5,9.,crumb);
+       head=p+vec3(markMotion.x*far,markMotion.y*mix(0.75,1.,crumb)*age-0.5*fall*age*age,markMotion.z*far);
+       head.y=max(head.y,p.y+0.01);
+       len=mix(0.075+0.065*own,0.016+0.030*fract(own*17.3),crumb);
+       width=mix(0.0072+0.0034*own,len*0.46,crumb);
+       float roll=(own-0.5)*22.*min(age,0.55)+own*9.;
+       vec3 across=normalize(cross(forward,dir)+vec3(0.0001,0.,0.)),over=dir*cos(roll)+across*sin(roll);
+       side=normalize(cross(over,forward)+vec3(0.0001,0.,0.));dir=over;
+       markCut=vec2(own,crumb);
+     }
      p=head-dir*len*(1.-uv.y)+side*uv.x*width;
    }
    markPoint=p;
@@ -152,10 +170,26 @@ const markFragment=`
  varying vec3 markPoint;
  varying vec4 markLook;
  varying vec2 markCut;
+ uniform vec4 land, landGrows;
  ${CAVE_FOG_GLSL}
  ${VFX_GLSL_HUE_RAMP}
  void main(){
    if(caveFogHidesInk(markPoint))discard;
+   if(markLook.w<0.&&land.a>0.5){
+     // Grass or earth (or snow), painted flat with a light and a darker side, in the light of the hour.
+     float k=markLook.y,x=markLook.z,own=markCut.x,fade=1.-smoothstep(0.74,1.,k);vec3 col;
+     if(markCut.y>0.5){
+       vec2 q=vec2(markLook.x,x*2.-1.);
+       if(max(abs(q.x)*0.92+abs(q.y)*0.42,abs(q.y)*0.96+abs(q.x)*0.26)>0.96)discard;
+       col=mix(mix(vec3(0.270,0.200,0.135),vec3(0.440,0.345,0.240),fract(own*29.3)),vec3(0.86,0.89,0.95),landGrows.a)*(q.x*0.6+q.y>0.?1.06:0.80);
+     }else{
+       float half0=x<0.22?0.45+0.55*x/0.22:pow(max(0.,1.-(x-0.22)/0.78),0.8);
+       if(abs(markLook.x)>half0)discard;
+       col=landGrows.rgb*mix(0.72,1.28,fract(own*29.3))*(markLook.x>0.?1.:0.84);
+     }
+     gl_FragColor=vec4(col*land.rgb*fade,fade);
+     return;
+   }
    if(markLook.w<0.){
      // Clods and splinters thrown along the cut: every third one is a bright fleck of steel.
      float k=markLook.y,x=markLook.z,kind=markCut.x;
@@ -193,8 +227,9 @@ const markFragment=`
    float dark=clamp(furrow*0.80+spray*0.40*(1.-smoothstep(0.35,1.0,age)),0.,0.86)*fade*(0.62+0.38*power);
    vec3 heat=vfxHueRamp(clamp(hot+front*0.8,0.,1.),vec3(0.16,0.20,0.28),vec3(0.50,0.62,0.80),vec3(0.95,0.97,1.));
    float glow=clamp(hot*0.95+front*0.7,0.,1.),edge=lip*fade*0.30*(0.6+0.4*fine.r);
-   vec3 earth=vec3(0.052,0.044,0.046);
-   gl_FragColor=vec4(earth*dark*(1.-glow)+vec3(0.46,0.44,0.42)*edge*(1.-dark)+heat*glow,clamp(max(dark,glow*0.9)+edge*0.7,0.,0.94));
+   vec3 earth=vec3(0.052,0.044,0.046),rim=vec3(0.46,0.44,0.42);
+   if(land.a>0.5){earth=mix(vec3(0.165,0.122,0.084),vec3(0.60,0.66,0.76),landGrows.a)*land.rgb;rim=mix(vec3(0.42,0.33,0.225),vec3(0.92,0.94,0.98),landGrows.a)*land.rgb;glow*=0.6;}
+   gl_FragColor=vec4(earth*dark*(1.-glow)+rim*edge*(1.-dark)+heat*glow,clamp(max(dark,glow*0.9)+edge*0.7,0.,0.94));
  }`;
 
 const flashVertex=`
@@ -578,7 +613,16 @@ export function contactPoint(foe,blade,from,out){
  return out;
 }
 
-export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>performance.now()}){
+// What a colour painted by day becomes in the light of an hour: sun and sky (linear, the landscape's own) against those of eleven o'clock.
+const DAY=[.961,.955,.836],GROWS=Object.freeze({spring:[.47,.585,.26],summer:[.45,.575,.25],autumn:[.62,.53,.27],winter:[.55,.52,.38]});
+export function landLight(here,tint,grows){
+ tint.set(1,1,1,here?1:0);const g=GROWS[here?.season]??GROWS.summer;grows.set(g[0],g[1],g[2],here?Math.min(1,(here.snow??0)*4):0);if(!here)return;
+ const s=here.sun,a=here.sky,f=(sun,sky,day)=>Math.max(.12,Math.min(1.25,((sun*.72+sky)/day)**(1/2.2)));
+ tint.x=f(s.r,a.r,DAY[0]);tint.y=f(s.g,a.g,DAY[1]);tint.z=f(s.b,a.b,DAY[2]);
+}
+
+// land(): the landscape under her as {sun, sky (Color3), season, snow 0..1, bare(x,z) 0 grass .. 1 a way}, asked once for each mark; null: stone, or the look of 0.3.
+export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,land=()=>null,now=()=>performance.now()}){
  const engine=scene.getEngine();
  const atlas=acquireVfxAtlas(scene);
  // ---- sword marks: one batched mesh, a ring of MARK_CAPACITY slots ----
@@ -589,7 +633,8 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
  const dynamic=[['position',positions,3],['markInfo',markInfo,4],['markMotion',markMotion,4]];
  for(const [kind,array,stride] of dynamic)marks.setVerticesData(kind,array,true,stride);
  const markBuffers=dynamic.map(([kind])=>marks.getVertexBuffer(kind));
- marks.material=hitMarkMaterial(scene,'v03-sword-marks',markVertex,markFragment,['position','uv','markInfo','markMotion'],['elapsed'],['uAtlas']);
+ marks.material=hitMarkMaterial(scene,'v03-sword-marks',markVertex,markFragment,['position','uv','markInfo','markMotion'],['elapsed','land','landGrows'],['uAtlas']);
+ const tint=new Vector4(1,1,1,0),grows=new Vector4(0,0,0,0);landLight(null,tint,grows);marks.material.setVector4('land',tint);marks.material.setVector4('landGrows',grows);
  if(atlas)marks.material.setTexture('uAtlas',atlas);
  // Lifted 2.5 cm and pulled forward in depth so the groove never sinks into the terrain between stations.
  marks.material.zOffset=-2;
@@ -726,7 +771,7 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
  // Opens a groove along the prepared stations (stationX/Z), its heights read here once.
  function openGroove(base,power,width,reveal,sparks){
   expireMarks();
-  const stamp=now();
+  const stamp=now(),here=land()??null;landLight(here,tint,grows);marks.material.setVector4('land',tint);marks.material.setVector4('landGrows',grows);
   if(!count)markEpoch=stamp;
   if(count===MARK_CAPACITY){head=(head+1)%MARK_CAPACITY;count--;}
   const slot=(head+count)%MARK_CAPACITY,time=(stamp-markEpoch)/1000,last=MARK_STATIONS-1;
@@ -758,7 +803,7 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
    const delay=along*.07+.03*noise(n+4),life=.30+.18*noise(n+5),length=.8+.6*noise(n+6);
    for(let corner=0;corner<4;corner++){
     positions[3*v]=ox;positions[3*v+1]=oy;positions[3*v+2]=oz;
-    markInfo[4*v]=time+delay;markInfo[4*v+1]=power;markInfo[4*v+2]=sparks?life:0;markInfo[4*v+3]=1;
+    markInfo[4*v]=time+delay;markInfo[4*v+1]=here?.bare?.(ox,oz)??0;markInfo[4*v+2]=sparks?life:0;markInfo[4*v+3]=1;
     markMotion[4*v]=vx;markMotion[4*v+1]=up;markMotion[4*v+2]=vz;markMotion[4*v+3]=length;v++;
    }
   }

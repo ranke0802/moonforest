@@ -227,7 +227,9 @@ export function setupV03(api){
   }catch(error){console.warn('[MoonForest 0.4] boss skill vfx unavailable',error);}
   try{
    hitMarks=createHitMarks({scene,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z),
-    clear:(from,to)=>api.world?.navigation?.segmentClear?.(from,to,0,true)??true});
+    clear:(from,to)=>api.world?.navigation?.segmentClear?.(from,to,0,true)??true,
+    // the point tears up what lies there: grass, earth or snow in the light of the hour (where the landscape is not whole, and in the cave: ink)
+    land:()=>{const c=api.world?.look?.look?.ctx;return c?.trodden&&c.options.lookOn()?{sun:c.sun.color,sky:c.sun.sky,season:c.season,snow:c.snow,bare:c.trodden}:null;}});
   }catch(error){console.warn('[MoonForest 0.4] hit marks unavailable',error);}
  }
  const SKILL_VFX_MAX_DIST_SQ=34*34;
