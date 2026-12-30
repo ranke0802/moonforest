@@ -182,5 +182,5 @@ test('the dark set of 0.4: each cue has its place, each place its cue',()=>{
  const known=Object.keys(V03_SOUNDS).filter(key=>key.startsWith('v04_')),used=new Set(users.match(/v04_[a-z_]+/g));
  for(const key of used)assert.ok(V03_SOUNDS[key],key+' is asked for');
  for(const key of known)assert.ok(used.has(key),key+' is heard');
- const act=read('data/chapter2/act4.js');for(const cue of ['shatter','bargain','heart'])assert.match(act,new RegExp('\\{sound:"'+cue+'"\\}'));
+ const act=read('data/chapter2/act4.js');for(const cue of ['shatter','bargain','heart'])assert.match(act,new RegExp('[{,]sound:"'+cue+'"[,}]'));
 });

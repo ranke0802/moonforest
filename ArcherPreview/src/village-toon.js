@@ -184,7 +184,9 @@ export class VillageToonShade extends MaterialPluginBase {
           finalDiffuse = rmAlbedo * (lkSun.rgb * lkBand(villageFacing) * lkSeen + lkSky(normalize(normalW)) * (1.0 + rmUp * 2.0)) * baseAo;
           if (lkSnow.x > 0.0) {
             // The same snow as on the ground lies on roofs, rails and carts. What is higher than a man lies open itself; below that the baked sky knows what stands under a roof.
-            vec3 lkN = normalize(normalW);
+            // Asked of the face itself: the normals painted into the old roofs point anywhere (the chapel's boards were white and brown in turn, 2026-12-30).
+            vec3 lkN = normalize(cross(dFdx(vPositionW), dFdy(vPositionW)) + vec3(0.0, 1.0e-7, 0.0));
+            if (dot(lkN, vEyePosition.xyz - vPositionW) < 0.0) lkN = -lkN;
             // (how deep a post stands in it cannot be told from here: a model of several parts has its own zero in each of them)
             float lkHigh = smoothstep(1.7, 2.6, vVillageBaseH), lkOpen = mix(lkSnowSky(vPositionW), 1.0, lkHigh);
             // Shingles hold it on slopes from which it would slide elsewhere: a steep roof is white too, only the edges of its boards show.

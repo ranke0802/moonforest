@@ -19,10 +19,10 @@ const lines=(g,id)=>g.content.DIALOGUES[id].map(line=>line.text);
 
 test('the days are not counted any more: the steps of E23 and E25, in their order',()=>{
  const story=elenaJournal('ko'),steps=id=>story.QUESTS.find(q=>q.id===id).steps.map(s=>s.id).join(' ');
- assert.equal(steps('E23'),'excuse coal out horse ride edge coal2 well valtan');assert.equal(steps('E25'),'fever ride herbs rain back wake boar field cart road salt');
- assert.equal(story.DIALOGUES['c2-excuse'].length,4);assert.doesNotMatch(JSON.stringify(story.DIALOGUES),/닷새째|열흘째|종이에 베였/);
- // The hill is near, and it is about to rain (user 2026-12-26).
- const said=story.DIALOGUES['c2-fever'].map(l=>l.text).join(' ');assert.match(said,/걸어서도 다녀올 만한 거리인데.*비가 올 것 같아요/);assert.doesNotMatch(said,/한밤중/);
+ assert.equal(steps('E23'),'excuse coal out horse ride edge coal2 well valtan');assert.equal(steps('E25'),'fever ride stream herbs rain back wake boar field cart road salt');
+ assert.equal(story.DIALOGUES['c2-excuse'].length,5);assert.doesNotMatch(JSON.stringify(story.DIALOGUES),/닷새째|열흘째|종이에 베였/);
+ // The stream is far enough for the horse (until 2026-12-30 it was a hill near by), and it is about to rain (user 2026-12-26).
+ const said=story.DIALOGUES['c2-fever'].map(l=>l.text).join(' ');assert.match(said,/냇가.*걸어가긴 좀 먼데.*비가 올 것 같아요.*말을 타고 가면 금방/);assert.doesNotMatch(JSON.stringify(story.QUESTS.find(q=>q.id==='E25'))+said,/언덕/);assert.doesNotMatch(said,/한밤중/);
  assert.equal(story.PARTY.find(row=>row.at==='E25/fever').weather,'cloudy');
  assert.equal(story.PARTY.find(row=>row.at==='E23/excuse').swap,false);
  assert.equal(story.PARTY.find(row=>row.at==='E25/boar').hour,9.5,'by day');
@@ -88,7 +88,7 @@ test('an older record keeps its place: Valtan stays Valtan; a new one names its 
  // One written in the forest before its way there was walked (2026-12-28) stays in the forest.
  storage.setItem('t',JSON.stringify({v:2,id:'E23',quest:index,at:'edge',step:2,count:0,done:[]}));log.load();assert.equal(log.step().id,'edge');
  for(let i=0;i<2;i++)log.notify({type:'defeat',kind:'goblin-warrior',family:'goblin',map:'monster-forest'});const again=createQuestLog({quests,storage,key:'t'});assert.ok(again.load());assert.equal(again.step().id,'edge');assert.equal(again.snapshot().count,2);
- // E25 grew at its end only: older numbers stand.
+ // E25 grew at its end, and since 2026-12-30 before the herbs (the stream): older numbers are read as they were written.
  const e25=quests.findIndex(q=>q.id==='E25');for(const [i,id] of ['fever','ride','herbs','rain','back','wake'].entries())assert.equal(read({v:2,id:'E25',quest:e25,step:i,count:0,done:[]}),id);
 });
 test('whoever is spoken to in the street is answered, by the one who is played; only Halian behind him in the last fight is not',()=>{

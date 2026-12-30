@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {STREAM} from '../src/v03/data/chapter2/stream.js';
 import {createChapter2,play,useFrameClock} from './helpers/chapter2-fixture.js';
 import {elenaJournal} from '../src/v03/data/chapter2.js';
 import {ArenaNavigation} from '../src/navigation.js';
@@ -143,7 +144,8 @@ test('what is said on the way is said there: finished before the next scene on a
   try{
    const box=g.document.querySelector('.v04-chat'),own=g.step.chat,lines=g.content.DIALOGUES[own].map(line=>line.text),heard=[];
    const frame=g.frame.bind(g);g.frame=dt=>{frame(dt);if(!box.classList.contains('is-in')||g.story.dialogueOpen)return;const text=box.querySelector('span').textContent;if(lines.includes(text)&&heard.at(-1)?.text!==text)heard.push({text,key:g.key(),stage:g.director.active});};
-   if(at==='E25/herbs')for(let i=0;i<90;i++){g.hero.position.x+=.1;await g.frames(1);}
+   // In the water of the ford: it begins with the first step into it, not before.
+   if(at==='E25/herbs'){for(let i=0;i<90;i++){g.hero.position.x+=.1;await g.frames(1);}assert.equal(heard.length,0);stand(g,STREAM.ford.x-2,STREAM.ford.z);await g.frames(20);assert.equal(heard.length,1);}
    if(at==='E33/duel'){stand(g,29,-26);await g.until(()=>g.stage.rival?.inspect().active,300);await g.frames(20);g.battle.combat.hp=50;}
    // As long as the run to him takes: her second word is still being said when she gets there.
    if(at==='E30/run')await g.frames(100);
@@ -196,8 +198,8 @@ test('the shaman’s camp is his alone: the beasts of the wood stay out of it ti
  assert.ok(g.foes.made.length>0&&g.foes.made.every(foe=>!foe.encounter.storyHold),'whom the step sends is there to be fought');
 });
 test('Vivian goes before her to the cave: the view comes round to her way once, nobody whistles for the horse, no beast is near',async t=>{
- const g=begin(t,{at:'E31/cave'});g.trip('monster-forest');stand(g,2.2,5.4);await g.until(()=>g.party.ready&&g.stage.leading,900);const v=g.story.castVisual('vivian');assert.ok(v,'she is there');
- const to=g.stage.toward;assert.ok(to&&to.z<2,'down the road to the cave: '+JSON.stringify(to));
+ const g=begin(t,{at:'E31/cave'});g.trip('monster-forest');/* where she was helped up: data/chapter2/stage-act4a.js bargain */stand(g,-1.6,-35.6);await g.until(()=>g.party.ready&&g.stage.leading,900);const v=g.story.castVisual('vivian');assert.ok(v,'she is there');
+ const to=g.stage.toward;assert.ok(to&&to.x>1,'toward the cave, east of there: '+JSON.stringify(to));
  const wild={active:true,brain:{hp:50},actor:{position:{x:-14,y:0,z:-33},setEnabled(){}}};g.battle.encounters.push(wild);await g.frames(3);assert.equal(typeof wild.storyHold,'function');
  const step=g.step;assert.equal(step.lead.id,'vivian');assert.equal(g.content.ON_FOOT.includes(g.key()),true);assert.ok(await play(g));assert.equal(g.key(),'E32/lab');
 });

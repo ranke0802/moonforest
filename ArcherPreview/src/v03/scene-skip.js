@@ -27,7 +27,7 @@ export function createSceneSkip({doc,save=null,label=()=>'',now=()=>doc.defaultV
  };
  button.addEventListener('click',click);const target=doc.defaultView?.addEventListener?doc.defaultView:doc;target.addEventListener('keydown',keys,true);
  return {
-  element:button,seen:id=>seen().includes(id),
+  element:button,seen:id=>seen().includes(id),/** Whether what was seen is kept anywhere at all. */get knows(){return !!store;},
   // Remembered as seen without a button of this kind (a cut that has its own: Elena's turn).
   mark(id){const ids=seen();if(ids.includes(id))return;try{store?.setItem(SEEN_KEY,JSON.stringify([...ids,id].slice(-32)));}catch{/* storage is full or off */}},
   // run: ends the scene in the state watching it leaves. first: also the first time (the prologue of chapter 2).

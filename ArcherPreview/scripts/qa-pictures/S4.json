@@ -1,0 +1,1 @@
+{"jobs":[{"name":"table","play":"E34/table","only":[2,5,10,14,16,17,18,20,24,25],"wait":1600,"size":[1280,576]},{"name":"fall","play":"E33/fall","wait":1300}]}

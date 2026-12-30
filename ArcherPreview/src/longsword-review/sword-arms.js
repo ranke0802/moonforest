@@ -182,10 +182,10 @@ const CHEST={zwerch_hub:[-22,13,3],ochs_right:[-18,2,7],zwerch_right:[-21,19,-5]
 // blade holds it back.
 const RESTS={alber:[2,22,6]};
 export const ABOVE=Object.freeze({alber:'0DP5ozrYqfqUBUKG3Wicoj'});
-// rest: 0..1, how much of the sword's place is that one.
+// rest: 0..1, how much of the sword's place is that one. (After a blow the chest is there before the sword: a shorter arm than hers, Joachim's, keeps its hand on the hilt.)
 export function chestHint(state,out,rest=0){
- const to=CHEST[state.currentGuard]??CHEST.zwerch_hub,moving=state.mode==='lever_move'||state.mode==='lever_deflect',from=moving?CHEST[state.fromGuard]??to:to,p=clamp(state.phase,0,1),u=moving?p*p*(3-2*p):1,at=!(rest>0)?null:RESTS[state.currentGuard]?state.currentGuard:RESTS[state.fromGuard]?state.fromGuard:null;
- for(let i=0;i<3;i++){let v=from[i]+(to[i]-from[i])*u;if(at)v+=(RESTS[at][i]-CHEST[at][i])*rest;out[i]+=(v*D-out[i])*.2;}return out;
+ const to=CHEST[state.currentGuard]??CHEST.zwerch_hub,moving=state.mode==='lever_move'||state.mode==='lever_deflect',from=moving?CHEST[state.fromGuard]??to:to,p=clamp(state.phase,0,1),u=moving?p*p*(3-2*p):1,at=!(rest>0)?null:RESTS[state.currentGuard]?state.currentGuard:RESTS[state.fromGuard]?state.fromGuard:null,lead=state.transition?.isStrike&&at===state.currentGuard?2-rest:1;
+ for(let i=0;i<3;i++){let v=from[i]+(to[i]-from[i])*u;if(at)v+=(RESTS[at][i]-CHEST[at][i])*rest*lead;out[i]+=(v*D-out[i])*.2;}return out;
 }
 // A direction on its way from one to the other by the shortest turn (three numbers from i on).
 function between(a,b,i,s,out){

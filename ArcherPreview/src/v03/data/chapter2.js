@@ -235,7 +235,7 @@ export function elenaJournal(lang){
    // 첨벙첨벙 건너서"). cuts: what they were saying on the way is broken off by it.
    ['stream',scene('great-plains','c2-stream',{at:near(PLACES.stream,11),wait:0,skip:true,chat:'c2-herb-look',chatWhen:'moving',cuts:true})],
    // They wade over; what is said in the water is said there (chatAt), whichever way one comes. opens: a record from before there was the picture begins with it, if nothing is dug yet.
-   ['herbs',{type:'talk',map:'great-plains',targets:['herb-1','herb-2','herb-3'],dialogues:{},opens:'stream',chat:'c2-wade',chatWhen:'there',chatAt:STREAM.ford,
+   ['herbs',{type:'talk',map:'great-plains',targets:['herb-1','herb-2','herb-3'],dialogues:{},opens:'stream',chat:'c2-wade',chatWhen:'water',chatAt:STREAM.ford,
     // With the second herb the wind gets up and the sky goes dark; with the last it begins to rain, and they run back through the water to the tree (user 2026-12-26).
     sky:{after:2,weather:'cloudy',cloud:.9,seconds:6,chat:'c2-wind'}}],
    // Somebody says that it is a shower as it begins; under the tree it is told to its end, the clouds open, and they go home in the sun (user 2026-12-28).
@@ -296,7 +296,8 @@ export function elenaJournal(lang){
   ]),
   quest('E32',120,[
    ['lab',scene('witch-cave','c2-lab',{wait:1})],
-   ['dark',{type:'defeat',map:'witch-cave',count:4,at:{x:-35,z:-18,radius:15},raid:raid([RISEN,BEAST,RISEN,BEAST],{from:{x:-35,z:-6},maxAlive:3,hp:.6,damage:.7})}],
+   // Where they stood in the last picture before it (c2-lab), between the stone and the ways out; until 2026-12-30 she had to walk 70 m to the workshop for it, and back.
+   ['dark',{type:'defeat',map:'witch-cave',count:4,at:{x:29,z:-27,radius:14},raid:raid([RISEN,BEAST,RISEN,BEAST],{from:{x:28,z:-19.5},maxAlive:3,hp:.6,damage:.7})}],
    ['halian',scene('witch-cave','c2-halian',{wait:1.2})],
    ['sleepless',scene('witch-cave','c2-sleepless',{wait:.8})],
    // The spring they had spoken of, and the wagon chapter 1 begins with, seen from where its driver sees her.
@@ -391,7 +392,7 @@ export function elenaJournal(lang){
   // Where the sun falls first as a scene lets the clouds open (nature-weather.js): on the plants of the far bank as they come to the stream; after the rain on the water before the two under the oak.
   SUNBREAK:Object.freeze({'E25/stream':STREAM.herbs[0],'E25/rain':STREAM.ford}),
   // Their horse stands by the water while they are on the other side, also for a record that is opened there (chapter-stage.js, riding-horse.js keep).
-  TETHER:Object.freeze({at:Object.freeze(['E25/herbs','E25/rain','E25/back']),map:'great-plains',...STREAM.horse}),
+  TETHER:Object.freeze({at:Object.freeze(['E25/herbs','E25/rain','E25/back']),map:'great-plains',...STREAM.horse,drinks:true}),
   // And that night she goes on foot: the horse does not come at her whistle.
   ON_FOOT:Object.freeze(['E30/run','E31/cave']),
   PARTY:[

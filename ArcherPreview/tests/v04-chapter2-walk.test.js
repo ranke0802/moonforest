@@ -56,7 +56,7 @@ test('foes whose models do not come at first are sent for again: the count can a
 test('the light of the day does not jump before the player’s eyes',async t=>{
  quiet(t);const restore=useFrameClock(),g=createChapter2();t.after(()=>{g.dispose();restore();});
  let hour=null,step=null,arrived=0;const jumps=[];
- const set=g.sky.setHour;g.sky.setHour=h=>{const gap=hour===null?0:Math.abs(h-hour);/* a painting over the picture hides it as well */const painted=!!g.document.querySelector('.v03-dialogue-portrait.is-journal.is-in');if(gap>=.4&&!g.director.covered&&!g.director.night&&!arrived&&!painted)jumps.push(`${g.key()} ${hour} → ${h}`);hour=h;set(h);};
+ const set=g.sky.setHour;g.sky.setHour=h=>{const gap=hour===null?0:Math.abs(h-hour);/* a painting over the picture hides it as well */const painted=!!g.document.querySelector('.v03-dialogue-portrait.is-journal.is-in');/* days that go by before one's eyes are meant to be seen (set `runs`) */if(!STAGE_SETS[g.director.inspect().set]?.runs&&gap>=.4&&!g.director.covered&&!g.director.night&&!arrived&&!painted)jumps.push(`${g.key()} ${hour} → ${h}`);hour=h;set(h);};
  const go=g.go;g.go=map=>{arrived=1;go(map);};
  while(g.step){step=g.step;arrived=0;if(!await play(g,step))break;}
  assert.equal(g.story.log.finished,true);assert.deepEqual(jumps,[]);

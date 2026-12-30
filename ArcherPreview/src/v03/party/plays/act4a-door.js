@@ -8,11 +8,11 @@ import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {loadOwnedModel} from '../../owned-model.js';
 import {loadPropModel} from '../../prop-models.js';
 import {PINCH} from '../pose-parts.js';
-import {crack,ease,frameOf,halve,shapedLight,softLights,solids} from './act4a-parts.js';
+import {crack,ease,frameOf,halve,handOf,shapedLight,softLights,solids} from './act4a-parts.js';
 
 // The panes of her window, in the set's frame: [left, right, low, high]; the glass lies `glass` metres behind the wall's face.
 const PANES=Object.freeze([[-.19,.045,3.79,4.17],[.135,.43,3.79,4.17],[-.19,.045,4.23,4.56],[.135,.43,4.23,4.56]].map(Object.freeze)),GLASS=-.098;
-const LAMP=Object.freeze([1,.66,.30]),PALE=Object.freeze([1,.84,.58]),MOON=Object.freeze([.42,.50,.86]),DAY=Object.freeze([1,.88,.66]);
+const LAMP=Object.freeze([1,.66,.30]),PALE=Object.freeze([1,.84,.58]),MOON=Object.freeze([.30,.47,.80]),DAY=Object.freeze([1,.88,.66]);
 // The boards of the room, over the ground; the table's top over them.
 export const ROOM=Object.freeze({floor:3.06,table:.76,lamp:Object.freeze({out:2.6,dies:.75})});
 // Where the two halves lie on the boards, and the sheet on the table: right, from the wall, turned by.
@@ -20,7 +20,7 @@ const HALVES=Object.freeze([[.02,-1.36,.35],[.155,-1.275,-.22]].map(Object.freez
 export default function make(stage,set){
  const scene=stage.scene,controller=new AbortController(),own=[],groups={front:[],floor:[],page:[]},herbs=[];let emblem=null,moonwort=null,lamp=null,glow=null,moon=null,day=null,time=0,out=NaN,shown='front',pen=null,closed=false;
  const at=frameOf(set,stage.height),yaw=set.yaw,keep=(one,...into)=>{own.push(one);for(const name of into)groups[name].push(one);return one;};
- const hand={right:new Vector3()},f=new Vector3(),t=new Vector3(),p=new Vector3(),tip=new Vector3(),top=new Vector3();
+ const hand={right:new Vector3()},hers=handOf(),tip=new Vector3(),top=new Vector3();
  function build(){
   // ---- before the door ----
   // His stool, and on it the lantern he walked her home with: it does not burn.
@@ -41,7 +41,7 @@ export default function make(stage,set){
     for(const x of [l+.03,r-.03])b.rod(at(x,m+.035,F),at(x,m+.035,F+.002),.0045,.004,'#2b2523',{sides:5});}}
   keep(b.mesh(scene,'v04-door-boards',{outline:null,pixels:0}),'floor','page');
   // The moon through that window: its four panes on the boards, drawn long and a little aside.
-  const M=(r,u)=>at(r*1.04-.20+(u-3.06)*.17,-.36-(u-ROOM.floor)*1.02,F+.004);moon=keep(shapedLight(scene,'v04-door-moon',PANES.map(([l,r,lo,hi])=>[M(l,lo),M(r,lo),M(r,hi),M(l,hi)]),MOON,{soft:.13}),'floor');
+  const M=(r,u)=>at(r*1.04-.20+(u-3.06)*.17,-.36-(u-ROOM.floor)*1.02,F+.004);moon=keep(shapedLight(scene,'v04-door-moon',PANES.map(([l,r,lo,hi])=>[M(l,lo),M(r,lo),M(r,hi),M(l,hi)]),MOON,{soft:.24}),'floor');
   // Her cord, from the half that has its ring: a loose turn on the boards.
   const c=solids(),[hx,ha,ht]=HALVES[0],ring=(d,e)=>[hx+Math.cos(ht)*d-Math.sin(ht)*e,ha+Math.sin(ht)*d+Math.cos(ht)*e],way=[ring(.0,.071),ring(-.035,.115),ring(-.115,.140),ring(-.215,.105),ring(-.275,.010),ring(-.235,-.085),ring(-.130,-.118),ring(-.060,-.075),ring(-.085,.000),ring(-.180,.030),ring(-.300,-.030),ring(-.390,-.120)];
   const curve=u=>{const n=way.length-1,i=Math.min(n-1,Math.floor(u*n)),k=u*n-i,q=j=>way[Math.max(0,Math.min(n,j))],[A,B,C,D]=[q(i-1),q(i),q(i+1),q(i+2)];return [0,1].map(j=>.5*(2*B[j]+(C[j]-A[j])*k+(2*A[j]-5*B[j]+4*C[j]-D[j])*k*k+(3*B[j]-A[j]-3*C[j]+D[j])*k*k*k));};
@@ -91,14 +91,13 @@ export default function make(stage,set){
     glow.spot(0,n[0],n[1],n[2],.085,.11,PALE,.62*flame);glow.sheet(1,halo[0],halo[1],halo[2],yaw,1.05,.92,LAMP,.17*flame);glow.pool(2,step[0],step[1],step[2],yaw,1.15,1.35,LAMP,.105*flame);
     const sill=at(.12,.20,3.62);glow.sheet(3,sill[0],sill[1],sill[2],yaw,.62,.10,LAMP,.22*flame);const wet=at(-.1,.42,.17);glow.pool(4,wet[0],wet[1],wet[2],yaw,.52,.26,LAMP,.10*flame);glow.send();
     for(let i=0;i<herbs.length;i++){const h=herbs[i],a=(.035+.085*gust)*Math.sin(time*(1.7+.2*i)+h.phase)+.05*gust;h.mesh.rotation.x=a;h.mesh.rotation.z=Math.PI+a*.45*Math.cos(time*.9+h.phase);}
-   }else if(shown==='floor')moon.level(.36+.17*Math.sin(time*.42-.6)+.03*Math.sin(time*1.1));
+   }else if(shown==='floor')moon.level(.27+.09*Math.sin(time*.42-.6)+.02*Math.sin(time*1.1));
    else day.level(.20+.03*Math.sin(time*1.3)+.02*Math.sin(time*2.9+1));
   },
   draw(){
-   if(shown!=='page'||!pen)return;const one=stage.people.get('e'),wrist=one?.rig?.find('mixamorig:RightHand'),finger=one?.rig?.find('mixamorig:RightHandMiddle1'),thumb=one?.rig?.find('mixamorig:RightHandThumb1');if(!wrist||!finger||!thumb)return;
-   for(const node of [wrist,finger,thumb])node.computeWorldMatrix(true);finger.absolutePosition.subtractToRef(wrist.absolutePosition,f);f.normalize();thumb.absolutePosition.subtractToRef(wrist.absolutePosition,t);const k=Vector3.Dot(t,f);t.x-=f.x*k;t.y-=f.y*k;t.z-=f.z*k;t.normalize();Vector3.CrossToRef(f,t,p);if(p.y>0)p.scaleInPlace(-1);
+   if(shown!=='page'||!pen||!hers.read(stage.people.get('e')?.rig,'Right'))return;const f=hers.fingers,t=hers.thumb,p=hers.palm;
    // Between thumb and forefinger; its point where the last stroke ends, its feather back over the hand.
-   top.copyFrom(wrist.absolutePosition);top.addInPlace(f.scaleToRef(PINCH[0],tip));top.addInPlace(t.scaleToRef(PINCH[1],tip));top.addInPlace(p.scaleToRef(PINCH[2],tip));
+   top.copyFrom(hers.at);top.addInPlace(f.scaleToRef(PINCH[0],tip));top.addInPlace(t.scaleToRef(PINCH[1],tip));top.addInPlace(p.scaleToRef(PINCH[2],tip));
    tip.copyFrom(top);tip.x+=f.x*.030+t.x*.004;tip.z+=f.z*.030+t.z*.004;tip.y=set.y+ROOM.floor+ROOM.table+.0036;
    top.subtractInPlace(tip);top.normalize();pen.position.copyFrom(tip);const lean=Math.acos(Math.max(-1,Math.min(1,top.y))),turn=Math.atan2(top.x,top.z);pen.rotation.set(lean,turn,0);
   },

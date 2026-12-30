@@ -1,5 +1,5 @@
 // The sky of a told chapter (user 2026-12-26: "언덕에서 비 맞는 원화 나오기 전에 게임에서 비가 안옴"): the hour and the weather are the story's, whatever the
-// settings hold fast; it gets dark with the second herb, drops fall with the last, and they are seen in the rain before the painting.
+// settings hold fast; it gets dark with the second herb, drops fall with the last, and they are seen in the rain before the painting. Since 2026-12-30 all of it is by the stream.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {NullEngine} from '@babylonjs/core';
@@ -10,6 +10,7 @@ import {createV03Remaster,V03_REMASTER_KEY} from '../src/v03/remaster-theme.js';
 import {createRainSound,rainNoise} from '../src/v03/rain-sound.js';
 import {ACT2} from '../src/v03/data/chapter2/act2.js';
 import {STAGE_SETS} from '../src/v03/data/chapter2/stage.js';
+import {STREAM} from '../src/v03/data/chapter2/stream.js';
 
 const quiet=t=>{const real=console.warn;console.warn=(...a)=>{if(!/unavailable|skipped/.test(String(a[0])))real(...a);};t.after(()=>{console.warn=real;});};
 // The real sky, without anything to draw.
@@ -32,19 +33,20 @@ test('it gets dark and gusty before a drop falls, then rain within seconds; and 
  s.remaster.setAutoWeather('cloudy',4,{seconds:6,cloud:.9});s.run(6);assert.ok(s.state.cloudIntensity>grey+.35);assert.ok(s.state.gust>.9);assert.equal(s.state.rainIntensity,0);assert.ok(s.heard.at(-1)[1]>.9&&s.heard.at(-1)[0]===0);
  s.remaster.setAutoWeather('rain',4,{seconds:4});s.run(1);assert.ok(s.state.rainIntensity>.1&&s.state.rainIntensity<.4,'drops first '+s.state.rainIntensity);s.run(3.5);assert.equal(s.state.rainIntensity,1);assert.ok(s.heard.at(-1)[0]>.99);
 });
-test('on the hill: dark with the second herb, rain with the last, they walk through it, and then the picture before the painting',async t=>{
+test('by the stream: sun as they wade over, dark with the second herb, rain with the last, they run back through it, and then the picture before the painting',async t=>{
  quiet(t);const restore=useFrameClock(),g=createChapter2({at:'E25/herbs'});t.after(()=>{g.dispose();restore();});
  const asked=[],still=[];Object.assign(g.sky,{holdHour:on=>{g.sky.held=on;},holdWeather:on=>{g.sky.told=on;},setAutoWeather:(weather,hours,how)=>asked.push([weather,how])});
- g.world.riding={active:false,phase:'on-foot',stand:at=>still.push(at),unstand:()=>still.push(null),leave(){}};
+ let kept=0;g.world.riding={active:false,phase:'on-foot',stand:at=>still.push(at),unstand:()=>still.push(null),keep(at=null){if(at)still.push(at);else kept++;},leave(){}};
  await g.until(()=>g.party.ready);const dig=async i=>{const at=g.story.castVisual('herb-'+i).position;g.hero.position.x=at.x+.9;g.hero.position.z=at.z;await g.frames(3);g.click('.v03-prompt');const was=g.story.log.snapshot().done.length;await g.until(()=>g.key()!=='E25/herbs'||g.story.log.snapshot().done.length>was,240);await g.frames(6);};
- await dig(1);assert.ok(asked.every(([weather,how])=>weather==='cloudy'&&!how.cloud));await dig(2);assert.deepEqual(asked.at(-1)[0],'cloudy');assert.ok(asked.at(-1)[1].cloud>.8);assert.equal(g.key(),'E25/herbs');assert.equal(g.sky.told,true);
+ await dig(1);assert.ok(asked.every(([weather,how])=>weather==='clear'&&!how.cloud),JSON.stringify(asked));/* a record opened here: their horse stands on the near bank */assert.deepEqual(still.map(at=>[at.x,at.z]),[[STREAM.horse.x,STREAM.horse.z]]);
+ await dig(2);assert.equal(g.chat.id,'c2-wind');assert.deepEqual(asked.at(-1)[0],'cloudy');assert.ok(asked.at(-1)[1].cloud>.8);assert.equal(g.key(),'E25/herbs');assert.equal(g.sky.told,true);
  let dark=0;const frame=g.frame;g.frame=function(dt){frame.call(this,dt);if(g.director.covered||g.director.night)dark++;};
  const words=[],box=g.document.querySelector('.v04-chat'),inner=g.frame;g.frame=function(dt){inner.call(this,dt);const text=box.classList.contains('is-in')?box.querySelector('span').textContent:null;if(text&&words.at(-1)!==text)words.push(text);};
  await dig(3);assert.equal(g.key(),'E25/rain');assert.equal(dark,0,'no dark between');assert.equal(asked.at(-1)[0],'rain');assert.equal(asked.at(-1)[1].instant,false);
  const tree=g.step.at;assert.ok(Math.hypot(g.hero.position.x-tree.x,g.hero.position.z-tree.z)>tree.radius,'some steps to go');await g.frames(12);
  // Somebody says that it is a shower, as it begins, and is let finish before the picture under the tree (user 2026-12-28).
  g.hero.position.x=tree.x;g.hero.position.z=tree.z;let waited=0;assert.ok(await g.until(()=>{waited++;return g.story.dialogueOpen;},600));assert.ok(waited/30>2.5,'it has rained for a while: '+waited/30);
- assert.deepEqual(words.slice(-2),g.content.DIALOGUES['c2-shower'].map(line=>line.text));assert.match(words.at(-1),/소나기.*그칠/);
+ const said=g.content.DIALOGUES['c2-shower'].map(line=>line.text);assert.deepEqual(words.slice(-said.length),said);assert.match(said[1],/소나기.*그칠.*나무까지/);assert.ok(waited/30<11,'and it does not keep them waiting: '+waited/30);
  assert.equal(g.director.set,'tree');const horse=still.at(-1),oak=STAGE_SETS.tree.at,off=Math.hypot(horse.x-oak.x,horse.z-oak.z);assert.ok(off>2.4&&off<6,'their horse stands by the tree, clear of the two: '+off);
  const layer=g.document.querySelector('.v03-dialogue');for(let i=0;i<3;i++){await g.frames(20);g.click('.v03-dialogue-next');}
  assert.equal(layer.classList.contains('is-away'),true);g.click('.v03-dialogue-next');assert.equal(layer.classList.contains('is-away'),true,'not pressed away at once');
@@ -54,7 +56,7 @@ test('on the hill: dark with the second herb, rain with the last, they walk thro
  // (until 2026-12-28 both began with the line before: whoever read it slowly had missed the sun, whoever read it fast left before it came). It stays dry on the way home.
  let light=0,sky=0,began=null;const seeing=g.frame;g.frame=function(dt){seeing.call(this,dt);if(began===null&&asked.at(-1)[0]==='clear')began=g.director.inspect().cam;if(g.director.inspect().cam==='light'&&!g.director.covered){light++;if(g.director.inspect().people.every(one=>one.look==='sky'))sky++;}};
  assert.ok(await play(g));const clear=asked.filter(([weather,how])=>weather==='clear'&&how.instant===false);assert.equal(clear.length,1);assert.equal(began,'light');assert.ok(clear[0][1].seconds>=4&&light/30>=clear[0][1].seconds+1.5);const thin=asked[asked.indexOf(clear[0])-1];assert.equal(thin[0],'cloudy');assert.ok(thin[1].seconds>=3&&!thin[1].cloud);assert.ok(clear[0][1].sun&&Math.hypot(clear[0][1].sun.x-oak.x,clear[0][1].sun.z-oak.z)<20);
- assert.ok(light/30>4&&sky===light,'seconds of light: '+light/30);await g.frames(60);assert.equal(still.at(-1),null);assert.equal(g.key(),'E25/back');assert.equal(asked.at(-1)[0],'clear','no rain on the way home');assert.equal(g.sky.hour,15.6);
+ assert.ok(light/30>4&&sky===light,'seconds of light: '+light/30);await g.frames(60);assert.equal(kept,1,'the horse stays where the picture had it');assert.notEqual(still.at(-1),null);assert.equal(g.key(),'E25/back');assert.equal(asked.at(-1)[0],'clear','no rain on the way home');assert.equal(g.sky.hour,15.6);
  for(let i=0;i<60*30;i++)await g.frames(1);assert.ok(asked.slice(asked.indexOf(clear[0])).every(([weather])=>weather==='clear'));assert.equal(g.state.mapId,'great-plains','they go home themselves');
 });
 test('a record opened at the tree is in the rain at once and does not wait for it',async t=>{

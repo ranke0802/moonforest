@@ -36,6 +36,9 @@ const LAME=Object.freeze({
  // Shares of the walk's cycle: the foot of the sound walk is on the ground from .27 to .84, of the lame one from .38 to .68.
  late:Object.freeze({from:.14,on:.24,off:.30,to:.38,fore:16,knee:28,toe:0}),early:Object.freeze({from:.65,on:.75,off:.84,to:.97,fore:14,knee:36,toe:10}),nod:6,nodAt:.53,walkHang:3,
  proud:13,on:1.6,off:1.9,light:2.1,rise:.55,lift:1.7});
+// It waits by the water (graze, 2026-12-30): its head down in the reeds, nibbling, and up again now and then to look about. Lower the neck of this model does not go without a hump on its withers (seen in
+// drawings of it: 48 degrees at its foot, 70 were too many), so it does not drink. Degrees about its cross axis; down, up: seconds; on: how fast it goes there; nod, rate: the small movement of the eating.
+const GRAZE=Object.freeze({neck:48,neck2:10,head:-32,down:8.5,up:3.4,on:.62,nod:3.4,rate:5.3});
 // The joints that are a block of their own (scripts/cast-rig/horse-joints.py) turn half as far as the bone below them.
 const BLOCKS=Object.freeze([['knee','fcan'],['fet','fhoof'],['hock','hcan'],['hfet','hhoof']]);
 const TURN=Math.PI/180,ramp=(a,b,x)=>{const t=x<=a?0:x>=b?1:(x-a)/(b-a);return t*t*(3-2*t);};
@@ -73,7 +76,7 @@ function forgetMountNodes(list,owned){
 }
 export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounted=false,initialOpacity=1,signal}){
  let disposed=false,container=null,root=null,observer=null,reins=null,chest=null,stirTime=0,breathing=false;const casters=[],stirBones=[],blocks=[];
- let lameWant=false,mended=false,lame=0,lameTime=0,since=-1,leg=null;const aura={strength:0,phase:0};
+ let lameWant=false,mended=false,lame=0,lameTime=0,since=-1,leg=null,nape=null,grazes=false,bowed=0,fed=0;const aura={strength:0,phase:0};
  const groups=new Map();let current=null,previous=null,fade=0,wanted='Horse_Idle';
  const loadController=mounted?new AbortController():null,saddle=[];
  const fadingMeshes=[],fadingCasters=[];
@@ -111,6 +114,7 @@ export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounte
   if(mounted)for(const [name,weight,x,y,z] of saddleJoints){const bone=node(name);if(bone)saddle.push({bone,weight,x,y,z});}
   chest=node('chest');for(const row of STIR.bones){const bone=node(row[0]),child=node(row[1]);if(bone&&child)stirBones.push({bone,child,lift:row[2],kick:row[3]});}
   for(const [name,below] of BLOCKS)for(const side of ['.L','.R']){const joint=node(name+side),bone=node(below+side);if(joint?.rotationQuaternion&&bone?.rotationQuaternion)blocks.push({q:joint.rotationQuaternion,rest:joint.rotationQuaternion.clone(),bone});}
+  if(mounted){const neck=node('neck1'),neck2=node('neck2'),head=node('head');if(neck&&neck2&&head)nape={neck,neck2,head};}
   if(!mounted){const fore=node('fore.L'),can=node('fcan.L'),hoof=node('fhoof.L'),neck=node('neck1'),neck2=node('neck2'),head=node('head');if(fore&&can&&hoof&&neck&&neck2&&head)leg={fore,can,hoof,neck,neck2,head};}
   for(const mesh of container.meshes){mesh.isPickable=false;mesh.receiveShadows=true;}
   // The outdoor shadow map already has ordered coverage for a fractional
@@ -174,6 +178,7 @@ export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounte
     for(const row of stirBones)nudge(row.bone,row.child,side*row.kick*jerk,row.lift*head+row.kick*jerk*.4,ahead*row.kick*jerk);
    }else if(breathing){breathing=false;chest?.scaling.setAll(1);}
    if(leg&&(lameWant&&!mended||lame>0||since>=0))limp(dt);
+   if(nape&&(grazes||bowed>0))feed(dt);
    settle();
   });
   return root;
@@ -187,6 +192,12 @@ export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounte
  }
  // How much of what is seen is this clip.
  const share=name=>{const group=groups.get(name);return !group?0:group===current?fade:group===previous?1-fade:0;};
+ // Its head goes down to what grows there, and comes up again.
+ function feed(dt){
+  fed+=dt;const down=grazes&&wanted==='Horse_Idle'&&fed%(GRAZE.down+GRAZE.up)<GRAZE.down;bowed=down?Math.min(1,bowed+dt*GRAZE.on):Math.max(0,bowed-dt*GRAZE.on*(wanted==='Horse_Idle'?1:3));if(bowed<=0)return;
+  const k=ramp(0,1,bowed),nod=k*k*GRAZE.nod*Math.sin(fed*GRAZE.rate)*Math.max(0,Math.sin(fed*1.1));across.copyFromFloats(-Math.cos(root.rotation.y),0,Math.sin(root.rotation.y));
+  swing(nape.neck,across,-k*GRAZE.neck*TURN);swing(nape.neck2,across,-k*GRAZE.neck2*TURN);swing(nape.head,across,-(k*GRAZE.head+nod)*TURN);
+ }
  // The foot he will not stand on, and what is seen as it heals. Nothing runs on a sound horse.
  function limp(dt){
   const stands=wanted==='Horse_Idle',walks=wanted==='Horse_Walk';lameTime+=dt;
@@ -214,6 +225,8 @@ export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounte
   get root(){return root;},
   // lame(true): while the story has him so; lame(false) also forgets that he was healed.
   lame(on){on=on===true;if(on===lameWant)return;lameWant=on;if(!on)mended=false;},
+  // graze(true): it stands there for a while and eats what grows before it. At once: it is found so, not seen to begin.
+  graze(on){on=on===true;if(on===grazes)return;grazes=on;if(on){bowed=1;fed=0;}},get grazing(){return bowed;},
   // Her light has reached the leg.
   mend(){if(!leg||mended)return;mended=true;since=0;},
   get mending(){return since>=0;},get limping(){return lame;},
@@ -245,7 +258,7 @@ export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounte
    for(const mesh of casters)try{shadows?.removeShadowCaster(mesh,false);}catch{}
    casters.length=0;reins?.dispose();reins=null;
    if(observer){scene.onBeforeRenderObservable.remove(observer);observer=null;}
-   for(const group of groups.values())group.stop();groups.clear();current=previous=null;chest=null;leg=null;stirBones.length=blocks.length=0;
+   for(const group of groups.values())group.stop();groups.clear();current=previous=null;chest=null;leg=nape=null;stirBones.length=blocks.length=0;
    // Meshes, outline shells, clips, loader materials and the toon copies all go with the model.
    if(container){
     if(mounted){

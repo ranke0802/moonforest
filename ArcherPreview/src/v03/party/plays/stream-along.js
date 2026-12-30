@@ -5,7 +5,7 @@ import {STREAM} from '../../data/chapter2/stream.js';
 const [plant]=STREAM.herbs;
 // [seconds, eye x, z, metres over the water, what it looks at x, z, metres over the water]. The water of that stretch lies at LEVEL (look/water-ground.js STREAM_LEVEL).
 const LEVEL=-.275,WAY=Object.freeze([
- [0,82.3,1.4,.74,80.5,12.5,.15],[2.3,80.9,7.4,.60,79.2,16.2,.25],[4.3,79.2,12.7,.66,80.3,17.8,.48],[6.0,79.62,14.72,.84,plant.x-.04,plant.z+.06,.62],
+ [0,82.3,1.4,.74,80.5,12.5,.15],[2.3,80.9,7.4,.60,79.2,16.2,.25],[4.3,79.2,12.7,.66,80.3,17.8,.48],[6.0,80.28,15.48,.80,plant.x-.02,plant.z+.05,.56],
 ].map(Object.freeze)),CREEP=.035;
 const smooth=t=>t*t*(3-2*t);
 // The eye goes through the places of WAY without a corner: a curve through each of them, eased in at the first and out at the last.

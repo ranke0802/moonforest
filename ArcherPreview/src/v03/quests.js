@@ -85,6 +85,8 @@ export function createQuestLog({quests,storage=null,key=STORE_KEY,settle=null}){
    return targetStep>=0&&state.step>=targetStep;
   },
   snapshot:()=>({...state,done:[...state.done]}),
+  // Back to an earlier step of the same quest (story.js start: a record from before there was that step).
+  back(id){const index=quest()?.steps.findIndex(row=>row.id===id)??-1;if(index<0||index>=state.step)return false;state.step=index;state.count=0;state.done=[];save();return true;},
   // Text for the tracker, e.g. "늑대를 물리치기 (1/2)".
   // text: what the step asks right now, when its stage changes it (Elena's fight, elena-fight.js).
   objective(text=null){

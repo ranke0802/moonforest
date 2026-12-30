@@ -143,3 +143,18 @@ test('the reins go down with the horse, the horse before the wagon stays between
  const rider=new TransformNode('rider',w.scene),mesh=new TransformNode('rider-mesh',w.scene);rider.parent=w.hand;mesh.parent=rider;const up=mesh.getAbsolutePosition().y,b={...w.body,mesh,bones:{bones:[]},mount:w.body,ground:false,carriers:undefined,sink:0};let seen=0;w.scene.onAfterActiveMeshesEvaluationObservable.add(()=>{seen=mesh.getAbsolutePosition().y;});w.sink.update(1/60,[w.body,b]);w.scene.render();assert.ok(Math.abs(up-seen-w.body.sink)<1e-6,`by ${(up-seen).toFixed(3)}`);assert.deepEqual(w.places(),was);
  w.body.harnessed=true;w.go(200);assert.equal(w.body.sink,0);w.engine.dispose();
 });
+
+// ---- the author, 15:36: where the snow lies thin there were none
+import {HOLE,THROUGH,standsOut} from '../src/v03/look/trace-glsl.js';
+import {GROUND_BODY} from '../src/v03/look/ground-glsl.js';
+/** a step must stand out by at least this share of the brightness about it (measured with the ground's real shader from the player's camera, 6.2 m: .18 to .58 from two millimetres of snow on; .10 is just to be seen on a phone in the sun) */
+const LEAST=.14;
+test('a step is to be seen at every depth of snow from a dusting to twenty centimetres: no gap between the print down to the ground and the hole',()=>{
+ for(const ground of [.42,.50,.55])for(const deep of [.4,.62,1]){let last=null;for(let here=.001;here<=.2;here+=.0005){const c=standsOut(here,{ground,deep});assert.ok(c>=LEAST,`${(here*100).toFixed(2)} cm on ground ${ground}: ${c.toFixed(3)}`);if(last!==null)assert.ok(Math.abs(c-last)<.03,`a jump at ${(here*100).toFixed(2)} cm`);last=c;}}
+ // both at once where one goes over into the other, and the shader has these very numbers
+ assert.ok(THROUGH[1]-THROUGH[0]>=.02);for(const n of [...THROUGH,HOLE.told,HOLE.sun,HOLE.first,HOLE.more,HOLE.sky,HOLE.down,HOLE.most])assert.ok(TRACE_GLSL.includes(Number.isInteger(n)?n+'.':String(n)),String(n));
+});
+test('what counts is the snow at that very place, not how much has fallen on the land',()=>{
+ const line=GROUND_BODY.match(/here=lkSnow\.y\*clamp\(lay[^;]*;/);assert.ok(line,'the ground works out what lies here');assert.ok(GROUND_BODY.includes('lkTraceBare(here)'));assert.ok(GROUND_BODY.includes('lkTraceDeep(lgP.xz,lgV,here,down)'));
+ assert.ok(!/trod\.x\*mix\([^)]*deep\)/.test(GROUND_BODY),'no longer by the snow of the whole land');
+});
