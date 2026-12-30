@@ -2,6 +2,7 @@
 // cape's own outer face is, in the programs of her body, of the sword and of their lines. Here: whose corners those are, that nobody else's line changes, and that without a cape nothing is nearer than it is.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {Vector3} from '@babylonjs/core';
 import {outlineMaterial} from '../src/character-outlines.js';
 import {SLIT,createArmOver,thingIn} from '../src/v03/rika-new/arm-over.js';
 import {attachScenes} from '../src/v03/rika-new/stage.js';
@@ -28,6 +29,14 @@ test('a blade in its sheath ends at the mouth, comes out of it and goes back int
  assert.ok(deep>1000&&hilt>1000,deep+' '+hilt);
  // the window: no frame begins for its picture, so every matrix has to be there already
  for(const round of [1,2]){const figure=p.played.figure(null);let worst=0,name='';assert.ok(figure.meshes.includes(sword));figure.stand(()=>{for(const m of figure.meshes)if(m.getTotalVertices?.()>0&&m.isEnabled()){const a=m.getWorldMatrix().m.slice(),b=m.computeWorldMatrix(true).m;for(let i=0;i<16;i++)if(Math.abs(a[i]-b[i])>worst){worst=Math.abs(a[i]-b[i]);name=m.name;}}});assert.ok(worst<1e-4,`picture ${round}: ${name} ${(worst*100).toFixed(1)} cm off`);step(1);}
+ // and whoever opens it while she has the sword out sees her at ease, sword in its sheath, hand on the hilt, though she does something else; nothing of the game's is moved by it, and the next picture has her where she is
+ {const {rig,root}=rika,place=n=>{n.computeWorldMatrix(true);return n.getWorldMatrix().multiply(root.computeWorldMatrix(true).clone().invert()).m.slice();},names=['Hips','Head','LeftHand','RightHand','LeftFoot'],all=()=>names.map(n=>place(rig.joint(n).node)),far=(a,b)=>Math.max(...a.map((m,k)=>Math.hypot(m[12]-b[k][12],m[13]-b[k][13],m[14]-b[k][14])));
+  const palm=()=>{const h=rig.joint('LeftHand').node,k=rig.joint('LeftHandMiddle1').node;for(const n of [h,k])n.computeWorldMatrix(true);const c=h.getAbsolutePosition().add(k.getAbsolutePosition()).scale(.5),W=sword.computeWorldMatrix(true),a=Vector3.TransformCoordinates(new Vector3(0,.52,0),W),d=Vector3.TransformCoordinates(new Vector3(0,.86,0),W).subtract(a),u=Math.max(0,Math.min(1,Vector3.Dot(c.subtract(a),d)/d.lengthSquared()));return Vector3.Distance(c,a.add(d.scale(u)));};
+  step(100);let calm=null;const seen=st.scene.onBeforeRenderObservable.add(()=>{calm=[all(),palm()];});step(1);st.scene.onBeforeRenderObservable.remove(seen);p.guard('ochs_left');step(50);assert.ok(slit[7]<-900);
+  const game=[sword,p.scabbard.scabbardAnchor],before=game.map(n=>[n.parent,...n.position.asArray(),...n.rotationQuaternion?.asArray()??[]]);
+  for(const round of [1,2]){let was=null;p.played.figure(null).stand(()=>{was=[all(),palm(),slit[1]];});assert.ok(far(was[0],calm[0])<.05,`picture ${round}: she stands otherwise than at ease, ${(far(was[0],calm[0])*100).toFixed(1)} cm`);/* (her weight goes from one leg to the other as she stands) */assert.ok(Math.abs(was[1]-calm[1])<.006,'the hand on the hilt');assert.ok(Math.abs(was[2]-.5)<.02,'the blade in the sheath');}
+  assert.deepEqual(game.map(n=>[n.parent,...n.position.asArray(),...n.rotationQuaternion?.asArray()??[]]),before,'sword and sheath are where the game has them');
+  let after=null;const next=st.scene.onBeforeRenderObservable.add(()=>{after=all();});step(1);st.scene.onBeforeRenderObservable.remove(next);assert.ok(root.isEnabled()&&after.every(m=>[...m].every(Number.isFinite)));assert.ok(far(after,calm[0])>.1,'she is in her guard again');assert.ok(slit[7]<-900,'and the whole blade is drawn');p.loose?.();step(500);assert.ok(Math.abs(slit[1]-.5)<.02,'put away');}
  // drawn: the mouth goes along the blade from the guard to the tip, never back by much, and then there is none; put away: the same from the tip
  const out=()=>slit[7]<-900;p.attack();let last=.5,back=0,seen=0;for(let i=0;i<60&&!out();i++){step(1);if(out())break;back=Math.max(back,slit[1]-last);last=slit[1];seen++;}
  assert.ok(out(),'out of its sheath');assert.ok(last<tip+.45,`the last of it in the sheath: ${last.toFixed(2)}, the tip is at ${tip.toFixed(2)}`);assert.ok(back<.06,'back '+back.toFixed(3));t.diagnostic(`drawn in ${seen} pictures, last seen in it at ${last.toFixed(2)} (tip ${tip.toFixed(2)})`);

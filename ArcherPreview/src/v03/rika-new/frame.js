@@ -95,7 +95,7 @@ export async function playNewRika({world,scene=world.scene,actor,container,sword
  // (an observer that is added while the others are being called is called next time only: the place is looked after when the picture is done)
  const step=()=>draw(),keeper=behind.add(watch);watch();
  const played={
-  rika,told,state,get asks(){return asks;},scene(fn){asks=fn??null;},
+  rika,told,state,get asks(){return asks;},get calm(){return calm;},scene(fn){asks=fn??null;},
   get meshes(){return rika.meshes;},show:on=>rika.show(on),meets(kind){met=kind;},
   dispose(){if(disposed)return;disposed=true;if(drawer)before.remove(drawer);behind.remove(leaver);behind.remove(keeper);if(worn){try{worn.wear(null);}catch{/* it has gone already */}}rika.dispose();asks=null;last=null;},
  };
