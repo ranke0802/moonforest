@@ -102,3 +102,77 @@ test('under the cover of a record that is being opened the prologue’s first wo
  const director=createStageDirector({doc:document,hidden:()=>cover,api:{world:{scene,camera:scene.activeCamera,mapId:'great-plains'},input:{setSuspended(){}},getPlayer:()=>null},party:{on:true,active:'elena',body:()=>null,stage(){}}});t.after(()=>director.dispose());
  assert.equal(director.showing,false);cover=false;assert.equal(director.showing,true);
 });
+
+// 2026-12-31 S23 playtest (Item 3): Vivian's face sheet and lying Elena's closed-lid overlay missed forgeToon,
+// leaving a blue-grey forehead cut on Vivian and dark purple eye blotches on Elena under 23:12 night air.
+test('c2-prologue applies matching moonlight forgeToon to face/lid overlays on Vivian and fallen-Elena (and act4b-hall matches face sheets)',async t=>{
+ quiet(t);
+ const {readFileSync}=await import('node:fs');
+ const {scene}=bareStage(t),world={scene,mapId:'great-plains',terrain:{heightAt:()=>0},shadows:null,lighting:null};
+ const loaded=[];
+ const film=createSpringFilm({
+  api:{world},hours(){},loadFlower:moonwort,
+  makeBody:more=>{
+   const b=createPartyBody({...more,makeWorld:(w,s)=>createDirectCastWorld(w,s,bareCast)});
+   loaded.push(b);return b;
+  },
+ });
+ t.after(()=>film.dispose());
+ assert.equal(await film.prepare(),true);
+ assert.equal(loaded.length,2,'loaded fallen-elena and vivian');
+ for(const b of loaded){
+  const bodyMesh=b.record?.encounter?.asset?.meshes?.find(m=>m.metadata?.npcLook&&!m.metadata?.moonforestOutline);
+  const lidMesh=b.record?.living?.lids?.mesh;
+  assert.ok(bodyMesh,`${b.id} has body mesh with npcLook`);
+  assert.equal(bodyMesh.metadata.forgeToon,true,`${b.id} body has forgeToon`);
+  if(lidMesh&&lidMesh.metadata?.npcLook){
+   assert.equal(lidMesh.metadata.forgeToon,true,`${b.id} face/lid overlay (${lidMesh.name}) must have forgeToon:true`);
+   assert.equal(lidMesh.metadata.forgeLightDir,bodyMesh.metadata.forgeLightDir,`${b.id} face/lid overlay shares moonlight direction`);
+   assert.equal(lidMesh.metadata.forgeHearthGlow,0,`${b.id} face/lid overlay uses zero hearth glow`);
+  }
+ }
+ // Also guard act4b-hall's moonlight face/head matcher against face-sheet material names ("elena / face-painted-unlit")
+ const hallSrc=readFileSync(new URL('../src/v03/party/plays/act4b-hall.js',import.meta.url),'utf8');
+ const m=/forgeHearthGlow=(\/.*?\/i)\.test/.exec(hallSrc);
+ assert.ok(m,'act4b-hall face/head regex present');
+ const rx=new RegExp(m[1].slice(1,-2),'i');
+ assert.equal(rx.test('elena / face-painted-unlit'),true,'act4b-hall matches face-sheet overlay material');
+ assert.equal(rx.test('elena-head-painted-unlit'),true,'act4b-hall matches head mesh material');
+ assert.equal(rx.test('elena-dress-painted-unlit'),false,'act4b-hall keeps dress at garment shade');
+});
+
+// 2026-12-31 S23 playtest (Item 4): spring-film switched to 9.5 morning, but boot.js bypassed stage2.cueSky({hour}),
+// so chapter-stage's 20-second sky refresh snapped the morning wagon back to 23.2 night with fireflies.
+test('c2-prologue morning transition updates chapter-stage sky cue so the wagon stays in morning past 20+ seconds with zero fireflies',async t=>{
+ quiet(t);
+ const {readFileSync}=await import('node:fs');
+ const bootSrc=readFileSync(new URL('../src/v03/boot.js',import.meta.url),'utf8');
+ assert.match(bootSrc,/makeFilm:\(\)=>createSpringFilm\(\{[^}]*hours:hour=>\{[^}]*stage2\?\.cueSky\?\.\(\{hour\}\)/,'boot.js wires spring-film hours into stage2.cueSky');
+
+ // Simulate full chapter-stage 20+ second refresh loop with real spring-film transition
+ const restore=useFrameClock();t.after(restore);
+ const g=createChapter2({local:memory()});t.after(()=>g.dispose());
+ assert.equal(g.key(),'E21/prologue');
+ // Advance past night shots into morning bloom (~14s) and fire the boot.js hours callback
+ assert.ok(await g.until(()=>g.director.inspect().cam==='bloom'||g.key()!=='E21/prologue',900));
+ g.stage.cueSky({hour:FILM.morning});
+ assert.equal(g.sky.hour,FILM.morning,'morning applied on bloom');
+ // Keep advancing for 25+ MORE seconds (guaranteed to trigger chapter-stage's (held += dt) > 20 paintSky refresh!)
+ for(let i=0;i<30*26;i++){
+  g.frame(1/30);
+  if(g.key()==='E21/prologue'||g.key()==='E21/wagon'){
+   assert.equal(g.sky.hour,FILM.morning,`hour snapped back from morning at frame ${i} (step=${g.key()})`);
+  }
+ }
+ g.dispose();restore();
+ // Also verify spring-film enter('title') immediately guarantees morning even if bloom still hadn't finished melting
+ const {scene}=bareStage(t),world={scene,mapId:'great-plains',terrain:{heightAt:()=>0},shadows:null,lighting:null},hours=[];
+ const film=createSpringFilm({api:{world},doc:g.document,hours:h=>hours.push(h),loadFlower:moonwort,makeBody:more=>createPartyBody({...more,makeWorld:(w,s)=>createDirectCastWorld(w,s,bareCast)})});
+ t.after(()=>film.dispose());
+ await film.prepare();
+ film.open({x:0,z:0,fx:0,fz:1});film.wagon={x:0,y:0,z:-24};
+ film.update(0,'hand');
+ film.update(0,'bloom');
+ film.update(0,'title');
+ assert.equal(hours.at(-1),FILM.morning,'entering title guarantees morning immediately');
+});

@@ -5,6 +5,7 @@
 //  spare(config)    what she has to fetch, without them (startup-resources.js, before anything is asked for)
 //  bareModel(url)   her glTF with one grey point in place of each: meshes, bones, clips, materials and all their names are what they were
 //  gearPictures(…)  for equipment.js: {sword,shield}, each reads its picture in and gives it, once
+//  paintGear(…)     the same for another old model with a new Rika over it, which has no equipment.js to ask for them: her double in chapter 2, the shadow of ink
 //  clothe(…)        the pictures after all, for the day the new body could not be had and she is seen as she was
 import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
 
@@ -51,6 +52,18 @@ const inPlace=(container,old,texture)=>{const at=container.textures.indexOf(old)
 export function gearPictures({scene,container,config,base}){
  const out={};for(const slot in GEAR_FILES){const path=config?.gear?.find(p=>GEAR_FILES[slot].includes(file(p)));if(path)out[slot]=async(old,put)=>{const texture=await readIn(scene,new URL(path,base).href,old);if(scene.isDisposed||!put(texture)){texture.dispose();return false;}inPlace(container,old,texture);return true;};}
  return Object.keys(out).length?out:null;
+}
+/** What a double has in her hands (rika-new/double.js: party-fencer.js, village-doppelganger.js), painted before she is seen. config: the model's list as it lies in assets/, base: where it lies. slots: what can be seen of the two on her (neither double has the shield).
+ *  Resolves when it is painted, or cannot be: then it stays grey, and the console says so; after eight seconds it is not waited for any longer. The painting belongs to the container, as her other pictures do.
+ *  (30 December 2026: the paintings are no longer read in with the model, and nobody asked for hers: in the last scenes of chapter 2 pommel, grip, guard and blade were one flat grey.) */
+export function paintGear({scene,container,config,base,slots=['sword'],longest=8000}){
+ const read=gearPictures({scene,container,config:spare(config),base}),name=slot=>slot==='sword'?'Golden_Oathblade':'Bunnyguard_Shield';
+ const all=Promise.all(slots.map(async slot=>{
+  const mesh=container.meshes.find(m=>m.name===name(slot)||m.name.endsWith(' '+name(slot))),old=mesh?.material?.emissiveTexture;if(!old||!read?.[slot])return false;
+  try{return await read[slot](old,texture=>{if(mesh.isDisposed())return false;for(const m of new Set([mesh.material,...container.materials]))if(m?.emissiveTexture===old)m.emissiveTexture=texture;return true;});}
+  catch(error){console.warn('[new Rika] painting unavailable',slot,error);return false;}
+ })).then(rows=>rows.filter(Boolean).length);
+ return Promise.race([all,new Promise(done=>{setTimeout(done,longest,0)?.unref?.();})]);
 }
 // Resolves when the pictures are on her again. Each is asked for once; one that does not come leaves its part grey.
 export async function clothe({scene,container,source}){

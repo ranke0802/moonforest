@@ -192,6 +192,7 @@ export default {
   'talk.doppelganger.intermediate':'中級',
   'talk.doppelganger.advanced':'上級',
   'talk.doppelganger.master':'マスター',
+  'settings.developer':'開発者','settings.developerDisplay':'表示・カメラ（開発）','settings.developerLook':'画面効果の個別項目','settings.liveFps':'画面上にFPS・メモリを表示','settings.liveFpsNote':'既定オフ。性能を測るときだけオンにしてください。押すと診断が開きます。',
   'settings.swordsmanship':'長剣の構え',
   'settings.swordsmanshipNote':'初期設定はオン。盾を外して攻撃ボタンを押したままドラッグすると八方向に構えます。オフにするとボタンは振るだけになります。',
   'settings.rikaLook':'リカの姿（開発用）','settings.rikaLookOld':'以前の姿','settings.rikaLookNew':'新しい姿','settings.rikaLookNote':'新しい姿は調整中です。変更は次回の起動から反映されます。','settings.rikaLookNext':'変更は次回の起動から反映されます。',

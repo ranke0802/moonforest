@@ -1,4 +1,5 @@
 // (copied from the comparison page by sync.sh: do not change here)
+import {writeVertices} from '../../../vertex-write.js';
 // A short leather skirt over her own thighs. skirt-legs.js (the game's) gives the strips their weight, their lag and the wind; this looks once more, with the legs' real outside
 // instead of round beads, and leans each strip out about its waist line by just as much as it still needs. Only cloth_sk* joints are turned.
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
@@ -96,7 +97,7 @@ export function createSkirtFit({nodes,bones,measured,legs,unit=1,spec=FIT}){
   for(let r=1;r<rings;r++){const g=LINING.rings[r-1];for(let i=0;i<R;i++){const k=(r*R+i)*3,o=i*3;spots[k]=mdx+(spots[o]-mdx)*g;spots[k+1]=mdy+(spots[o+1]-mdy)*g;spots[k+2]=mdz+(spots[o+2]-mdz)*g;under(k);}}
   const k=(V-1)*3;spots[k]=mdx;spots[k+1]=mdy;spots[k+2]=mdz;under(k);
   // (it hangs on the hips' own joint, below: wherever she is put between two updates, it goes with her)
-  lining.panel.updateVerticesData('position',spots,false,false);}
+  writeVertices(lining.panel,'position',spots);}
  // how far (metres) a place of the world lies outside the cloth as it hangs now, negative inside; null: above the waist or past the hem (checks)
  let laid=false;function outside(p,size){if(!laid){for(const c of cols)profile(c);laid=true;}p.subtractToRef(H,P);P.rotateByQuaternionToRef(ih,P);const X=P.x/size+hips.restP.x*unit-mx,y=P.y/size+hips.restP.y*unit,Z=P.z/size+hips.restP.z*unit-mz,g=((Math.atan2(X,Z)/(2*Math.PI)*COLS)%COLS+COLS)%COLS,A=cols[Math.floor(g)%COLS],B=cols[(Math.floor(g)+1)%COLS],k=g-Math.floor(g),u=Math.hypot(X,Z)-A.w0-(B.w0-A.w0)*k,h=waist-y,rho=Math.hypot(u,h);if(rho<.03||rho>A.long+(B.long-A.long)*k||h<-.02)return null;return (Math.atan2(u,h)-theta(A,rho)-(theta(B,rho)-theta(A,rho))*k)*rho;}
  // ---- how it hangs: eight strips of two links, seen in the hips' own frame. Heavy leather: each hangs from the waist as it was cut and as its weight will have it, and swings on a damped spring: when she starts,

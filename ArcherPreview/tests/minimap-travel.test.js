@@ -5,7 +5,7 @@ import {parseHTML} from 'linkedom';
 import {MINIMAP_REGIONS,minimapTravelBlocked,minimapTravelUrl,setupMinimapTravel,applyMinimapArrivalPose} from '../src/minimap-travel.js';
 import {ELENA_SANCTUARY_WAYPOINT,travelWaypoint} from '../src/map-waypoints.js';
 import {CaveNavigation} from '../src/witch-cave-navigation.js';
-import {caveObstacles,CAVE_ROUTES} from '../src/witch-cave-layout.js';
+import {caveObstacles,CAVE_ROUTES} from '../src/cave-layout.js';
 import {ELENA_HOME} from '../src/elena-spec.js';
 import {WARRIOR_DIMENSIONS} from '../src/player-dimensions.js';
 import {createMapTransition,carryPortalPose} from '../src/map-transition.js';
@@ -18,7 +18,7 @@ test('minimap arrival faces into each destination and puts camera behind player 
   const position=worldSpawn(destination,'?arrival=portal&from=warrior-v3'),actor={rotation:{y:2}},camera={alpha:2,beta:.9,radius:17},pan={x:4,y:2,z:3};
   const yaw=applyMinimapArrivalPose(actor,camera,pan,{destination,position});assert.ok(Number.isFinite(yaw));assert.ok(Math.abs(Math.cos(camera.alpha)+Math.sin(yaw))<1e-10);assert.ok(Math.abs(Math.sin(camera.alpha)+Math.cos(yaw))<1e-10);assert.deepEqual(pan,{x:0,y:0,z:0});assert.equal(camera.radius,17);assert.equal(camera.beta,.9);
  }
- const actor={rotation:{}},camera={},pan={};const position=ELENA_SANCTUARY_WAYPOINT.position,yaw=applyMinimapArrivalPose(actor,camera,pan,{destination:'warrior-v5',position,waypoint:ELENA_SANCTUARY_WAYPOINT});assert.ok(Math.sin(yaw)<0&&Math.cos(yaw)<0);
+ const actor={rotation:{}},camera={},pan={};const position=ELENA_SANCTUARY_WAYPOINT.position,yaw=applyMinimapArrivalPose(actor,camera,pan,{destination:'warrior-v5',position,waypoint:ELENA_SANCTUARY_WAYPOINT});const toHer=Math.atan2(ELENA_HOME.x-position.x,ELENA_HOME.z-position.z);assert.ok(Math.abs(Math.sin(yaw-toHer))<1e-9&&Math.cos(yaw-toHer)>0,'one looks to where she stands');assert.ok(Math.cos(yaw)<0,'which is on into the hall');
 });
 function fixture(options={}){
  const {document,window}=parseHTML('<html><body><main id="app"><aside id="map"><strong>마을</strong><canvas></canvas><small>● 나 · ◆ 포탈</small></aside><dialog id="other"></dialog></main></body></html>');
@@ -113,7 +113,8 @@ test('sanctuary remains selectable inside the cave and requests only its explici
 
 test('sanctuary uses a real collision-free existing approach and remains outside the unengaged first-phase resident',()=>{
  const point=ELENA_SANCTUARY_WAYPOINT.position,nav=new CaveNavigation(caveObstacles());
- assert.ok(CAVE_ROUTES.some(route=>route.some(([x,z])=>x===point.x&&z===point.z)),'reuse an existing authored route centre');
+ const off=(a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((point.x-a[0])*dx+(point.z-a[1])*dz)/(dx*dx+dz*dz)));return Math.hypot(point.x-a[0]-dx*t,point.z-a[1]-dz*t);};
+ assert.ok(CAVE_ROUTES.some(route=>route.some((b,i)=>i>0&&off(route[i-1],b)<1e-9)),'on the middle line of an existing authored route');
  assert.ok(nav.free(point,WARRIOR_DIMENSIONS.moveRadius,74));assert.ok(nav.clearanceAt(point.x,point.z)>3);
  const distance=Math.hypot(point.x-ELENA_HOME.x,point.z-ELENA_HOME.z);
  assert.ok(distance>10&&distance<14,'keep the destination near the dwelling and outside its8m first-phase detection radius');

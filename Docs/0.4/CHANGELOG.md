@@ -4,6 +4,14 @@
 주소: `moonforest-0.4.html`(0.3은 `moonforest-0.3.html`). 저장은 `moonforest-0.4` 공간을 쓰고, 0.3 기록은 처음 한 번만 복사한다(0.3 기록은 그대로).
 공용 `src`의 0.4 동작은 `src/v03/edition.js` 분기 뒤에 둔다.
 
+## 2027-01-01: 기본 외곽선 복구 및 화면 품질 유지 원칙 고정
+
+- **캐릭터 외곽선 기본값 복구(`character-outlines.js`, `character-style.js`, `quality-restore-settings.js`, `tests/v04-default-outlines-all-cast.test.js`)**:
+  - 빈 저장으로 시작해도 PC·S23·아이폰, 1장·2장, 보행·대화·컷씬에서 모든 인물군(리카·엘레나·요아힘·비비앙·마을 사람·적) 외곽선이 엘레나 기준 굵기로 항상 켜져 나오게 복구했다.
+  - `QUALITY_RESTORE_V03_MOBILE_DEFAULTS.farOutlines`를 `true`로 되돌리고 새 리카(`moonforestPlayerFlash`)를 32m 생략 대상에서 제외해 모바일·저성능 PC 가드·자동 화질 단계에서 외곽선이 꺼지지 않게 했다.
+  - `HERO_LINE` 셰이더 바인딩을 720p 이상 기준 렌더 픽셀 폭(`1.10 render px` 하한)으로 정규화하고 적 `boss` 외곽선에도 `1.10 render px` 하한을 적용해 S23의 낮은 CSS 높이(`384px`) 및 열관리 DPR 축소(`1.52 → 1.40`)로 외곽선이 흐려지거나 사라지던 문제를 제거했다. 얼굴 내부선은 끈 상태를 유지한다.
+- **최적화 시 화면 품질 유지 원칙 기록(`AGENTS.md`, `CLAUDE.md`)**: 외곽선·잎·풀·그림자·해상도·모델·질감·표정·천 움직임을 빼거나 줄여 속도를 얻지 않고 같은 화면을 더 싸게 그리는 방식만 허용하도록 명문화했다.
+
 ## 2026-12-31: 새벽, 저녁 하늘과 처음 온 사람
 
 **하늘** (2장의 저녁 장면이 한낮처럼 보이던 것)
@@ -20,8 +28,21 @@
 - 서 있을 때 나눠 그리는 땅의 띠 셋은 각자 제 띠에 닿는 것만 보낸다. 마을에서 삼각형 194,315개가 141,002개가 됐다(`look/kept-crop.js`, 끄기 `?fast-crop=0`).
 - 대평원에서 보이는 마을의 울타리와 문은 조각으로 나눠 보이는 것만 보낸다. 어느 쪽을 보든 32,459개이던 것이 평균 8,200개이고, 등지고 서면 0개다(`look/mesh-pieces.js`, 끄기 `?fast-pieces=0`).
 - **첫 방문**: 아무도 못 보는 그림을 그리지 않고, 요아힘과 엘레나의 첫 화면에 필요한 셰이더 목록을 따로 갖는다. 로고는 땅이 서면 걷히기 시작하고 메뉴가 바로 따라온다. 두 사람 앞의 막은 첫 그림이 온전할 때 열린다. 작가의 PC에서 처음 여는 사람이 메뉴까지 4.85초다(12월 30일 아침 11.8초).
+- **첫 화면(2장 기록, 요아힘·엘레나 지연 수정)**:
+  - 타이틀에서 요아힘은 플레이어 본인이므로 쓰이지 않는 동료용 숨은 검객(`makeFencer`, `warrior-v3-mobile2k.json` 43요청·~8.6MB)과 검술 기록표(`getStrokes`) 로드를 건너뛰고 실제 2장 플레이 진입 시에만 준비한다(`v03/party/party.js`).
+  - 타이틀 로고 중 게임 본체 전송이 끝나는 시점에 두 사람 GLB 프리페치를 시작하고(`watchBootPairFetch`), 받은 바이트를 `takeCastBuffer`로 `loadOwnedModel`에 1회 직접 넘겨 중복 다운로드를 막는다(`v03/boot.js`, `cast-direct.js`, `owned-model.js`). 월드가 준비되면 로고가 걷히기 전부터 두 사람 준비를 미리 시작한다.
+  - 로딩 막이 내려가도 타이틀 검은 막이 남아 있는 동안 셰이더 대기열(`program-queue`)이 `held=true`로 잠겨 있던 버그를 풀고(`main.js`), 칼집의 빈 모델→도색 모델 이중 로드를 2장 시작에서 제거했다(`main.js`). 칼 셰이더 워밍업에서 불필요한 인스턴스 변형과 비활성 그림자 변형을 줄이고(`sword-programs.js`), 6초 조기 막 해제 시 두 사람이 아직 준비 중이면 백그라운드 다운로드를 성급히 열지 않도록 보정했다(`boot.js`, `boot-attract.js`).
+- **서 있을 때 땅 3분할 재사용(S23 `able !== true` 대응)**:
+  - `prove()`의 텍스처-FBO 동시 바인딩(피드백) 제거(전용 `readBox` 출력 FBO + blit 전 텍스처 언바인드), 비동기 PBO `readPixels`·`fenceSync` 완료 전 임시 FBO/텍스처 조기 삭제 제거(`dropTrial`), `DEPTH24_STENCIL8` 깊이 텍스처의 이방성 필터(`anisotropicFilteringLevel = 1`)·`TEXTURE_COMPARE_MODE = NONE` 명시, `STENCIL_BUFFER_BIT` 초기화, `clientWaitSync`에 `SYNC_FLUSH_COMMANDS_BIT` 적용(`look/kept-land.js`).
+  - 통합 MSAA 깊이 `blitFramebuffer`나 직후 `invalidateFramebuffer`를 거부하는 모바일 드라이버를 위해 5가지 `handOver` 방식(`one` → `split` → `both` → `keep` → `f32`)을 단일 PBO 배치로 동시 시험해 우선순위로 자동 선택하도록 보강하고, 비균등 3분할 너비(예: S23 `583px`)에서도 모든 띠 텍스처 폭을 `piece.many`와 일치(`most`)시켜 MSAA resolve가 항상 전체 크기를 덮게 했다(`look/kept-land.js`, `look/kept-walk.js`, `look/game.js`). `fast-cards`는 꺼진 상태를 유지한다.
+
+**효과음 (0.4)**
+- 작가가 고른 일레븐랩스 효과음 12개 적용(`v03/sfx-source.js`, `v03/sfx-new.js`, `v03/audio/eleven/*`): 대장간 타격(보통·실패), 대장간 결과(보통·실패), 대장간 화로 불소리(루프 WAV), 말 전력질주 시작, 말 돌진 충돌, 말 달리기 루프(`v03/riding-audio.js` `fileOf`), 그리고 기존에 무음이던 4개 큐(`shield_block`, `guard_break`, `sword_hit_flesh`, `boss_slam`).
+- 예전 소리로 두기로 한 5개(`v03_levelup`, `v03_forge_hit_great`, `v03_forge_hit_good`, `v03_forge_result_great`, `v03_forge_result_good`)와 0.3은 그대로 유지한다. 첫 터치 시 동적 로드(`main.js`)하며 `?sfx=old`/`?sfx=new` 비교 스위치와 원샷 MP3 앞 무음 제거(`game-audio.js` `silentLead`)를 포함한다.
 
 **2장**
+- **마왕성 장면(`c2-table`) 리뉴얼 & 작은 드래곤 뿔(후보 A) 적용**: 원화 기반 새 마왕 실루엣(`act4b-lord-data.js`, `act4b-lord-shape.js`), 깨지는 공간 균열(`act4b-crack-shape.js`), 전신 천 아래 요아힘(`act4b-shroud-shape.js`)과 `act4b-hall*`를 본편에 통합하고 미사용 구 파일(`act4b-king-shape.js`, `act4b-king-body.js`, `act4b-hand-shape.js`)을 정리했다(`act4b-laid-shape.js`에는 `normalsOf` 내장). 사용자 승인 후보 A(작은 드래곤 뿔 0.56배·뒤로 12° 회전·1.06 벌림)를 적용했고, 3.5만 삼각형 중복 `-rim` 껍질과 로드 시 `rounder()` 세분화를 제거해 `LORD_FS` 단일 패스 프레넬 보라 림으로 전환했다(마왕·팔·황동 합계 23,766삼각형 이하). 또한 마왕성 달빛에서 엘레나 얼굴/머리 메시의 `forgeHearthGlow`를 `-0.44`(의상 `-0.22`)로 완화해 볼·턱의 어두운 회색 띠를 줄였다(`tests/v04-hall-king.test.js` 등록).
+- **작은 시각 수정 3건**: 벚꽃길 옆 가파른 언덕 면의 나뭇잎 빛 무늬(`look/sky-glsl.js` `lkThrough`)를 수직 `p.xz` 대신 태양 방향 투영(`lkToward`)으로 바꿔 세로 늘어짐을 없애고, 경량 땅 셰이더(`look/ground-cache-glsl.js`)가 그늘에서도 요철 법선 `N`으로 하늘광(`lkSky(N)`)을 계산하도록 고쳤다. 2장 비 오는 밤 문 앞 장면(`E31/door`, `stage-act4a.js`)에서 여관 앞 마을 동물(`v03-pet-*`)이 화면 좌하단에 잘려 보이지 않게 `stageHidden`으로 숨겼다가 복구한다(`stage-director.js`, `village-pets.js`). 이별 장면(`c2-farewell`)에서 요아힘의 장갑 낀 왼손 각도(`poses/act3.js` `lyingHeld`/`lyingLets`, `holdsHim`, `plays/act3-farewell.js` `HELD`)를 카메라 쪽 3/4 측면으로 돌리고 `cheek`/`lets` 컷에 달빛 림(`forgeToon`)을 넣어 손등·손가락 윤곽이 또렷하게 읽히도록 고쳤다(`tests/v04-small-fixes-13.test.js`).
 - 마지막 장면의 흰 천이 엉뚱한 돌 위에 남아 있던 것을 누운 사람 위로 옮겼다. 모든 장면을 앞 장면에서 넘어온 상태로 열어 보는 시험을 만들었다(`tests/v04-stage-after.test.js`).
 - 실험실의 할리안은 두 팔을 몸 옆에 내려놓고 누워 있다. 비비안은 늑대 장면에서 온전히 보인다. 늑대는 엘레나의 오른쪽으로 지나간다.
 - 프롤로그에서 마차가 꽃 뒤가 아니라 꽃 옆으로 올라온다. 숲에서 엘레나가 깨어날 때 비비안이 한 걸음 옆에 선다.
@@ -31,14 +52,48 @@
 **리카**
 - 구르는 동안 치마가 두 허벅지에 눕는다. 천 여덟 폭으로는 두 다리를 따라 돌 수 없어 벌어지던 것이다. 달리다 뛰어오를 때 첫 그림에서 발이 튀던 것과 칼을 꽂을 때의 튐을 없앴다.
 - 우물과 좌판 옆 햇빛에 선 사람이 그늘에 든 것처럼 어두워지던 것을 고쳤다.
+- **폼 탁 자세 되돌리기(등 뒤 36.6° 하향, 얼굴 가림 없음, 다리 유지)**: 새 리카의 `TURN.tagBlade`를 `0`으로 전환하고(`rika-new/page/src/motions/stance.js`), `vomtag-srcV1`의 `HELD['hung vom_tag']`·`SHOWN['hung vom_tag']`을 반영하면서 16개 `BLADE['hung ...']` 진입·이탈 경로 끝점을 새 자세와 정합했다(`grasp-table.js`, `tests/v04-vom-tag-back.test.js`). 다리·타격 판정·요아힘/적의 등 뒤 폼 탁(`meisterhau-data.js`)은 그대로 유지한다.
+- **네 번 베기(평타) 및 2장 회색 칼·망토 대기 통합**: 완성된 `arms-four-cuts`의 평타 5개 경로(`BLADE`/`LAID` 10개 항목, `grasp-table.js`)와 1타 오른손 경로(`sword-hold.js` `alone`)를 게임에 반영했다. 2장 엘레나가 만나는 리카 분신(`party-fencer.js`)과 먹물 그림자(`village-doppelganger.js`)가 빈 모델의 회색 칼 대신 도색된 칼을 보이도록 `paintGear`를 대기하고(`rika-new/old-skin.js`, `double.js`), 첫 로드·기록 열기·요아힘 칼 사본·망토 착용도 막을 열기 전에 준비 완료를 기다리도록 반영했다(`equipment.js`, `town-services.js`, `main.js`, `boot.js`, `party.js`, `party-sword.js`, `rika-new/cloak.js`, `tests/v04-worn-paint.test.js`).
 
 **처음 온 사람의 첫 10분** (영어로 9분 30초 플레이)
+- **`NOTICE.txt` 갱신 및 제출 초안 분리**: `ArcherPreview/public/NOTICE.txt`를 2026-12-31 기준으로 갱신(ElevenLabs 음악 8곡·효과음 37개, 스크립트 계산 효과음 5개 + 파수대 종, 0.4에 없는 Codex 대화 초상 문구 제거). 내부 심사·외부 시험 안내 메모는 공개 저장소에 두지 않고 로컬 전달 폴더로 분리했다.
+- **12-31 S23 실기 검수 수정 5건**:
+  - 설정 창 카메라 최소/최대 배율(`#camera-zoom-options`: `camera-min-enabled`, `camera-min-zoom`, `camera-max-enabled`, `camera-max-zoom`, `범위 적용`/`기본값`, `최대 확대에서 1인칭으로 전환`)을 개발자 칸 밖 `화면 · 카메라` 원래 자리에 복구하고, 배율 숫자 변경 시 즉시 적용·저장되도록 보강했다(`settings-tidy.js`, `camera-zoom.js`, `tests/v04-settings-tidy.test.js`).
+  - 1장 편지 장면(`home-letter`): 리카 오른손을 삼점 파지(`PEN_GRIP`)로 잡고 깃펜을 `RightHand`에 직접 고정해 1~4컷 손등·손가락 관통을 제거했고, 5컷(`journal`)에서 책상 위에 자연스럽게 내려놓는다(`rika-new/scenes.js`, `plays/letter-night.js`, `tests/v04-home-letter.test.js`).
+  - 제나 대사(`c2-bell-first` / `firstBell`) 및 전 대화 컷 카메라 좌우 튐 제거: 한 컷 안에서 카메라의 수평 쪽(`cutLock`)을 고정해 호흡·미세 흔들림으로 시점이 반대편으로 튀지 않게 했다(`stage-lens.js`, `stage-director.js`, `tests/v04-stage-camera-side.test.js`).
+  - 2장 첫 장면(`c2-prologue`, `faces`) 비비앙·엘레나 얼굴 그림자·색 보정: 눈꺼풀/얼굴 시트(`lids.mesh`)까지 `forgeToon` 달빛 재질을 일괄 적용해 비비앙 얼굴의 푸른 톤·이마 경계와 엘레나 눈 얼룩을 없애고, 마왕성(`act4b-hall.js`) 얼굴 매칭 정규식도 함께 보강했다(`spring-film.js`, `plays/act4b-hall.js`, `tests/v04-spring-film.test.js`).
+  - 2장 프롤로그 아침 마차(`c2-prologue` → `c2-wagon`) 밤 복귀 제거: 아침 전환 시 `stage2.cueSky({hour})`를 함께 갱신하고 타이틀 진입 시 아침을 보장해 20초 뒤 23.2시 밤·반딧불이로 되돌아가는 버그를 막았다(`boot.js`, `spring-film.js`, `tests/v04-spring-film.test.js`).
+- **12-31 검토 수정**:
+  - 1장 마지막 3D 편지 장면(`home-letter`, 5컷)의 여관 외벽 겹침 제거(`stage.js` `hide`), 3컷 리카 전신 프러스텀 컬링 수정(`scenes.js` `write` 루트 높이 연동), 양쪽 소매·양손 간격 및 깃펜/잉크병/일지·보라 리본 배치와 얼굴 시선·방 내부 벽·창·문 마감 보정(`letter-night.js`, `v04-home-letter.test.js`).
+  - 2장 이별 장면(`c2-farewell` 4번째 대사 `holdsHim`)의 초기 손목/어깨 1프레임 꺾임을 `HELD.was` 실측 정렬로 제거(`act3-farewell.js`, 관절 한도 시험 0건 초과·손 가독성 유지).
+  - `tests/v03-shell.test.js`의 구 `letter.webp` 검사를 3D `letter` 무대 활성·초상 숨김·1번째 대사 검증으로 갱신.
+- **제작기 영상 1차 편집본(`MoonForest-making-of-v13-cut1.mp4`) 생성**: `film18-A~E.pack`(원본 보존)의 PC 녹화 68장면을 컷 추출해 폰 화면(`sc`)을 PC 브라우저 화면으로 교체하고, 엘레나 변신 31초(`turn`)와 21.2초 변신 음향은 그대로 유지한 7분 41.9초(1920×1080, 영·한 자막 + `.en.srt`/`.ko.srt`, `-14 LUFS`) 1차 편집본을 작성했다.
+- **GitHub 첫 글(`README.md`) 교체 & Unity 시제품 글 분리(`Docs/unity-prototype.md`)**: 기존 Unity 시제품 v4.21 문서를 `Docs/unity-prototype.md`로 옮기고(웹 음악 문단을 2026-12-22 ElevenLabs 8곡 기준으로 수정), 루트 `README.md`를 0.4 웹 게임 소개(영문 + 한국어)로 교체했다. `main` 브랜치에는 웹 게임 코드가 없으므로 공유 그림(`share-0.4.jpg`), `NOTICE.txt`, `AUDIO_CREDITS.txt`, `THIRD_PARTY_LICENSES.txt`, `ArcherPreview/` 링크는 모두 `archer` 브랜치를 가리키도록 연결했다.
+- **마을 첫인상 카메라(`first-sight.js`) & 동물 쓰다듬는 손 보정**: M00 길 끝에서 마을에 처음 들어설 때 성문·목책·지붕이 마을 이름 아래 한눈에 들어오고 리카가 성문 옆에 서도록 1회 첫 시점을 맞췄다(`src/v03/first-sight.js`, `main.js`, `boot.js`, `story.js`, `tests/v04-first-sight.test.js`). 동물 쓰다듬기 손바닥 경로(`STROKES`, `strokeAt`, `HANDS`, `pet-pose.js` `aside`, `pet-meeting.js`, `rika-new/touch.js`)를 실제 털 표면에 얹히도록 맞춰 리카·엘레나·요아힘 모두 강아지·고양이·새·쥐에서 손이 허공에 뜨거나 머리를 파고들지 않게 보정했다(`tests/v04-pet-touch.test.js`, `tests/v04-pet-palm.test.js`).
+- **프롤로그 첫 그림(`00-hd.webp`, `00.webp`) 및 링크 미리보기(`share-0.4.jpg`) 새 리카 반영**: 기존 구도·마하칼리·배경 원본 해상도(`3342×1882`)를 그대로 보존하고 왼쪽 아래 리카만 새 모습(단발·크림 셔츠·가죽 코르셋/미니스커트/부츠·어두운 털망토·방패 없는 롱소드·칼집)으로 교체 합성해 `00-hd.webp`(`3342×1882`), `00.webp`(`2507×1412`), `share-0.4.jpg`(`1200×630`)로 반영했다.
+- **1장 마지막 편지 장면(`home-letter`) 3D 연출 전환**: 2D 원화(`letter.webp`)를 빼고 여관 2층 엘레나의 방(`party/plays/letter-night.js`)에서 새 리카(`rika-new/scenes.js` `write` 포즈)가 촛불 아래 편지를 쓰고 일지를 펼치며 밀로나(`innkeeper`)가 문가에서 미소로 바라보는 3D 5컷 장면으로 교체했다(`stage.js` `letter` 세트, `stage-director.js` `alone` 모드, `chapter-stage.js`, `boot.js`, `chapter1.js`, `tests/v04-home-letter.test.js`). 5개 언어 대사 5줄은 그대로 유지한다.
 - 사망 화면은 PC에서 "클릭 또는 Enter로 다시 시작"이라고 한다. "화면을 터치하여"는 터치 화면에서만 나온다.
 - 군타는 멀쩡한 바퀴를 앞에 두고 박살이 났다고 하지 않는다. "바퀴 굴대가 뚝 부러졌구나."(다섯 언어)
 - 마을에 도착하면 마을 이름이 먼저 나오고 퀘스트 완료 카드는 그 뒤에 온다. 1280×720 창에서 둘이 겹쳤다. BLOCK과 +5는 나란히 선다.
 - 영어 문구 셋(막기 자세에서 베기, 마차 세우기, 꿈의 둘째 줄)을 쉽게 고쳤다.
+- 영어 대화창 이름표를 `"Mercenary · Rika"`, `"Swordsman · Joachim"`으로 줄였다(`v03/locales/en.js`). 저장 기록이 하나도 없으면 `새로하기`에서 저장 칸 고르기를 건너뛰고 바로 장 선택으로 넘어가 1번 칸에 새로 시작하며, 직전 삭제한 칸의 메모리 상태(`restoredHere`)가 이어지지 않게 초기화한다(`v03/boot.js`, `tests/v03-title-save-journeys.test.js`). 곰 사냥 보상 `180 G` 변경에 맞춰 2건의 테스트(`v03-chapter-flow-1127`, `v03-fresh-eyes-polish`)도 동기화했다.
+- **설정 창 정리 & FPS 표시 기본 꺼짐 (0.4)**: 개발·비교용 항목(캐릭터/맵 선택, 리마스터/시간대/풍경 거리/캐릭터 선·밝기/배율 숫자/모션 따라가기, 화면 효과 개별 16종, 성능 진단·리카 모습, 공통 속도, 보스 패턴, 전사 v2 모션 속도, 버전·업데이트, 개발 도구)을 맨 아래 접힌 `개발자` 한 줄(`#v04-developer-settings`)로 옮기고 시제품 표시줄(2·14·16번)은 숨겼다(ID·기능 유지, 0.1/0.2/0.3 미변경). 화면 위 `#live-fps` 숫자는 0.4에서 기본 꺼짐으로 두고 `개발자` 안 스위치(`#v04-live-fps-toggle`, `localStorage`) 및 `?fps=1`/`?fps=0`으로 켜고 끌 수 있다(5개 언어: `v03/settings-tidy.js`, `v03/boot.js`, `main.js`, `hud-layout.js`, `v03/locales/*.js`).
 
-**새 동굴**(`?cave=new`, 아직 기본이 아님): 예전 동굴 안에서 저장한 기록, 숲에서 들어올 때의 땅, 권양기 기록이 새 동굴에서도 맞는다. 폰에서 `?preview=cave&cave=new`를 열면 1분 동안 스스로 재고 숫자 두 줄을 보여 준다(`cave-ride.js`).
+**작가의 답 스물아홉 개 가운데 들어간 것** (12월 31일 01:25)
+- 대사: 치료소 "이건 병이에요. 제 빛만으로는 모자라요. 약이 있어야 해요.", 말을 고쳐 준 뒤 "(길가에 푸른 꽃이 피어 있었다. 한 송이를 꺾어 기도서 사이에 끼웠다.)", "그를 또 빼앗길 것 같았다.", 군타 "달빛 여관부터 들르거라. 밀로나가 너를 만나면 좋아하겠구나.", "…엘…레나"(다섯 언어).
+- 강하게 내려벤 자리에 검은 먹 조각 대신 잘린 풀잎과 흙 부스러기가 튄다. 길에서는 흙, 눈 위에서는 눈이고 시간의 빛을 받는다(`hit-marks.js`).
+- 대장간 작업대에서 대장장이 머리 뒤로 보이던 초록색 틈을 막았다. 바깥쪽에만 칠해진 판자에 안쪽 면을 주었다(`forge-smithy.js`).
+
+**새 동굴** (사용자: "새 동굴: 지금 동굴 대신 넣기")
+- 마녀의 동굴이 새 동굴로 바뀌었다(`v03/cave-new/switch.js`). 예전 동굴은 주소에 `?cave=old`를 붙이면 볼 수 있다. 예전 동굴 안에서 저장한 기록, 숲에서 들어올 때의 땅, 권양기 기록이 그대로 맞는다.
+- 바위와 돌이 칼에 반응한다(불꽃, 돌 조각, 소리, 칼이 튕김). 빛의 사슬도 바위에 걸린다(`cave-new/struck.js`).
+- 바닥의 빛이 비탈에서 끊기던 것과 나무뿌리가 뒤집혀 그려지던 것을 고쳤다. 제단의 이정표를 계단 위로 옮겼다(엘레나가 이정표로 온 사람을 알아채지 않게).
+- 폰에서 `?preview=cave`를 열면 1분 동안 스스로 재고 숫자 두 줄을 보여 준다(`cave-ride.js`). S23에서 다섯 방 평균 19.6ms, 1초에 46장(상한 45)이다.
+- **새 동굴 시험 2건 복구 및 로딩·멈춤 개선**:
+  - `v03-return-gate.test.js`가 새/구 동굴의 실제 입구 좌표(`MAP_PORTALS['witch-cave']`, `CAVE_SPAWN`)로 되돌아가기 확인을 검사하도록 고치고, `v03-cave-hitches.test.js`의 야수 모델 로드 순서를 새 동굴 가까운 캠프 순(`guardian-bear`→`gray-wolf`)으로 맞췄다.
+  - `prepareNewCave()` 워커를 `startup-resources.js` 진입 즉시 시작해 다운로드와 병렬화하고, 워커에서 계산한 `depths().back`·`floorClearance`·`witchClearance` 그리드를 메인 스레드로 zero-copy 인계해 첫 프레임 동기 재계산 멈춤을 없앴다(`cave-new/ready.js`, `rock.js`, `walls.js`).
+  - 광원 2D 공간 격자·존 2D 보간 테이블·Y축 조기 스킵으로 동굴 생성(`growCave`) 시간을 줄이고(`light.js`, `skin.js`, `rock.js`, `fields.js`), `cave-rock.webp` 언팩 슬라이스·`cave-new-rock` 패스당 1회 바인딩·64타일 앞→뒤 정렬을 적용했다(`view.js`).
+  - 새 동굴에서 돌벽에 가린 방(입구·실험실)은 호수 거울 패스를 건너뛰고 모바일 거울 MSAA를 1로 내려 프레임 스파이크를 줄였다(`look/water-cave.js`, `water-mirror.js`).
 
 **제작기 영상**: 촬영 도구가 시험용 빌드 옆에 놓인다(`ArcherPreview/scripts/film/`). 공개 사이트에는 들어가지 않는다.
 
@@ -51,6 +106,7 @@
 - **땅**: 발자국은 실제로 밟힌 자리에서만 계산한다(`look/trace-map.js`, `look/ground-trodden.js`). 화면 밖의 땅은 보내지 않는다. 대평원 삼각형 93,312개가 약 28,000개, 마을 51,200개가 약 16,000개가 됐다(`ground-squares.js`).
 - **나무**: 화면에 들어오는 가지 묶음만 보낸다. 벚꽃길에서 나무의 삼각형이 118,952개에서 71,512개가 됐고, 3,500만 점을 비교해 다른 점이 없었다. 나뭇잎 판은 그림이 있는 만큼만 남기고 잘라 칠하는 점을 5분의 1 줄였다(끄기 `?fast-cards=0`).
 - **멀리 있는 리카**: 화면에서 작게 보일 때는 같은 꼭짓점을 더 짧은 삼각형 목록으로 그린다. 얼굴과 손은 늘 그대로이고, 가까이 가거나 대화가 열리면 전부 그린다. 폰을 눕힌 화면(540줄)에서 5.5m 떨어진 리카가 삼각형 175,900개에서 83,400개가 됐다. 7m부터는 몸이 이미 가벼운 사본으로 그려지고 있었고, 이번에 머리가 가벼워져 8m에서 90,300개가 60,300개, 15m에서 83,500개가 48,700개가 됐다. 목록은 게임을 시작하고 15초 뒤부터 조금씩 만든다(`hero-net.js`, 끄기 `?heronet=0`).
+- **리카의 천과 끈**: 케이프, 사슬, 칼집 끈, 치마 안감 때문에 그림마다 정점 배열 다섯 개를 버리고 새로 만들던 것을 그만두었다. 이미 있는 버퍼에 같은 값을 쓴다.
 - **폰의 메모리 왕복**: 화면 캔버스를 마지막에 한 번만 연다. 한 장에 오가는 양이 49.5MB에서 28.2MB로 줄었다(계산한 값, 폰에서 재지 않음).
 - **첫 방문**: 처음 필요한 셰이더 목록을 빌드가 적어 두고 페이지가 먼저 부른다. 메뉴 전에 아무도 보지 못하는 셰이더 63개는 메뉴 뒤에 만든다. 작가의 PC에서 페이지를 열고 메뉴까지 11.8초이던 것이 7.6초가 됐다(초당 60장). 첫 화면 카메라 뒤에 있는 건물 파일은 메뉴가 뜬 뒤에 받는다. 폰에서 메뉴 전에 받는 모델은 16.7MB에서 10.2MB가 됐다.
 - **1장을 끝낸 사람의 첫 화면**: 요아힘과 엘레나가 서 있는 동안 보이지 않는 리카는 필요해질 때 입힌다. 메뉴 전에 받는 양이 6.7MB 줄었다(`rika-new/later.js`).

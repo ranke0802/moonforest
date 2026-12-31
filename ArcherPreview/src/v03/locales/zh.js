@@ -185,6 +185,7 @@ export default {
   'talk.doppelganger.intermediate':'中级',
   'talk.doppelganger.advanced':'高级',
   'talk.doppelganger.master':'大师',
+  'settings.developer':'开发者','settings.developerDisplay':'画面 · 镜头（开发）','settings.developerLook':'画面效果单项开关','settings.liveFps':'在屏幕上显示 FPS 与内存','settings.liveFpsNote':'默认关闭。仅在测试性能时开启。点击数值可打开诊断窗口。',
   'settings.swordsmanship':'长剑架势',
   'settings.swordsmanshipNote':'默认开启。不装备盾牌时，按住攻击键拖动可摆出八个方向的架势。关闭后按键只会挥砍。',
   'settings.rikaLook':'莉卡的外观（开发用）','settings.rikaLookOld':'旧外观','settings.rikaLookNew':'新外观','settings.rikaLookNote':'新外观仍在完善中。更改将在下次进入时生效。','settings.rikaLookNext':'更改将在下次进入时生效。',

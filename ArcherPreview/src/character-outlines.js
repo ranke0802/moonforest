@@ -180,13 +180,26 @@ export function outlineMaterial(scene,exterior=false,more=null) {
     const cssPixels=weapon
       ? Math.max(0, (mesh.metadata.outlinePixels ?? 0.04) + style.outlineWidth)
       : (group==='player'||(boss&&pixelOutline)?style.outlineWidth:mesh.metadata.outlinePixels??0);
+    const css=canvasCss(scene.getEngine());
     // hero: a share of her line (1), not a width of its own.
     effect?.setFloat('outlinePixels',(hero?1:exteriorInkPixels(mesh,cssPixels))*(1+AURA.line*auraStrength(mesh)));
     // heroLineAdd: css pixels more than hers (Elena's turn, v03/elena-turn-ink.js).
-    if(hero)effect.setFloat3('heroLine',(scene.metadata?.characterStyleSettings?.player?.outlineWidth??CHARACTER_STYLE_DEFAULTS.player.outlineWidth)+(mesh.metadata.heroLineAdd??0),INK_FADE.hullMetres,INK_FADE.hullFloor*(scene.getEngine().getHardwareScalingLevel?.()||1));
-    // heroLineMost: css pixels her line never passes, however near the picture is (none has one now); Elena's turn draws its own.
-    if(hero)effect.setFloat('heroMost',mesh.metadata.heroLineAdd===undefined?mesh.metadata.heroLineMost??1e3:1e3);
-    const css=canvasCss(scene.getEngine());
+    // Elena's reference line (PERSON_LOOK.outlinePixels = 0.6): scale in render pixels normalized to a
+    // 720p+ reference viewport so S23, iPhone and PC draw consistent outlines at dialogue and walking
+    // distances without vHeroThin crushing mobile outlines or thermal DPR scaling fading them out.
+    if(hero){
+      const hw=scene.getEngine().getHardwareScalingLevel?.()||1;
+      const playerWidth=scene.metadata?.characterStyleSettings?.player?.outlineWidth??CHARACTER_STYLE_DEFAULTS.player.outlineWidth;
+      const userDelta=playerWidth-CHARACTER_STYLE_DEFAULTS.player.outlineWidth;
+      const elenaShare=mesh.metadata.outlinePixels>0?mesh.metadata.outlinePixels/.6:1;
+      const baseCss=Math.max(0,(.95*elenaShare+userDelta)*hw+(mesh.metadata.heroLineAdd??0));
+      const heightNorm=Math.max(css.height,720)/Math.max(css.height,240);
+      const metresCss=INK_FADE.hullMetres*.75*heightNorm*hw;
+      const floorCss=Math.max(INK_FADE.hullFloor,1.10)*hw;
+      effect.setFloat3('heroLine',baseCss,metresCss,floorCss);
+      // heroLineMost: css pixels her line never passes, however near the picture is (none has one now); Elena's turn draws its own.
+      effect.setFloat('heroMost',mesh.metadata.heroLineAdd===undefined?mesh.metadata.heroLineMost??1e3:1e3);
+    }
     effect?.setFloat2('outlineViewport',css.width,css.height);
     effect?.setFloat('outlineOpacity', mesh.visibility*inkStrength());
     // The shared hull binds the current mesh's ink, including NPC and ground-loot colours.
@@ -279,8 +292,8 @@ export function attachCharacterOutlines(asset, kind, {skipBoneProof=false,deferC
     shell.alwaysSelectAsActiveMesh = source.alwaysSelectAsActiveMesh;
     shell.visibility = source.visibility; shell.isVisible = source.isVisible;
     // With the switch off, the extra hull pass is dropped beyond this distance
-    // (the ink is thin there). The player's own outline always stays.
-    if(kind!=='warrior'){farOutlineShells.add(shell);shell.onDisposeObservable.addOnce(()=>farOutlineShells.delete(shell));if(!farOutlines)shell.addLODLevel(OUTLINE_FAR_DISTANCE,null);}
+    // (the ink is thin there). The player's own outline (including new Rika) always stays.
+    if(kind!=='warrior'&&source.metadata?.moonforestPlayerFlash!==true){farOutlineShells.add(shell);shell.onDisposeObservable.addOnce(()=>farOutlineShells.delete(shell));if(!farOutlines)shell.addLODLevel(OUTLINE_FAR_DISTANCE,null);}
     // 0.3: the hull keeps half its triangles over the body's own vertex buffers.
     // Keep full silhouette fidelity on Fallen Saint Elena so hood/hair ink never breaks.
     if(simplifierAvailable()&&!saintOutline&&source.metadata?.fullInk!==true)simplifySharedShell(shell,{ratio:.5,error:.01});

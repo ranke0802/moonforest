@@ -31,4 +31,5 @@ export const STAGE_PLAYS=(import.meta.env?.DEV||/[?&]qa\b/.test(globalThis.locat
  'act3-farewell':()=>import('./plays/act3-farewell.js'),
  'act3-eve':()=>import('./plays/act3-eve.js'),
  'act3-forge':()=>import('./plays/act3-forge.js'),
+ 'letter-night':()=>import('./plays/letter-night.js'),
 });

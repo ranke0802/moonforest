@@ -12,19 +12,23 @@ import { prepareVillageInstancing } from '../src/village-instancing.js';
 import { createV03CaveSanctuary, landmarkSight, segmentHitsAabb, stoneOnLine } from '../src/v03/cave-sanctuary.js';
 import { createElenaDomain, domainTodForHpRatio } from '../src/v03/elena-domain.js';
 import { parseCavePreview, createCavePreviewController } from '../src/v03/cave-preview.js';
-import { CAVE_BOSS } from '../src/witch-cave-layout.js';
+import { CAVE_BOSS } from '../src/cave-layout.js';
+import { CAVE_NEW } from '../src/v03/cave-new/switch.js';
 import { CaveCameraGuard } from '../src/witch-cave-camera.js';
 import { VillageVisibility } from '../src/village-visibility.js';
 
 test('0.3 witch-cave enables open-vista moonlit sanctuary without breaking 0.2 defaults', () => {
-  const engine02 = new NullEngine();
-  const world02 = createWorld(engine02, { cave: true, gameplayV03: false, touchDevice: false });
-  try {
-    assert.equal(world02.caveFog.openVista, false, '0.2 keeps classic cave fog-of-war');
-    assert.equal(world02.caveAtmosphere.inspect().v03Sanctuary, false);
-    assert.ok(world02.scene.clearColor.b < 0.05, '0.2 keeps classic dark clearColor');
-  } finally {
-    engine02.dispose();
+  // (0.2 has November's cave and no other: with the new one on the page there is nothing to keep.)
+  if (!CAVE_NEW) {
+    const engine02 = new NullEngine();
+    const world02 = createWorld(engine02, { cave: true, gameplayV03: false, touchDevice: false });
+    try {
+      assert.equal(world02.caveFog.openVista, false, '0.2 keeps classic cave fog-of-war');
+      assert.equal(world02.caveAtmosphere.inspect().v03Sanctuary, false);
+      assert.ok(world02.scene.clearColor.b < 0.05, '0.2 keeps classic dark clearColor');
+    } finally {
+      engine02.dispose();
+    }
   }
 
   const engine03 = new NullEngine();
@@ -34,18 +38,21 @@ test('0.3 witch-cave enables open-vista moonlit sanctuary without breaking 0.2 d
     assert.equal(world03.caveFog.allowsPoint({ x: 29, z: -30 }), true, 'distant boss sanctuary visible on entry');
     world03.caveFog.update({ position: new Vector3(-42, 0, 43), rotation: { y: 0 } }, 0);
     assert.equal(world03.caveFog.playerView.w, 1, 'playerView still tracked for foreground cutaway & camera guard');
-    assert.equal(world03.caveAtmosphere.inspect().v03Sanctuary, true);
-    assert.ok(world03.scene.clearColor.b > 0.14, '0.3 uses luminous moonlit indigo clearColor');
+    // November's roof is a sheet of its own with a hole for the sky; the new cave's roof is the rock itself (tests/v04-cave-new.test.js).
+    if (!CAVE_NEW) {
+      assert.equal(world03.caveAtmosphere.inspect().v03Sanctuary, true);
+      assert.ok(world03.scene.clearColor.b > 0.14, '0.3 uses luminous moonlit indigo clearColor');
 
-    const roof = world03.scene.getMeshByName('cave-distant-ceiling');
-    assert.ok(roof?.material?.shaderPath?.fragmentSource?.includes('dMain<1.0'), '0.3 carves open skylight Oculus');
+      const roof = world03.scene.getMeshByName('cave-distant-ceiling');
+      assert.ok(roof?.material?.shaderPath?.fragmentSource?.includes('dMain<1.0'), '0.3 carves open skylight Oculus');
+    }
     const water = world03.scene.getMeshByName('cave-still-water');
     assert.ok(water?.material?.shaderPath?.fragmentSource?.includes('moonSpec'), '0.3 uses emerald mirror water shader');
 
     const sanctuary = createV03CaveSanctuary(world03, { assetsBaseUrl: null });
     world03.caveSanctuary = sanctuary;
     assert.equal(sanctuary.active, true);
-    assert.equal(sanctuary.inspect().meshes, 6, 'restrained moonlit cavern creates sky dome, 3 god rays, lantern flames & lake mist');
+    assert.equal(sanctuary.inspect().meshes, CAVE_NEW ? 7 : 6, 'restrained moonlit cavern creates sky dome, 3 god rays (4 in the new cave), lantern flames & lake mist');
     assert.equal(world03.scene.getMeshByName('v03-cave-boss-pillar'), null, 'boss violet cylinder pillar removed');
     assert.equal(world03.scene.getMeshByName('v03-cave-altar-seal'), null, 'boss 15.6m purple floor magic seal removed');
     assert.equal(world03.scene.getMeshByName('v03-cave-wisps'), null, 'excessive floating neon spores removed');
@@ -57,13 +64,14 @@ test('0.3 witch-cave enables open-vista moonlit sanctuary without breaking 0.2 d
     }
     const lakeMist = world03.scene.getMeshByName('v03-cave-lake-mist');
     const seeds = lakeMist?._userThinInstanceBuffersStorage?.data?.mistSeed;
-    assert.ok(seeds && seeds.length >= 4 * 19, 'lake mist batch merges drifting sheets + island shoreline ripples into 1 draw');
+    const mist = CAVE_NEW ? { sheets: 7, rings: 6 } : { sheets: 10, rings: 9 }; // (its lake is smaller and has three rocks to step on instead of seven)
+    assert.ok(seeds && seeds.length >= 4 * (mist.sheets + mist.rings), 'lake mist batch merges drifting sheets + island shoreline ripples into 1 draw');
     let positiveSeeds = 0, negativeSeeds = 0;
     for (let i = 3; i < seeds.length; i += 4) {
       if (seeds[i] > 0) positiveSeeds++;
       else if (seeds[i] < 0) negativeSeeds++;
     }
-    assert.ok(positiveSeeds >= 10 && negativeSeeds >= 9, `expected mist sheets (${positiveSeeds}) and island/spire waterline ripples (${negativeSeeds})`);
+    assert.ok(positiveSeeds >= mist.sheets && negativeSeeds >= mist.rings, `expected mist sheets (${positiveSeeds}) and island/spire waterline ripples (${negativeSeeds})`);
     sanctuary.update(1.5);
 
     // Leaving cave cleanly releases sanctuary meshes
@@ -245,7 +253,7 @@ test('all assembled WebGL2 GLSL shaders for 0.2 and 0.3 witch-cave and Elena dom
     }
   }
 
-  for (const gameplayV03 of [false, true]) {
+  for (const gameplayV03 of CAVE_NEW ? [true] : [false, true]) {
     const engine = new NullEngine();
     engine._webGLVersion = 2;
     engine._getShaderProcessor = () => new WebGL2ShaderProcessor();
@@ -276,7 +284,8 @@ test('all assembled WebGL2 GLSL shaders for 0.2 and 0.3 witch-cave and Elena dom
         world.caveFog.replaceGround(world.ground, { force: true });
         assert.equal(world.caveFog.cover ?? null, null, '0.3 openVista must never install opaque 0.2 fog cover');
 
-        for (const name of ['cave-still-water', 'cave-waterfall-0', 'cave-distant-ceiling', 'cave-glow-source-votive-lantern']) {
+        if (CAVE_NEW) await world.caveAtmosphere.ready; // (its rock is grown first)
+        for (const name of ['cave-still-water', 'cave-waterfall-0', ...(CAVE_NEW ? ['cave-new-rock', 'cave-new-stones', 'cave-new-outside'] : ['cave-distant-ceiling']), 'cave-glow-source-votive-lantern']) {
           const m = world.scene.getMeshByName(name);
           assert.ok(m, `missing atmosphere mesh ${name}`);
           await prepareMapMaterials([m], { instances: name.includes('glow') });

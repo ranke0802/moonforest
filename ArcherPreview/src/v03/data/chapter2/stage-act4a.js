@@ -25,7 +25,7 @@ export const ACT4A_SETS=Object.freeze({
    v:{eye:[-.34,1.12,3.40],aim:[-1.76,-.02,3.52],drift:.02},vface:{eye:[1.10,4.85,1.46],aim:[2.45,4.35,1.42],drift:.02},eface:{eye:[.22,5.35,1.32],aim:[.62,3.95,1.30],drift:.02}}}),
  // c2-door (party/plays/act4a-door.js): the inn's guest wing, its door shut, her room over it. The frame: right and left as one looks at the house, metres from its wall, metres over the ground.
  // Nobody is in any of these pictures but, at the end, a hand of hers. needs: the house itself is there before the picture is; wait: whoever is played stands across the lane.
- door:Object.freeze({at:{x:-6.85,z:11.45},y:.12,yaw:Math.PI/2,side:-1,needs:'house-02-tall-home',wait:[3.4,9.5,180],people:{},clear:40,play:'act4a-door',cams:{
+ door:Object.freeze({at:{x:-6.85,z:11.45},y:.12,yaw:Math.PI/2,side:-1,needs:'house-02-tall-home',wait:[3.4,9.5,180],people:{},clear:40,hide:['v03-pet-adventurer-dog','v03-pet-scarf-cat','v03-pet-courier-bird','v03-pet-map-mouse'],play:'act4a-door',cams:{
   front:{eye:[2.9,8.6,1.62],aim:[.35,0,2.62],drift:.02},place:{eye:[2.45,3.20,1.28],aim:[.62,.10,.70],drift:.03},
   floor:{eye:[.50,-2.00,3.74],aim:[-.01,-1.335,3.05],fov:.56,drift:.04},page:{eye:[-.36,-1.56,4.02],aim:[-.045,-1.875,3.845],fov:.34,drift:.03}}}),
  // c2-woods (party/plays/act4a-woods.js). She lies where she was left; Vivian comes from her left: first a voice and a light over the leaves, then the hem of a coat and a hand, and she goes down

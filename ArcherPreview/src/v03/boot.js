@@ -50,6 +50,7 @@ import {setupAccessibility,disposeAccessibility,mountAccessibilitySettings} from
 import {mountPlayerTextureSettings} from './player-texture-choice.js';
 import {mountRemasterSettings} from './remaster-theme.js';
 import {mountLookSettings} from './look/look-settings.js';
+import {organizeDeveloperSettings} from './settings-tidy.js';
 import {mountThermalSettings} from './thermal-guard.js';
 import {simplifyPlainsDistance} from './plains-distance-choice.js';
 import {createHudBlurDiagnostic} from './hud-blur-diagnostic.js';
@@ -622,7 +623,7 @@ export function setupV03(api){
  const sickbed=createSickbed({member:id=>story?.member?.(id)??null});
  // A page asked for with ?qa: its pictures of chapter 2 can be set up by hand (party/stage-lab.js: globalThis.moonforestStage).
  const QA_STAGE=/[?&]qa\b/.test(globalThis.location?.search??'');if(QA_STAGE)void import('./party/stage-lab.js').then(lab=>{globalThis.moonforestStage=lab.createStageLab({story:()=>story,director:()=>director,world:()=>api.world});});
- const director=createStageDirector({...(import.meta.env?.DEV||QA_STAGE?{sets:globalThis.moonforestStageSets??={...STAGE_SETS}}:{}),doc,api,party,member:id=>id==='rika'?stage2?.rival?.member??null:story.member(id),rehome:member=>story.rehome(member),others:()=>story.people,carriage:()=>story.carriage,sound:stageSound,sky:cue=>stage2?.cueSky(cue),cot:sickbed,hidden:()=>opening.covering===true,makeFilm:()=>createSpringFilm({api,doc,hidden:()=>opening.covering===true,hours:hour=>api.world?.v03Remaster?.setHour?.(hour)})});
+ const director=createStageDirector({...(import.meta.env?.DEV||QA_STAGE?{sets:globalThis.moonforestStageSets??={...STAGE_SETS}}:{}),doc,api,party,member:id=>id==='rika'?stage2?.rival?.member??null:story.member(id),rehome:member=>story.rehome(member),others:()=>story.people,carriage:()=>story.carriage,sound:stageSound,sky:cue=>{if(cue.hour!=null&&!party.on)api.world?.v03Remaster?.setHour?.(cue.hour);stage2?.cueSky(cue);},cot:sickbed,hidden:()=>opening.covering===true,makeFilm:()=>createSpringFilm({api,doc,hidden:()=>opening.covering===true,hours:hour=>{stage2?.cueSky?.({hour});api.world?.v03Remaster?.setHour?.(hour);}})});
  const partyChat=createPartyChat({doc,host:root,onSay:(who,text)=>story?.speaks?.(who,text)});
  stage2=createChapterStage({api,story,party,director,bed:sickbed,makeTorches:spots=>createWatchTorches({world:api.world,spots,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0}),makeHorde:()=>createHordeLights({scene:api.world.scene,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0,sound:(cue,options)=>api.playSound?.(cue,options)}),chat:partyChat,content:sharedStory,sound:stageSound,makeTurn:()=>createElenaTurnPlay({api,doc,t,party,line:(id,i)=>sharedStory.DIALOGUES?.[id]?.[i]?.text??'',tell:(who,text)=>story.tellCut?.(who,text),ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0}),makeRival:()=>createPartyRival({api,doc,host:root,incoming:foe=>party.incoming(foe),gathering:()=>!!party.gathering,name:speaker('리카'),sound:(cue,options)=>api.playSound?.(cue,options)})});
  // The village's own fighters (0.4, user 2026-12-24): both chapters. Wounds are kept per chapter, beside the chapter's record.
@@ -695,7 +696,7 @@ export function setupV03(api){
   api,battle,input,actions,pilot,pilotInput,state,
   titleFoe:TITLE_FOE,titleFoeFadeSeconds:TITLE_FOE_FADE_SECONDS,
   titleCamera:TITLE_CAMERA,titleLookAhead:TITLE_LOOK_AHEAD,
-  swordPilot,lines:attackLines,party,wait,missing:()=>api.getState?.()?.missing??0,pair:()=>chapterOneTold(),curtain:on=>{state.curtained=on;title.setCurtain(on);if(!on){uncoverTitle();twoStand();}},
+  swordPilot,lines:attackLines,party,wait,missing:()=>api.getState?.()?.missing??0,pair:()=>chapterOneTold(),curtain:on=>{state.curtained=on;title.setCurtain(on);if(!on){uncoverTitle();if(state.pair||!state.summoning)twoStand();}},
  });
  // Where the two stand on the title they are its picture: the start is over when they are there, not when the menu stands over the black (main.js startEnded: the rest of the map, what stands behind the lens and the next screens' files come then). Until
  // 2026-12-30 all of that was asked for in the moment in which the two were.
@@ -820,6 +821,8 @@ export function setupV03(api){
    if(party.on&&!state.arriving)await Promise.race([party.prepare(),wait(20000)]);
    // She, or whoever else is played: not before they can be seen. (A trip to the record's own map keeps her as she is, so she is dressed before it.)
    if(!party.on)await needHero(true);
+   // (the record's own sword and shield were put on with the screen above: neither is seen to come)
+   await api.wornReady?.();
    if(place.length)await Promise.race([Promise.allSettled(place),wait(PLACE_WAIT)]);
    // A chapter that begins with a picture of its own (chapter 2: spring-film.js): the loading picture goes when that stands, not before.
    const first=state.arriving?null:stage2.prologue?.();if(first)await Promise.race([first,wait(20000)]);
@@ -988,8 +991,9 @@ export function setupV03(api){
   // 불러오기 → slot → chapter → that record (its current chapter continues where it was).
   if(action==='new'){
    if(!ready){api.toast?.(t('toast.preparing'));return;}
-   // Without any record there is nothing to choose between: three empty places were the first thing a newcomer was asked about (2026-12-30). A file is restored from 불러오기, which is open then too (canLoad).
-   const slot=save.index().some(meta=>meta.used)?await pickSlot('new'):save.slot;if(slot===null)return;
+   // Without any record there is nothing to choose between (author, 2026-12-31: "저장이 없으면 건너뛰기"): the chapters come at once and the record goes into the first place,
+   // whichever this page is bound to (it may still be bound to the place of a record that was deleted since). A file is restored from 불러오기, which is open then too (canLoad).
+   const slot=save.index().some(meta=>meta.used)?await pickSlot('new'):1;if(slot===null)return;
    const meta=save.index()[slot-1];
    if(meta.used){
     const ok=await title.confirm({title:t('confirm.overwriteTitle'),message:t('confirm.overwrite',{slot}),accept:t('confirm.overwriteAccept')});if(!ok)return;
@@ -1002,10 +1006,11 @@ export function setupV03(api){
    if(!gameState().ready){api.toast?.(t('toast.preparing'));return;}
    // In place (2026-11-19, user): wipe and bind the slot on this page so the
    // click that started the game keeps its sound; reload only as a fallback.
-   if(meta.used||slot!==save.slot){
+   // restoredHere: the record of the place this page is bound to was deleted or restored since; what it held is still in memory (gold, bag, growth).
+   if(meta.used||slot!==save.slot||restoredHere.has(slot)){
     if(!api.restartProgress){if(meta.used&&!save.wipe(slot)){api.toast?.(t('toast.wipeFailed'));return;}saveStore?.clearSlotBackup(slot);reloadInto(slot,'new',null);return;}
     if(!save.restartIn(slot)){api.toast?.(t('toast.wipeFailed'));return;}
-    saveStore?.clearSlotBackup(slot);
+    saveStore?.clearSlotBackup(slot);restoredHere.delete(slot);
     api.restartProgress();
    }
    if(choice.id!==1){
@@ -1166,6 +1171,7 @@ export function setupV03(api){
    });
   });
   host.append(leave);
+  organizeDeveloperSettings({doc,dialog,host,t,liveFps:api.liveFps?.get?.()??false,onLiveFps:v=>api.liveFps?.set?.(v)});
  }
  // Back to the title without reloading the page (user, 2026-11-21: the reload ran the
  // whole loading again). The loaded world, models and textures stay; only the play is put
@@ -1220,9 +1226,21 @@ export function setupV03(api){
  }
  // The loading card's progress (#loading-progress width, #loading-bytes
  // "1.2 / 5.4 MB") mirrored onto the title veil while the card is up.
- let downloadWatch=null,glideTimer=0,pairAsked=false;
+ let downloadWatch=null,pairFetchWatch=null,glideTimer=0,pairAsked=false;
  // The title's two bodies (13 MB): asked for as soon as the game's own files are here, eight seconds before the menu on his phone, and not after it.
- function fetchPair(){if(pairAsked||appleTouch||!chapterOneTold())return;pairAsked=true;fetchCast(['joachim','apprentice-elena']);}
+ function fetchPair(){if(pairAsked||appleTouch||!chapterOneTold())return;pairAsked=true;pairFetchWatch?.disconnect();pairFetchWatch=null;fetchCast(['joachim','apprentice-elena']);}
+ // Before the logo hands over to the title, watch #loading-bytes so the two bodies start transferring as soon as the game's own transfer finishes.
+ function watchBootPairFetch(){
+  if(pairAsked||appleTouch||!chapterOneTold()||pairFetchWatch)return;
+  const bytes=doc.getElementById('loading-bytes'),Watch=view?.MutationObserver;
+  const sync=()=>{
+   if(pairAsked||state.disposed){pairFetchWatch?.disconnect();pairFetchWatch=null;return;}
+   const phase=bytes?.dataset?.phase;
+   if(phase==='scene'||phase==='model'||(!html.dataset.loading&&!!bytes))fetchPair();
+  };
+  if(Watch){pairFetchWatch=new Watch(sync);if(bytes)pairFetchWatch.observe(bytes,{attributes:true,attributeFilter:['data-phase']});pairFetchWatch.observe(html,{attributes:true,attributeFilter:['data-loading']});}
+  sync();
+ }
  // Beside the percent: the megabytes while downloading, then what is being drawn (user, 2026-11-20).
  // Fed every frame while the title is black: one input object reused, the
  // stage's words looked up only when the stage changes (no per-frame strings).
@@ -1321,6 +1339,7 @@ export function setupV03(api){
  }else{
   // Logo -> title: the loading card under the black title stays black (v03.css).
   html.dataset.v03Veil='1';
+  watchBootPairFetch();
   if(splash?.done)splash.done.then(()=>{splash.remove?.();showTitle();});else showTitle();
  }
  // A loading/frame failure owns the screen: its retry UI must be reachable.
@@ -1536,6 +1555,8 @@ export function setupV03(api){
   refuseTravel(destination){if(state.screen==='play'&&!state.disposed)story.refuseTravel?.(destination);},
   // main.js (map portal): true when the story leads from here to another place than the portal's own; go(character) is the trip.
   leaveFor(destination,go){return state.screen==='play'&&!state.disposed&&story.leaveFor?.(destination,go)===true;},
+  // main.js (map trip): this is her first sight of the village (first-sight.js).
+  firstSight(map){return state.screen==='play'&&!state.disposed&&story.firstSight?.(map)===true;},
   // main.js (constrainPlayerPosition): people and monsters stop the warrior's step (story.js blockBodies).
   blockBodies(position,previous,radius,monsters=true){return state.screen==='play'&&!state.disposed?story.blockBodies(position,previous,radius,monsters):0;},
   // main.js (map-travel returnGate): going straight back to the map just left asks first
@@ -1653,7 +1674,11 @@ export function setupV03(api){
    // 0.3's own effects (level-up, forge, horse) are fetched once the loading cover clears (after title reveal, or immediately in opening/resume/play).
    if(!state.soundsAdded&&s.ready&&!html.dataset.loading&&!(state.screen==='title'&&!state.revealed)){state.soundsAdded=true;try{api.addSounds?.(V03_SOUNDS);}catch(error){console.warn('[MoonForest 0.4] sounds unavailable',error);}}
    // The world stands and the logo is still going: whether it is quiet is seen from here on, and the menu follows the logo at once. (Until 2026-12-30 that was counted only when the logo had gone.)
-   if(state.screen==='boot'&&s.ready)state.quietTime=!(s.pending>0)?state.quietTime+dt:0;
+   if(state.screen==='boot'&&s.ready){
+    state.quietTime=!(s.pending>0)?state.quietTime+dt:0;
+    // Start building Joachim and Elena behind the fading logo instead of waiting for splash.done + title reveal.
+    if(chapterOneTold()&&!state.pairPrimed){state.pairPrimed=true;fetchPair();party.set({members:['joachim','elena'],active:'joachim',swap:false,title:true});void party.prepare();if(swordPilot)void Promise.resolve(api.longsword?.()).catch(()=>{});}
+   }
    if(state.screen==='title'){
     if(s.ready&&!state.sceneShown){state.sceneShown=true;api.dressAgain?.();state.worldReadyAt=performance.now();input.setSuspended(true);loadTrace.mark('title:world-ready');api.titleProbe?.('start');state.pairTitle=chapterOneTold();fetchPair();funnel.mark('map_ready');}
     if(state.sceneShown&&!state.revealed){
@@ -1764,6 +1789,6 @@ export function setupV03(api){
    foes:()=>(battle.encounters??[]).map(foe=>({kind:foe.summonKind??foe.kind,active:!!foe.active,hp:Math.round(foe.brain?.hp??0),x:+(foe.actor?.position.x??0).toFixed(1),z:+(foe.actor?.position.z??0).toFixed(1)})),
   },
   inspect:()=>({story:story.inspect(),combat:combatTarget.inspect(),feel:combatFeel.inspect(),chain:lightChain?.inspect()??null,duel:duel?.inspect()??null,funnel:funnel.inspect(),screen:state.screen,attract:state.attract,slot:save.slot,intent:save.intent,playSeconds:Math.floor(state.playSeconds),worldStarted:state.worldStarted}),
-  dispose(){if(state.disposed)return;state.disposed=true;unwatchStorageError?.();stage2.dispose();militia.dispose();trainees.dispose();party.dispose();delete html.dataset.v03ParryCounter;uncoverTitle();threatEdge?.dispose();threatEdge=null;if(battle?.combat){battle.combat.isParryRiposte=null;if(battle.combat.onJustGuard===handleJustGuard)battle.combat.onJustGuard=null;if(battle.combat.onSwordParry===handleSwordParry)battle.combat.onSwordParry=null;if(battle.combat.onSwordBlock===handleSwordBlock)battle.combat.onSwordBlock=null;}duel?.dispose();duel=null;cavePreview?.dispose();cavePreview=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;foresight?.dispose();foresight=null;bossSkillVfx?.dispose();bossSkillVfx=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();clearCape();liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
+  dispose(){if(state.disposed)return;state.disposed=true;unwatchStorageError?.();stage2.dispose();militia.dispose();trainees.dispose();party.dispose();delete html.dataset.v03ParryCounter;uncoverTitle();threatEdge?.dispose();threatEdge=null;if(battle?.combat){battle.combat.isParryRiposte=null;if(battle.combat.onJustGuard===handleJustGuard)battle.combat.onJustGuard=null;if(battle.combat.onSwordParry===handleSwordParry)battle.combat.onSwordParry=null;if(battle.combat.onSwordBlock===handleSwordBlock)battle.combat.onSwordBlock=null;}duel?.dispose();duel=null;cavePreview?.dispose();cavePreview=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;foresight?.dispose();foresight=null;bossSkillVfx?.dispose();bossSkillVfx=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();clearCape();liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();downloadWatch?.disconnect();pairFetchWatch?.disconnect();pairFetchWatch=null;view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
  };
 }

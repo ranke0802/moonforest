@@ -363,7 +363,7 @@ export function setupHudLayout({root,storage,getReady=()=>true,resetInput=()=>{}
   listen(win,'blur',clearDrag);listen(doc,'visibilitychange',()=>{if(doc.hidden)clearDrag();});
   listen(dialog,'keydown',event=>{if(event.target.closest('input,textarea,select,button,summary'))return;if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)){event.preventDefault();const g=group();if(g.locked)return;const step=event.shiftKey?10:1,v=draft[selectedComponent??g.id];if(event.key.includes('Left')||event.key.includes('Right'))v.x=clamp(v.x+(event.key==='ArrowLeft'?-step:step)/view.width,-.9,.9);else v.y=clamp(v.y+(event.key==='ArrowUp'?-step:step)/view.height,-.9,.9);draw();}});
   const entry=doc.createElement('button');entry.type='button';entry.id='open-hud-layout';entry.textContent='HUD 위치 · 크기';entry.setAttribute('aria-haspopup','dialog');entry.setAttribute('aria-controls',dialog.id);entry.className='motion-speed-toggle';
-  const host=root.querySelector('#camera-follow-options')?.parentElement??root.querySelector('.settings-sections');host?.append(entry);listen(entry,'click',open);
+  const host=root.querySelector('.settings-display-options')?.parentElement??root.querySelector('#camera-follow-options')?.parentElement??root.querySelector('.settings-sections');host?.append(entry);listen(entry,'click',open);
   const observer=win.ResizeObserver?new win.ResizeObserver(schedule):null;observer?.observe(root);for(const g of groups)observer?.observe(g.node);
   // A closed dialog has no box: what changes in it (the frame rate in the settings, twice a second) must not measure the whole
   // HUD again. Opening it changes its size, which the observer above sees; one with parts the player has moved stays ready.

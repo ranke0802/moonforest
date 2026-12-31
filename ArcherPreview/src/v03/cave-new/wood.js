@@ -88,7 +88,7 @@ export function* addWood(skin){
  const tube=(line,sides,key)=>{const start=V+P.length/3,idx=T.get(key)??T.set(key,[]).get(key);
   for(let i=0;i<line.length;i++){const a=line[Math.max(0,i-1)],b=line[Math.min(line.length-1,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],l=Math.hypot(dx,dy,dz)||1,t=[dx/l,dy/l,dz/l],u=Math.abs(t[1])>.9?[1,0,0]:[0,1,0],s=[t[1]*u[2]-t[2]*u[1],t[2]*u[0]-t[0]*u[2],t[0]*u[1]-t[1]*u[0]],k=1/(Math.hypot(...s)||1),S=s.map(v=>v*k),Q=[t[1]*S[2]-t[2]*S[1],t[2]*S[0]-t[0]*S[2],t[0]*S[1]-t[1]*S[0]];
    for(let j=0;j<sides;j++){const g=j/sides*Math.PI*2,x=Math.cos(g),y=Math.sin(g),n=[S[0]*x+Q[0]*y,S[1]*x+Q[1]*y,S[2]*x+Q[2]*y],r=line[i][3]*(1+.22*Math.sin(g*2+i*.9));P.push(line[i][0]+n[0]*r,line[i][1]+n[1]*r,line[i][2]+n[2]*r);N.push(n[0],n[1],n[2]);}
-   if(i)for(let j=0;j<sides;j++){const A=start+(i-1)*sides+j,B=start+(i-1)*sides+(j+1)%sides,C=A+sides,D=B+sides;idx.push(A,B,C,B,D,C);}}};
+   if(i)for(let j=0;j<sides;j++){const A=start+(i-1)*sides+j,B=start+(i-1)*sides+(j+1)%sides,C=A+sides,D=B+sides;idx.push(A,C,B,B,C,D);}}};
  const hanging=[];// how far each point of a hanging root is from the roof, and how long the whole (give-way.js)
  for(const [x,z,down,thick,lean] of ROOTS){
   const first=P.length;columnAt(x,z,c);let y=c.height+4.5;while(y<ROCK.y1-1&&rockAt(c,y)>0)y+=.25;const n=9,line=[],key=tileOf(x,z),free=Math.min(down,Math.max(1.4,y-c.height-3.1));

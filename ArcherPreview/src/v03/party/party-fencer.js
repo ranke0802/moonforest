@@ -29,7 +29,7 @@ const short=name=>String(name??'').replace(/^.* /,'');
 export async function createPartyFencer({scene,world=null,visible=false,home=null,base,isCurrent=()=>true,trails=()=>true,load=LoadAssetContainerAsync,fetchJson=url=>fetch(url).then(response=>{if(!response.ok)throw new Error('fencer '+response.status);return response.json();})}){
  const config=await fetchJson(new URL('warrior-v3-mobile2k.json',base));
  // The new Rika over this one (rika-new/double.js): her old skin is not drawn, nor are its pictures fetched; no cape, no old lids.
- const file=new URL(config.model,base),other=visible&&world&&wantsNewRika()?await import('../rika-new/double.js').catch(()=>null):null,bare=other?await other.bare(file):null;let double=null;const how={y:0,state:null,roll:null,moving:false,stands:null,look:null};
+ const file=new URL(config.model,base),other=visible&&world&&wantsNewRika()?await import('../rika-new/double.js').catch(()=>null):null,bare=other?await other.bare(file):null;let double=null,painted=null;const how={y:0,state:null,roll:null,moving:false,stands:null,look:null};
  const laid=visible?keptClips().read(clipKey('warrior-v3',config.model)):null;
  const container=await load(bare?.text??file.href,scene,bare?{rootUrl:new URL('.',file).href,pluginExtension:'.gltf'}:visible?{}:{pluginOptions:{gltf:{skipMaterials:true}}});
  const drop=()=>{try{container.dispose();}catch{/* gone with the scene */}};
@@ -42,6 +42,7 @@ export async function createPartyFencer({scene,world=null,visible=false,home=nul
  if(visible){
   for(const mesh of container.meshes){if(!mesh.getTotalVertices?.())continue;mesh.isPickable=false;if(mesh.skeleton){if(mesh.isVerticesDataPresent(VertexBuffer.MatricesWeightsExtraKind))mesh.numBoneInfluencers=8;mesh.skeleton.useTextureToStoreBoneMatrices=true;mesh.alwaysSelectAsActiveMesh=true;}try{world?.shadows?.addShadowCaster?.(mesh,false);}catch{/* no shadows here */}}
   world?.lighting?.registerMeshes?.(container.meshes);applyCharacterSurfaceStyle(container,'player');attachCharacterOutlines(container,'warrior');
+  if(bare)painted=other.paintGear({scene,container,config,base});// (her sword is the old one: its picture did not come with the bare model)
  }
  // Only joints are needed: the skin is let go, the sword stays as a place in the hand.
  else for(const mesh of [...container.meshes]){mesh.isVisible=false;mesh.isPickable=false;mesh.layerMask=0;mesh.receiveShadows=false;}
@@ -61,7 +62,7 @@ export async function createPartyFencer({scene,world=null,visible=false,home=nul
   if(scene.isDisposed||!isCurrent()){drop();root.dispose();return null;}
  }
  if(other){try{double=await other.createDouble({world,scene,container,root,sword,scabbard,idle:animator.clips.idle});}catch(error){console.warn('[MoonForest 0.4] new Rika',error);}if(!double)void other.dressAgain(scene,container,bare);}
- let trail=null;try{trail=createSwordTrailV03(scene,{shown:trails});}catch{trail=null;}
+ await painted;let trail=null;try{trail=createSwordTrailV03(scene,{shown:trails});}catch{trail=null;}
  // She blinks where a told scene looks at her (stage-director.js marks it on the scene), not in the bout.
  const blink=visible?await createHeroBlink({scene,model:container}):null;if(scene.isDisposed||!isCurrent()){blink?.dispose();trail?.dispose?.();double?.dispose();drop();root.dispose();return null;}
  const blade=[[0,0,0],[0,0,0]],previous=[[0,0,0],[0,0,0]],sample={contacts:[{blade,previous}]},put=(row,p)=>{row[0]=p.x;row[1]=p.y;row[2]=p.z;};

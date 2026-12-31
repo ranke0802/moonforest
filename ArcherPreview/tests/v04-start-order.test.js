@@ -25,7 +25,7 @@ test('the first load draws nothing while it waits for the land, and asks for the
  assert.match(main,/render\(0\);const land=withoutPictures\(world\.look\?\.settled\(LAND_WAIT\)\);/);assert.match(main,/await land;loadMark\('load:land'\);await settleWorldBehindCover\(\);/,'the logo begins to go then (v04-logo-leaves)');assert.match(main,/loadingAsset&&\(!ready\|\|world\.coveredDraw\.waits>0\)/);
  const wait=main.slice(main.indexOf('async function withoutPictures('),main.indexOf('async function settleWorldBehindCover('));assert.match(wait,/finally\{draw\.waits--;\}/);
  assert.match(main,/destruction\?\.enter\(\{after:world\.firstPicture\?menuStands\(\):null\}\)/);assert.match(main,/startEnded:\(\)=>\{tellMenu\?\.\(\);laterFiles\?\.open\(\);buildBehind\(\);/);
- assert.match(boot,/if\(state\.pairTitle\)state\.startDue=true;else api\.startEnded\?\.\(\);/);assert.match(boot,/if\(!on\)\{uncoverTitle\(\);twoStand\(\);\}/);
+ assert.match(boot,/if\(state\.pairTitle\)state\.startDue=true;else api\.startEnded\?\.\(\);/);assert.match(boot,/if\(!on\)\{uncoverTitle\(\);(?:if\(state\.pair\|\|!state\.summoning\))?twoStand\(\);\}/);
  // The word of a chosen record is taken from sessionStorage when the records are opened (save-slots.js createSaveSession): who asks later asks the records.
  assert.equal(main.slice(main.indexOf('const v03Save=')).includes(":intent:v1'"),false);
 });

@@ -167,7 +167,7 @@ vec3 lgShown;
   if(damp>.40){wet=max(wet,smoothstep(.55,.95,damp+(nB.y-.5)*.3)*.35);stuff*=mix(1.,.86,smoothstep(.55,.95,damp)*(1.-lgW.y));}
   stuff*=tone;if(lkOut.w>0.)stuff*=lgRain(grass);if(max(lgW.y,lgW.z)>0.){highp vec3 a=stuff;waterAlbedo(a,lgP,lgW);stuff=a;}if(lkSkyA.w>0.)stuff=lgNight(stuff);
   vec3 through=lkSun.rgb*vec3(1.10,1.20,.34)*(lgSite.w*1.1*${f(MEADOW.through)});
-  c=stuff*(sunny*(band*(1.-shut_*.62))+through*(vLgFar.w*sun_*grass)+vLgSky.rgb*(1.-shut_));
+  c=stuff*(sunny*(band*(1.-shut_*.62))+through*(vLgFar.w*sun_*grass)+lkSky(N)*(1.-shut_));
   float shine=(smoothness+wet*w*.8)*lgOn.z;if(shine>.3){vec3 H=normalize(normalize(lkEye.xyz-lgP)+lgL);c+=sunny*(.42*smoothstep(.0,.012,dot(N,H)-mix(1.02,.958,min(shine,1.)))*sun_*min(1.,shine*1.6));}
   if(max(lgW.x,max(lgW.y,lgW.z))>.004&&grass<1.){highp vec3 a=c;waterLight(a,lgP,N,normalize(lkEye.xyz-lgP),lgW,sun_);c=mix(a,c,grass);}
  }

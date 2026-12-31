@@ -92,15 +92,18 @@ export async function prepareMapResources(world,base,onProgress,onStream,options
   return resourceSetup(world,async context=>{
   const {lifetime,check,timeoutMs,timers}=context;
   const read=name=>readMapManifest(new URL(name+'.json',base),{timeoutMs,timers,signal:lifetime.signal});
+  const caveField=world.cave?prepareCaveCameraField():null;caveField?.catch(()=>{});
   const placing=options?.placedFiles?.().catch(()=>[]); // 0.4: what the placed props are made of, with the rest and not behind it
-  const [village,sizes,ground,resident]=await lifetime.run(()=>Promise.all([prepareVillageStart(world,{lifetime,timeoutMs,timers}).then(value=>{context.prepared=value;return value;}),read('resource-index').then(value=>{if(value?.revision)setManifestCacheRevision(value.revision);return value;}),oldGround(world,read),world.cave?read('elena'):null,world.cave?prepareCaveCameraField():null]));check();
+  const [village,sizes,ground,resident]=await lifetime.run(()=>Promise.all([prepareVillageStart(world,{lifetime,timeoutMs,timers}).then(value=>{context.prepared=value;return value;}),read('resource-index').then(value=>{if(value?.revision)setManifestCacheRevision(value.revision);return value;}),oldGround(world,read),world.cave?read('elena'):null]));check();
   // The manifest/setup wait is bounded. Do not impose a total 45s ceiling on
   // a healthy large 8K download that continues making byte progress.
   lifetime.finishDeadline();
   const placed=await placedOf(placing,sizes,context);
   // The same live player, sky, decoder and training target already own their
   // resources. Only destination-map bytes belong in this download progress.
-  await prepareDownloads(world,base,sizes,[...village.resources,...ground.resources,...placed,...(resident?.resources??[])],village.plan,onProgress,onStream,context);
+  // Run the cave geometry worker in parallel with downloads rather than blocking them.
+  const dl=prepareDownloads(world,base,sizes,[...village.resources,...ground.resources,...placed,...(resident?.resources??[])],village.plan,onProgress,onStream,context);
+  await (caveField?lifetime.run(()=>Promise.all([dl,caveField])):dl);
   },options);
 }
 
@@ -109,6 +112,8 @@ export async function prepareStartupResources(world,playerUrl,onProgress,onStrea
   const {lifetime,check,timeoutMs,timers}=context,base=new URL('./',playerUrl),read=name=>readMapManifest(new URL(name+'.json',base),{timeoutMs,timers,signal:lifetime.signal});
   const playerName=playerUrl.pathname.split('/').at(-1).replace('.json','');
   context.usesPlayer2k=playerName===PLAYER_2K_KTX2;
+  // Start growing the new cave in its worker right away so it overlaps resource-index, manifests and downloads.
+  const caveField=world.cave?prepareCaveCameraField():null;caveField?.catch(()=>{});
   // Validate resource-index.json first (always no-cache) so its revision unlocks Cache Storage
   // reuse for player + all remaining manifests in one parallel batch on warm visits.
   const sizes=await lifetime.run(()=>read('resource-index'));check();
@@ -116,7 +121,7 @@ export async function prepareStartupResources(world,playerUrl,onProgress,onStrea
   // Her own files may be on the line already (beginPlayerFiles): then this download is the map's alone, and both are its end.
   const placing=options?.onPlan&&options.placedFiles?options.placedFiles().catch(()=>[]):null;
   const [player,village,ground,sky,environment,ktx,meshopt,resident]=await lifetime.run(()=>Promise.all([
-    read(playerName).then(own=>options?.player?.(own)??own),prepareVillageStart(world,{lifetime,timeoutMs,timers}).then(value=>{context.prepared=value;return value;}),oldGround(world,read),read('sky'),read('environment'),read('ktx2-decoder'),read('meshopt-decoder'),world.cave?read('elena'):null,world.cave?prepareCaveCameraField():null]));check();lifetime.finishDeadline();
+    read(playerName).then(own=>options?.player?.(own)??own),prepareVillageStart(world,{lifetime,timeoutMs,timers}).then(value=>{context.prepared=value;return value;}),oldGround(world,read),read('sky'),read('environment'),read('ktx2-decoder'),read('meshopt-decoder'),world.cave?read('elena'):null]));check();lifetime.finishDeadline();
   // Configure the same decoder the GLTF loader uses before choosing which colour to
   // cache. The manifest is already in this document's cache. Workers are still lazy.
   if(world.gameplayV03){
@@ -139,8 +144,9 @@ export async function prepareStartupResources(world,playerUrl,onProgress,onStrea
     context.onFiles=(ready,fileSizes)=>{bar(fileSizes);options.onPlan({player,later,soon,ready:wanted=>hers&&wanted==='player'?hers.job:ready(typeof wanted==='string'?groups[wanted]:wanted)});};
   }
   const told=hers?joinProgress(hers,onProgress):onProgress,job=prepareDownloads(world,base,sizes,resources,village.plan,told,onStream,context);
-  let fileSizes;if(hers){job.catch(()=>{});try{[fileSizes]=await lifetime.run(()=>Promise.all([job,hers.job]));}finally{hers.onProgress=null;}
+  let fileSizes;if(hers){job.catch(()=>{});try{[fileSizes]=await lifetime.run(()=>Promise.all([job,hers.job,caveField]));}finally{hers.onProgress=null;}
     const more=hers.last,all=world.startupResources;if(more&&all)world.startupResources={...all,files:all.files+hers.files,downloadBytes:all.downloadBytes+more.total,cachedBytes:all.cachedBytes+more.cached};}
+  else if(caveField){[fileSizes]=await lifetime.run(()=>Promise.all([job,caveField]));}
   else fileSizes=await job;
   if(!options?.onPlan)bar(fileSizes);
   return player;

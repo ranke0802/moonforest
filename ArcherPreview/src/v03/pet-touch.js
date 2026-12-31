@@ -17,28 +17,32 @@ export const TOUCH=Object.freeze({pet:Object.freeze({down:.98,hold:1.7,up:1.02})
 // How the fingers point over what is held out: radians down, over a high animal and over a low one.
 export const HELD=Object.freeze([.62,1.0]);
 export const touchSeconds=(mode,knees=false)=>TOUCH[mode].down+TOUCH[mode].hold+TOUCH[mode].up+(knees?2*TOUCH.knees:0);
-// In the animal's own metres (it looks along +z, at her): the middle of the palm goes from `from` to `to` [up, ahead] over its head, the fingers `slope` radians down toward its
-// back. mouth: where its mouth is when it eats [up, ahead], bow: how far neck and head go down for that. away: metres from her to its middle, for a hand on it and
+// In the animal's own metres (it looks along +z, at her): the middle of the palm goes from `from` to `to` [up, ahead] over its head, higher by `arch` between them (a head is round), `aside` to its left, where the
+// palm has room between the ears; the fingers point `slope` radians down toward its back, more at the end than at the beginning. The way lies on the fur (2026-12-31: until then it ran 2 to 4 cm over it, and only a finger
+// touched). mouth: where its mouth is when it eats [up, ahead], bow: how far neck and head go down for that. away: metres from her to its middle, for a hand on it and
 // for a hand before it: of somebody on the balls of her feet, and on her knees (then her skirt lies before her, and it stands beyond the hem).
 export const STROKES=Object.freeze({
- 'adventurer-dog':Object.freeze({from:Object.freeze([.553,.120]),to:Object.freeze([.512,.036]),slope:12*D,mouth:Object.freeze([.35,.317]),bow:.30,away:Object.freeze([.72,.92]),held:Object.freeze([.785,.955])}),
- 'scarf-cat':Object.freeze({from:Object.freeze([.407,.118]),to:Object.freeze([.348,.034]),slope:24*D,mouth:Object.freeze([.235,.230]),bow:.34,away:Object.freeze([.64,.88]),held:Object.freeze([.675,.878])}),
- 'courier-bird':Object.freeze({from:Object.freeze([.264,.050]),to:Object.freeze([.212,.000]),slope:43*D,mouth:Object.freeze([.165,.172]),bow:.16,away:Object.freeze([.47,.86]),held:Object.freeze([.52,.875])}),
- 'map-mouse':Object.freeze({from:Object.freeze([.257,.036]),to:Object.freeze([.201,-.020]),slope:43*D,mouth:Object.freeze([.150,.115]),bow:.18,away:Object.freeze([.45,.82]),held:Object.freeze([.47,.83])}),
+ 'adventurer-dog':Object.freeze({from:Object.freeze([.536,.132]),to:Object.freeze([.517,.058]),arch:.005,aside:.020,slope:Object.freeze([11*D,21*D]),mouth:Object.freeze([.35,.317]),bow:.30,away:Object.freeze([.72,.92]),held:Object.freeze([.785,.955])}),
+ 'scarf-cat':Object.freeze({from:Object.freeze([.379,.105]),to:Object.freeze([.332,.041]),arch:.010,aside:.012,slope:Object.freeze([24*D,45*D]),mouth:Object.freeze([.235,.230]),bow:.34,away:Object.freeze([.64,.88]),held:Object.freeze([.675,.878])}),
+ 'courier-bird':Object.freeze({from:Object.freeze([.254,.041]),to:Object.freeze([.211,.001]),arch:.001,aside:.009,slope:Object.freeze([46*D,56*D]),mouth:Object.freeze([.165,.172]),bow:.16,away:Object.freeze([.47,.83]),held:Object.freeze([.52,.875])}),
+ 'map-mouse':Object.freeze({from:Object.freeze([.230,.021]),to:Object.freeze([.197,-.014]),arch:.006,aside:.012,slope:Object.freeze([46*D,60*D]),mouth:Object.freeze([.150,.115]),bow:.18,away:Object.freeze([.45,.785]),held:Object.freeze([.47,.83])}),
 });
-// Whose hand it is. palm: from the wrist to the middle of the palm's skin, metres along the fingers, to the thumb's side, out of the palm; food: the same to what she holds out between her fingers. kneel: on her knees, else on the balls of the feet.
+// Whose hand it is. palm: from the wrist to the middle of the palm's skin, metres along the fingers, to the thumb's side, out of the palm; open: how far each joint of the fingers is opened from how the model was made, radians, so that they do not
+// come down before the palm does; food: the same to what she holds out between her fingers. kneel: on her knees, else on the balls of the feet.
 // drop: how far the hips go down; back: and back; heels: how far the heels come up (radians); each knee goes the way its foot points. bow: how far the back bends, over a high animal and over a low one. far: how much farther off
 // it stands for a stroke and for food (longer legs).
 export const HANDS=Object.freeze({
- rika:Object.freeze({palm:Object.freeze([.078,0,.031]),food:Object.freeze([.150,.010,.034]),drop:.36,back:.02,heels:Object.freeze([.44,.86]),bow:Object.freeze([.66,1.10]),aside:.40}),
- joachim:Object.freeze({palm:Object.freeze([.085,0,.040]),food:Object.freeze([.160,.010,.050]),drop:.54,back:.02,heels:Object.freeze([.56,1.04]),bow:Object.freeze([.86,1.55]),aside:.56,far:Object.freeze([.02,.08])}),
- elena:Object.freeze({palm:Object.freeze([.075,0,.0195]),food:Object.freeze([.112,.010,.022]),kneel:true,bow:Object.freeze([.55,1.35]),aside:.20}),
+ rika:Object.freeze({palm:Object.freeze([.078,0,.037]),open:.3,food:Object.freeze([.150,.010,.034]),drop:.36,back:.02,heels:Object.freeze([.44,.86]),bow:Object.freeze([.66,1.10]),aside:.40}),
+ joachim:Object.freeze({palm:Object.freeze([.088,0,.047]),food:Object.freeze([.160,.010,.050]),drop:.54,back:.02,heels:Object.freeze([.56,1.04]),bow:Object.freeze([.92,1.55]),aside:.56,far:Object.freeze([.01,.08])}),
+ elena:Object.freeze({palm:Object.freeze([.075,0,.0155]),open:.2,food:Object.freeze([.112,.010,.022]),kneel:true,bow:Object.freeze([.55,1.98]),aside:.20}),
 });
 // How far before the ball of the foot the knee comes to be, and how far out the hand swings, metres.
 const KNEE=.14,ARC=.12,SOFT=.80;
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 /** Metres from her to the middle of the animal. */
 export const touchAway=(who,id,mode)=>STROKES[id][mode==='pet'?'away':'held'][HANDS[who].kneel?1:0]+(HANDS[who].far?.[mode==='pet'?0:1]??0);
+/** Where the middle of the palm is on it and how the fingers point there, along 0..1 (touchAt): {up, ahead, aside, slope}. */
+export function strokeAt(out,id,along){const S=STROKES[id],k=along;out.up=S.from[0]+(S.to[0]-S.from[0])*k+S.arch*4*k*(1-k);out.ahead=S.from[1]+(S.to[1]-S.from[1])*k;out.aside=S.aside;out.slope=S.slope[0]+(S.slope[1]-S.slope[0])*k;return out;}
 /** How low the animal is to her hand: 0 as high as the dog's head, 1 as low as the mouse. */
 export const touchDeep=(id,mode)=>clamp(((mode==='pet'?.55:.50)-(mode==='pet'?STROKES[id].from[0]:STROKES[id].mouth[0]))/.32,0,1);
 const ease=(from,to,t)=>{const k=Math.max(0,Math.min(1,(t-from)/(to-from)));return k*k*(3-2*k);};
@@ -77,8 +81,10 @@ export function createTouchBody({id,root,nodes,bones,hinge=null,eyes=null,height
  if(!hips||!hand||!chest||!shoulder||!fore||legs.some(leg=>!leg.thigh||!leg.shin||!leg.foot||!leg.toe))return null;
  for(const node of [shoulder,fore,hand])node.computeWorldMatrix(true);
  const line=createJointLine(root,[hips,...legs.flatMap(leg=>[leg.thigh,leg.shin,leg.foot,leg.toe])]);
- // The fingers of the right hand laid flat, as the model was made (a stance closes them): [joint, its turn on the one before].
- const flat=[];for(const row2 of bones){if(!/^RightHand(Thumb|Index|Middle|Ring|Pinky)[1-3]$|^hand_(f1|f2|th)R$/.test(row2.name))continue;const above=bones.find(one=>one.node===row2.node.parent);if(above?.restQ&&row2.restQ)flat.push({node:row2.node,open:Quaternion.Inverse(above.restQ).multiply(row2.restQ).normalize()});}
+ // The fingers of the right hand laid flat, as the model was made (a stance closes them), or a little further open for a hand that lies on something: [joint, its turn on the one before].
+ const flat=[],made=name=>bones.find(one=>one.name===name||one.name===m(name)),knuckle=new Vector3();{const H=made('RightHand'),F=made('RightHandMiddle1'),T=made('RightHandThumb1');if(H?.restP&&F?.restP&&T?.restP){F.restP.subtractToRef(H.restP,out);out.normalize();T.restP.subtractToRef(H.restP,knuckle);knuckle.subtractInPlace(out.scaleToRef(Vector3.Dot(knuckle,out),from));knuckle.normalize();}}
+ for(const row2 of bones){if(!/^RightHand(Thumb|Index|Middle|Ring|Pinky)[1-3]$|^hand_(f1|f2|th)R$/.test(row2.name))continue;const above=bones.find(one=>one.node===row2.node.parent);if(!above?.restQ||!row2.restQ)continue;
+  const open=Quaternion.Inverse(above.restQ).multiply(row2.restQ).normalize(),laid=open.clone();if(spec.open&&!/Thumb|thR$/.test(row2.name)){const own=new Vector3();knuckle.rotateByQuaternionToRef(Quaternion.Inverse(above.restQ),own);Quaternion.RotationAxis(own,-spec.open).multiplyToRef(open,laid);laid.normalize();}flat.push({node:row2.node,open,laid});}
  const arm=spec.kneel?null:room?.sides?.find(one=>one.up===shoulder)??null;
  const reach={left:null,right:wrist},asked={look:null,facing:0,seconds:.45,firm:0,reach:null},gone=new Vector3(),joint=new Vector3();const arms=Vector3.Distance(shoulder.absolutePosition,fore.absolutePosition)+Vector3.Distance(fore.absolutePosition,hand.absolutePosition);let raise=0,pose=null,aim=.06,dip=.6;
  const place=(node,q)=>{node.parent.absoluteRotationQuaternion.conjugateToRef(up);up.multiplyToRef(q,node.rotationQuaternion);node.rotationQuaternion.normalize();node.markAsDirty();node.computeWorldMatrix();};
@@ -157,7 +163,7 @@ export function createTouchBody({id,root,nodes,bones,hinge=null,eyes=null,height
    shoulder.computeWorldMatrix(true);joint.copyFrom(shoulder.absolutePosition);
    // The fingers go the way the forearm comes: else the wrist bends aside (CLAUDE.md: 20 degrees at most).
    if(firm>0){fore.computeWorldMatrix(true);hand.computeWorldMatrix(true);hand.absolutePosition.subtractToRef(fore.absolutePosition,way);const to=clamp(Math.atan2(Vector3.Dot(way,side),Vector3.Dot(way,front)),-.9,.9);aim+=(to-aim)*(1-Math.exp(-dt*9));dip+=(Math.atan2(-way.y,Math.hypot(way.x,way.z))-dip)*(1-Math.exp(-dt*9));}
-   if(firm>0)for(const {node,open} of flat){Quaternion.SlerpToRef(node.rotationQuaternion,open,firm,node.rotationQuaternion);node.markAsDirty();}
+   if(firm>0)for(const {node,open,laid} of flat){Quaternion.SlerpToRef(node.rotationQuaternion,roll>.5?open:laid,firm,node.rotationQuaternion);node.markAsDirty();}
   },
  };
 }

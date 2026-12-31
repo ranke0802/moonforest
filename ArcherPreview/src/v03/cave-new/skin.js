@@ -28,6 +28,24 @@ export function zonesAt(x,z,out={}){
  out.zone=best;out.r=r/w;out.g=g/w;out.b=b/w;out.moss=m/w;out.wet=q/w;return out;
 }
 export const zoneAt=(x,z)=>zonesAt(x,z).zone;
+// Smooth 2D zone lookup (5 floats per cell on a 0.8 m grid): identical smooth transition across zones without 225,000 per-vertex segment scans.
+const ZMIN=-60,ZSTEP=.8,ZN=166;
+let zoneGrid=null;
+function sampleZone(x,z,out){
+ if(!zoneGrid){
+  zoneGrid=new Float32Array(ZN*ZN*5);const tmp={};
+  for(let j=0;j<ZN;j++)for(let i=0;i<ZN;i++){zonesAt(ZMIN+i*ZSTEP,ZMIN+j*ZSTEP,tmp);const k=(j*ZN+i)*5;zoneGrid[k]=tmp.r;zoneGrid[k+1]=tmp.g;zoneGrid[k+2]=tmp.b;zoneGrid[k+3]=tmp.moss;zoneGrid[k+4]=tmp.wet;}
+ }
+ let u=(x-ZMIN)/ZSTEP,v=(z-ZMIN)/ZSTEP;if(u<0||v<0||u>=ZN-1||v>=ZN-1)return zonesAt(x,z,out);
+ const i=u|0,j=v|0,a=u-i,b=v-j,a1=1-a,b1=1-b,k00=(j*ZN+i)*5,k10=k00+5,k01=k00+ZN*5,k11=k01+5;
+ const w00=a1*b1,w10=a*b1,w01=a1*b,w11=a*b,g=zoneGrid;
+ out.r=g[k00]*w00+g[k10]*w10+g[k01]*w01+g[k11]*w11;
+ out.g=g[k00+1]*w00+g[k10+1]*w10+g[k01+1]*w01+g[k11+1]*w11;
+ out.b=g[k00+2]*w00+g[k10+2]*w10+g[k01+2]*w01+g[k11+2]*w11;
+ out.moss=g[k00+3]*w00+g[k10+3]*w10+g[k01+3]*w01+g[k11+3]*w11;
+ out.wet=g[k00+4]*w00+g[k10+4]*w10+g[k01+4]*w01+g[k11+4]*w11;
+ return out;
+}
 /** floor: this is the ground one walks on. wood: {from, to}: the vertices that are roots. */
 export function* growSkin({positions,normals,indices,wood=null,shade=null,own=0,columns=null,stones=null,blocks=null,things=null,ferns=null,steps=null,gives=null},{floor=false}={}){
  const n=positions.length/3,light=new Uint8Array(n*4),kind=new Uint8Array(n*4),tint=new Uint8Array(n*4),way=new Uint8Array(n*4),Z={},mid=new Float32Array(n*3),count=new Uint16Array(n),c={},rgb=[0,0,0,0,0,0],g=fields();
@@ -44,7 +62,7 @@ export function* growSkin({positions,normals,indices,wood=null,shade=null,own=0,
   // (whatever stands on the ground keeps the light from the ground at its foot - only there: its own top looks up as well)
   if(ny>.6&&y<h+.18)for(let k=0;k<FEET.length;k++){const f=FEET[k],dx=x-f[0],dz=z-f[1];if(dx>3||dx<-3||dz>3||dz<-3)continue;const e=Math.sqrt(dx*dx+dz*dz)/f[2];if(e<1.8)open*=1-f[3]*smooth(1.8,.95,e);}
   const block=blocks!==null&&i>=blocks.from&&i<blocks.to;lightAt(x,y,z,nx,ny,nz,rgb,block?.56:.34/* (the flanks of a block between two lit walls: what they throw back) */);for(let k=0;k<3;k++)light[q+k]=byte(Math.sqrt(rgb[k]*(.35+.65*open)));light[q+3]=byte(open);for(let k=0;k<3;k++)way[q+k]=byte(.5+.5*rgb[3+k]);way[q+3]=own&&i>=own&&i<(columns?.to??Infinity)?255:steps!==null&&i>=steps?50:0;
-  const lake=at(g.lake,x,z),low=lake<4?smooth(3.2,.3,y)*smooth(4,.5,lake):0,brook=Math.sqrt((x-BROOK.line[2][0])**2+(z-BROOK.line[2][1])**2)<18?smooth(5,1.5,y-h)*.5:0;zonesAt(x,z,Z);
+  const lake=at(g.lake,x,z),low=lake<4?smooth(3.2,.3,y)*smooth(4,.5,lake):0,brook=Math.sqrt((x-BROOK.line[2][0])**2+(z-BROOK.line[2][1])**2)<18?smooth(5,1.5,y-h)*.5:0;sampleZone(x,z,Z);
   // (dry where somebody sleeps: the bear before his stone)
   const dry=smooth(2.6,1.7,Math.hypot(x-DEN[0],z-DEN[1]));
   // (down the right side of the moonlight stair a little water runs)

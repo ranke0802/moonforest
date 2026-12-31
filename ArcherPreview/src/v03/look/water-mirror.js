@@ -51,7 +51,7 @@ export function doublesOf(placements,nearWater,heightAt,{reach=34,most=190}={}){
 export function createWaterMirror({scene,engine,map,options,touch,face,still:quiet=false}){
  const size=()=>{const w=engine.getRenderWidth(),h=engine.getRenderHeight(),pace=options.pace('mirror'),k=[.33,.27,.22,.17][pace]*(quiet?1.25:1),W=Math.max(96,Math.min(touch?560:760,Math.round(w*k/16)*16));return {width:W,height:Math.max(64,Math.round(W*h/Math.max(1,w)/8)*8)};};
  const first=size(),target=new RenderTargetTexture('look-water-mirror',first,scene,{generateMipMaps:false,doNotChangeAspectRatio:true,type:Constants.TEXTURETYPE_UNSIGNED_BYTE,samplingMode:Constants.TEXTURE_BILINEAR_SAMPLINGMODE,generateDepthBuffer:true,generateStencilBuffer:false});
- target.samples=4;target.clearColor=new Color4(0,0,0,0);target.renderParticles=false;target.renderSprites=false;target.ignoreCameraViewport=true;target.refreshRate=0;target.renderList=[];target.wrapU=target.wrapV=Constants.TEXTURE_CLAMP_ADDRESSMODE;
+ target.samples=touch?1:4;target.clearColor=new Color4(0,0,0,0);target.renderParticles=false;target.renderSprites=false;target.ignoreCameraViewport=true;target.refreshRate=0;target.renderList=[];target.wrapU=target.wrapV=Constants.TEXTURE_CLAMP_ADDRESSMODE;
  // Drawn once when it is asked for (refreshRate 0 is "once"), at the right place in the engine's frame.
  let made=false,turn=0,level=0,on=0,asked=false,figures=0;const still=[],plane=new Plane(0,1,0,0),flip=new Matrix(),view=new Matrix(),lens=new Matrix(),back=new Matrix(),shown=Matrix.Identity(),eye=new Vector3(),ubo=engine.supportsUniformBuffers?scene.createSceneUniformBuffer('look-water-mirror',{forceMono:true}):null;let mine=null;
  // The near wall of the lens is laid into the water, so that nothing below it gets into the picture (no clip plane: no new programs for anybody's paint).
@@ -83,7 +83,7 @@ export function createWaterMirror({scene,engine,map,options,touch,face,still:qui
    const pace=options.pace('mirror'),want=options.on('mirror')&&seen<46?clamp((46-seen)/8):0;on=made?on+(want-on)*Math.min(1,dt*6):0;if(want===0&&on<.02)on=0;face.mirrorOn=on;face.mirror=made?target:face.mirror;
    if(want===0){asked=false;return;}
    const w=size(),s=target.getSize();if(Math.abs(s.width-w.width)>24){target.resize(w);made=false;}
-   const every=(touch?2:1)+pace+(seen>22?1:0);if(++turn<every&&made)return;turn=0;level=at;gather(x,z,near);target.resetRefreshCounter();asked=true;
+   const every=(touch?(quiet?3:2):1)+pace+(seen>22?1:0);if(++turn<every&&made)return;turn=0;level=at;gather(x,z,near);target.resetRefreshCounter();asked=true;
   },
   draws:()=>on>0||asked?target.renderList.length:0,
   dispose(){const i=scene.customRenderTargets.indexOf(target);if(i>=0)scene.customRenderTargets.splice(i,1);target.onBeforeRenderObservable.remove(before);target.onAfterRenderObservable.remove(after);target.renderList.length=0;still.length=0;target.dispose();ubo?.dispose();mine=null;face.mirrorOn=0;},

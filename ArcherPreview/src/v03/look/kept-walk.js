@@ -79,10 +79,10 @@ export function createWalk({scene,engine,camera,renderer}){
   open(){read();},
   mark(){rule(Constants.ALWAYS,WALK.mark,WALK.mark,Constants.REPLACE);engine.setStencilBuffer(true);},
   /** Puts down what is known of a strip and marks it. x, w: where in the picture (width by height) it lies; then: the view it was drawn with; toward: the way to the light; near: metres, how near the nearest of the land can be. */
-  carry({x,w,colour,depth,then},{width,height,toward,near}){
+  carry({x,w,texW,colour,depth,then},{width,height,toward,near}){
    const {effect}=wrapper,now=scene.getTransformMatrix();then.invertToRef(back);back.multiplyToRef(now,way);now.invertToRef(back);back.multiplyToRef(then,home);const depthRule=engine.getDepthFunction();
    renderer.applyEffectWrapper(wrapper,true,true);rule(Constants.ALWAYS,WALK.mark,WALK.mark,Constants.REPLACE);engine.setAlphaMode(Constants.ALPHA_DISABLE);engine.setColorWrite(true);engine.setDepthWrite(true);engine.setDepthFunction(Constants.ALWAYS);engine._viewport(x,0,w,height);
-   effect.setMatrix('landWay',way);effect.setMatrix('landWorld',back);effect.setFloat4('landSize',width,height,1/width,1/height);effect.setFloat4('landTile',x,w,1/w,0);effect.setFloat4('landRay',toward.x,toward.y,toward.z,WALK.tall);effect.setArray4('landWho',who);effect.setFloat('landCount',count);effect.setMatrix('landHome',home);effect.setFloat2('landNear',depthOf(near),depthOf(Math.max(near,WALK.side)));
+   effect.setMatrix('landWay',way);effect.setMatrix('landWorld',back);effect.setFloat4('landSize',width,height,1/width,1/height);effect.setFloat4('landTile',x,w,1/(texW??w),0);effect.setFloat4('landRay',toward.x,toward.y,toward.z,WALK.tall);effect.setArray4('landWho',who);effect.setFloat('landCount',count);effect.setMatrix('landHome',home);effect.setFloat2('landNear',depthOf(near),depthOf(Math.max(near,WALK.side)));
    effect.setTexture('landColour',colour);effect.setTexture('landDepth',depth);renderer.draw();
    if(depthRule===null||depthRule===undefined)engine.setDepthFunctionToLessOrEqual();else engine.setDepthFunction(depthRule);scene.resetCachedMaterial();
   },

@@ -93,4 +93,8 @@ test('a key stands once in a locale file, and a place has one name everywhere',a
   for(const place of ['village','plains','v3','v4','v5'].map(end=>'place.warrior-'+end).filter(name=>ko.ui[name]))assert.equal(pack.legacy[ko.ui[place]],pack.ui[place],id+' '+place);
  }
  for(const id of ['en','vi'])assert.doesNotMatch(readFileSync(new URL(`../src/v03/locales/${id}.js`,import.meta.url),'utf8'),/Montheim|Monthaim|Halion/,id);
+ const enPack=(await import('../src/v03/locales/en.js')).default;
+ assert.equal(enPack.story.speakers['리카'],'Mercenary · Rika');
+ assert.equal(enPack.story.speakers['나'],'Mercenary · Rika');
+ assert.equal(enPack.story.speakers['요아힘'],'Swordsman · Joachim');
 });

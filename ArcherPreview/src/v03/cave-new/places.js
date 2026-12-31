@@ -44,7 +44,7 @@ export const ENTRY=F({x:37,z:45.6});
 export const PORTAL=F({x:40.6,z:49.6,radius:3});
 // (out: which way one walks through it, by the last piece of its way: map-route.js turns her by it, so that she stands in the wood with the cave behind her)
 export const DAWN_EXIT=F({x:57,z:-26.4,radius:2.5,out:(line=>Math.atan2(line.at(-1)[0]-line.at(-2)[0],line.at(-1)[1]-line.at(-2)[1]))(WAYS.find(w=>w.id==='dawn').line)});
-export const WAYPOINT=F({x:29,z:-17.4});
+export const WAYPOINT=F({x:29,z:-14});// the head of the stair: 11.5 m from where the saint stands. (It lay 8.1 m from her: a hand more than she notices one at.)
 export const TRAINING=F({x:35,z:43});
 // ----- the small map draws rooms as circles and ways as ribbons: [x, z, floor, half width]
 export const MAP_ROOMS=F(ROOMS.flatMap(r=>{const s=Math.min(r.rx,r.rz),n=Math.max(1,Math.round((Math.max(r.rx,r.rz)-s)/2)+1),out=[];for(let i=0;i<n;i++){const t=n>1?i/(n-1)*2-1:0,d=(Math.max(r.rx,r.rz)-s)*t;out.push(F({x:r.x+(r.rx>r.rz?d:0),z:r.z+(r.rz>r.rx?d:0),r:s,height:r.h}));}return out;}));

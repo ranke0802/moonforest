@@ -4,11 +4,11 @@
 export const QUALITY_RESTORE_KEY='moonforest-quality-restore-v1';
 export const QUALITY_RESTORE_DEFAULTS=Object.freeze({steadyShadows:true,farActorShadows:true,farOutlines:true});
 // 0.3 desktop keeps every-frame shadows & distant actors/outlines ON by default;
-// 0.3 mobile (all touchDevice: iOS + Android) defaults to adaptive shadow/outline
-// throttling so AdaptivePerformance Levels 1-4 can engage before falling to Lv 5/6
-// while Lv 0 (steady 60 FPS) still uses shadowRefresh = 1 every frame.
+// 0.3 mobile (all touchDevice: iOS + Android) defaults to adaptive shadow throttling
+// while ALWAYS keeping character outlines ON by default (NEON-FIX3: outlines must
+// never be disabled by default or by automatic quality scaling).
 export const QUALITY_RESTORE_V03=Object.freeze({key:'moonforest-quality-restore-v3',defaults:Object.freeze({steadyShadows:true,farActorShadows:true,farOutlines:true})});
-export const QUALITY_RESTORE_V03_MOBILE_DEFAULTS=Object.freeze({steadyShadows:false,farActorShadows:false,farOutlines:false});
+export const QUALITY_RESTORE_V03_MOBILE_DEFAULTS=Object.freeze({steadyShadows:false,farActorShadows:false,farOutlines:true});
 export const QUALITY_RESTORE_V03_MOBILE=Object.freeze({key:QUALITY_RESTORE_V03.key,defaults:QUALITY_RESTORE_V03_MOBILE_DEFAULTS});
 export function qualityRestoreConfigFor({edition=null,touchDevice=false}={}){
  if(!edition)return {key:QUALITY_RESTORE_KEY,defaults:QUALITY_RESTORE_DEFAULTS};

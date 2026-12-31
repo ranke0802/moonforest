@@ -65,10 +65,10 @@ export function createPetPose({root,nodes,clips}){
    root.position.set(o.x,o.y+leap*o.hop+(o.fly>0?(.42+Math.sin(phase*5)*.03-lift*.012)*o.fly:0),o.z);root.rotation.set(o.fly*.38-(o.hop>0?Math.cos(phase*15)*Math.min(.16,o.hop*1.6):0),o.yaw,0);
    root.computeWorldMatrix(true);
   },
-  /** A point of it as it stands ([up, ahead] in its own metres), where it is now: carried by the head when `rides`. */
-  pointToRef(up,ahead,rides,out){
-   if(rides&&head&&headIn){head.computeWorldMatrix(true);still.multiplyToRef(headIn,carried);carried.multiplyToRef(head.getWorldMatrix(),carried);spot.set(0,up,ahead);return Vector3.TransformCoordinatesToRef(spot,carried,out);}
-   spot.set(0,up,ahead);return Vector3.TransformCoordinatesToRef(spot,root.getWorldMatrix(),out);
+  /** A point of it as it stands ([up, ahead] in its own metres, aside to its left), where it is now: carried by the head when `rides`. */
+  pointToRef(up,ahead,rides,out,aside=0){
+   if(rides&&head&&headIn){head.computeWorldMatrix(true);still.multiplyToRef(headIn,carried);carried.multiplyToRef(head.getWorldMatrix(),carried);spot.set(aside,up,ahead);return Vector3.TransformCoordinatesToRef(spot,carried,out);}
+   spot.set(aside,up,ahead);return Vector3.TransformCoordinatesToRef(spot,root.getWorldMatrix(),out);
   },
  };
 }

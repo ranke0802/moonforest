@@ -1,111 +1,77 @@
-# Moonforest · 달빛숲
+# MoonForest
 
-Unity로 만드는 쿼터뷰 액션 RPG 프로토타입입니다. 위치·전사·궁수로 밤의 숲을 탐험하고 슬라임, 꿀벌, 은빛 달늑대와 전투합니다. 현재 소스 기준은 **v4.21**입니다.
+![MoonForest](https://raw.githubusercontent.com/ranke0802/moonforest/archer/ArcherPreview/public/v03/share-0.4.jpg)
 
-## 실행
+A dark fantasy action RPG that runs in your browser. You ride to a village at the edge of a forest and look for the Saint who vanished there. In the second chapter, you are the Saint.
 
-웹 전사 v3·v4·v5의 리소스 통합 다운로드, JSON 버전 관리, 캐시 정리 및 향후 배포 절차는 [웹 프리뷰 README](ArcherPreview/README.md#웹-전사-v3v4v5-리소스-배포-규칙)를 따릅니다. Unity 빌드와 별도 파이프라인이며, 배포 담당자는 해당 문서의 자동 검증을 통과한 결과만 게시합니다.
+**Play now: https://moonforest.pages.dev**
 
-1. 저장소를 복제합니다: `git clone https://github.com/ranke0802/moonforest.git`
-2. Unity Hub에서 복제한 폴더를 프로젝트로 추가합니다.
-3. **Unity 6000.6.0f1**로 열고 첫 에셋 임포트가 끝날 때까지 기다립니다.
-4. `Assets/Scenes/MoonlitForest.unity`를 열고 Play를 누릅니다.
-5. 시작 화면에서 캐릭터와 이름을 선택합니다.
+Free, nothing to install, no account. It runs on a PC and on a phone held sideways, in the latest Chrome, Edge or Safari with graphics acceleration turned on. English, 한국어, 日本語, Tiếng Việt, 简体中文. Your saves stay in your browser; you can export them to a file.
 
-모델·텍스처·폰트·애니메이션·오디오와 `.meta` 파일을 포함합니다. Unity 캐시, 로컬 설정, 생성된 실행 앱은 저장소에서 제외합니다.
+## Two chapters
 
-캐릭터 선택 화면에서는 왼쪽 미리보기를 좌클릭 드래그해 좌우·상하로 돌려볼 수 있습니다. 확대·축소는 고정이며 직업을 바꾸면 정면으로 초기화합니다.
+1. **The Warrior.** Rika comes home after five years as a mercenary. Elena, an apprentice saint, has not been heard from in six months, and the Church wants her found. Rika asks around the village and follows the trail across the plains and through the forest to a cave.
+2. **Elena's Spring.** One year earlier. You play Elena, who heals and throws light, and Joachim, who guards the palisade with a longsword, and you change between them in a fight.
 
-## 조작
+"New Game" lets you begin with either. If you have not played before, begin with the first.
 
-| 입력 | 동작 |
-| --- | --- |
-| WASD / 방향키 | 카메라 기준 이동 |
-| Shift | 달리기 |
-| Space 단독 | 점프 |
-| 전진·좌·우 이동 + Space | 구르기 |
-| S + Space | 위치 순간이동 / 전사 방패 방어 / 궁수 백스텝 |
-| J | 위치 자동 조준 공격 / 전사 연속 베기 / 궁수 자동 조준 연속 사격 |
-| 마우스 좌클릭 | 위치 커서 방향 차징 공격 / 전사 연속 베기 / 궁수 차징 후 놓으면 발사 |
-| U / I / K | 직업별 스킬 |
-| 스킬 아이콘 클릭 → 우클릭 | 선택한 스킬을 지정한 위치·방향으로 시전 |
-| Tab | 왼쪽 스킬 선택 |
-| C / B / V | 상태창 / 가방 / 스킬창 |
-| E | 가까운 NPC·사물과 상호작용 |
-| L | 숲의 수첩·사냥 의뢰·성장 선택 |
-| Esc | 일시정지·소리 설정·저장·시작 화면 복귀 |
-| Shift + 우클릭 드래그 / 휠 | 카메라 회전 / 확대·축소 |
-| Z | 기본 카메라 복원 |
-| 0 | 개발자 설정 |
-| 1 | 숲 그림자 전환 |
-| 2 | 한국어 → 영어 → 일본어 전환 |
+## Controls
 
-위치의 에너지볼은 누른 시간에 따라 강해집니다. 궁수 좌클릭은 0.6초 차징을 완료한 뒤 버튼을 놓으면 발사합니다. 전사와 궁수 J는 길게 누르면 다음 일반공격으로 이어집니다. 운석과 화살비는 이동 또는 새 행동 입력으로 시전을 취소할 수 있습니다.
+| | PC | Phone |
+|---|---|---|
+| Move | W A S D | left thumb |
+| Turn the camera | drag with the right mouse button | drag the screen |
+| Quick cut | left click, or J | tap the sword button |
+| Take a guard, then cut from guard to guard | hold left click and drag, or hold J and press W A S D | hold the sword button and drag |
+| Parry | move your guard to the side that turns red | the same |
+| Dodge, sprint | Shift, hold Shift | boot button, hold it |
+| Jump | Space | jump button |
+| Talk, look | E | the sword button turns into a speech bubble |
+| Horse | H | horse's-head button |
+| Potions | 1 to 4 | potion button |
+| Bag, status and skills | I, C | buttons at the top |
+| Chapter 2: change places, heal | Tab, F | the other's portrait, healing button |
 
-## 모험 진행
+A guard you hold also blocks. An enemy that has begun an attack does not stop because you hit it: deal with the attack first.
 
-어떤 적이든 5마리 처치로 입문 목표를 완료하고, 자유 사냥·탐사·선택 정화로 숲 조사 80점과 두 구역 발견을 달성하면 은빛 달늑대 도전이 열립니다. 보스는 직접 선택해서 시작하며, 의뢰와 보상 완료로 자동 귀환하지 않습니다. 퀘스트 완료 뒤에도 사냥·반복 의뢰·유물 강화·위험 단계별 보스 재도전을 계속할 수 있습니다. L로 수첩을 열어 의뢰와 보관한 성장 선택을 확인합니다. [v4.21 변경 내역](Docs/RELEASE_v4.21.md).
+## How it is made
 
-B 가방에서 유물을 한 개 장착합니다. 보스전 사망·재접속은 보스 앞 쉼터에서 재도전합니다. Esc의 캠프 귀환은 주변에 적이 없고 최근 5초간 피해를 받지 않은 상태에서 가능합니다. H/R 테스트 명령은 개발자 모드에서만 사용할 수 있습니다.
+One developer makes MoonForest with AI tools: ChatGPT and Gemini for the 2D art, Meshy and Tripo for the 3D models, ElevenLabs for the music, part of the sound effects and the narration of the prologue, Claude and Codex (and in December Gemini) for the code. What each of them made is written in [NOTICE.txt](https://github.com/ranke0802/moonforest/blob/archer/ArcherPreview/public/NOTICE.txt). The engine is [Babylon.js](https://www.babylonjs.com/).
 
-기본 시점은 pitch 29.3°, yaw 144.1°, 직교 크기 6.004입니다. Z로 복원할 수 있고 개발자 패널에서 새 기본값을 저장할 수 있습니다.
+## Credits
 
-## 게임 구성
+- AI tools, models, motion, software: [NOTICE.txt](https://github.com/ranke0802/moonforest/blob/archer/ArcherPreview/public/NOTICE.txt)
+- Sounds: [AUDIO_CREDITS.txt](https://github.com/ranke0802/moonforest/blob/archer/ArcherPreview/public/AUDIO_CREDITS.txt), horse: [AUDIO_CREDITS.txt](https://github.com/ranke0802/moonforest/blob/archer/ArcherPreview/public/v03/horse-audio-r1/AUDIO_CREDITS.txt)
+- Licenses of the bundled software: [THIRD_PARTY_LICENSES.txt](https://github.com/ranke0802/moonforest/blob/archer/ArcherPreview/public/THIRD_PARTY_LICENSES.txt)
 
-- 경험치·레벨업과 3가지 강화 선택지, 무기 장착/해제, 저장·불러오기.
-- 직업별 공격·스킬·회피, 몬스터 넉백·빙결·속박·스턴 및 보스 공격 예고.
-- 미니맵, 체력/마나 바, 피해 플로팅 텍스트와 `Critical` 표시.
-- 시작·탐험·보스전 BGM, 효과음·환경음, 음량과 음소거 설정 저장.
-- 60FPS 제한과 창 크기·카메라·언어 설정.
+## Running it from the source
 
-## 빌드 및 검증
-
-Unity의 Build Profiles에서 macOS 빌드하거나 아래 프로젝트 빌드 함수를 사용합니다. 경로는 환경에 맞게 지정합니다.
+Node 24 (22.12 at least). The web game is in [`ArcherPreview/`](https://github.com/ranke0802/moonforest/tree/archer/ArcherPreview) on the `archer` branch.
 
 ```sh
-"$UNITY_EDITOR" -batchmode -quit -projectPath "$PROJECT_PATH" \
-  -executeMethod ForestMusicImport.Deliver \
-  --v4-build-output "$OUTPUT_PATH/WitchMoonlitForest.app" \
-  -logFile "$OUTPUT_PATH/build.log"
+git checkout archer
+npm run setup    # installs what ArcherPreview needs
+npm run dev      # then open http://127.0.0.1:4173/moonforest-0.4.html
+npm test
 ```
 
-실행 앱에 `--audio-verify <결과 폴더>`를 전달하면 입력·효과음 및 기존 오디오 동작을 검증합니다. 테스트는 별도 저장 키를 사용합니다. v4.13에서 **86개 검증 통과, 실행 오류 0개, 빌드 오류·경고 0개**를 확인했습니다.
+## Licence
 
-- [입력과 효과음 검토](Docs/INPUT_AUDIO_REVIEW.md)
-- [검증 결과](Docs/Verification/audio-tests.json)
-- [소스 구조](SOURCE_LAYOUT.md)
+No open-source licence is given for this repository as a whole. Assets of others keep the terms of their makers, as named in the credits.
 
-## 에셋 및 음원
+An earlier Unity prototype in this repository is described in [Docs/unity-prototype.md](Docs/unity-prototype.md).
 
-사용자가 제공한 Meshy 모델·숲 배경과 프로젝트 제작 이미지·리깅·애니메이션을 사용합니다. 시작 테마 및 탐험·보스 편곡은 이 프로젝트용 MIDI로 제작했고 효과음은 Python으로 합성했습니다. 음원 생성 소스는 `Tools/Music`에 있습니다.
+---
 
-위 설명은 이전 Unity 음향입니다. 현재 웹 `ArcherPreview`는 Scott Buckley의 CC-BY 4.0 오케스트라 음악과 허가된 녹음 Foley를 Python/FFmpeg로 편집합니다. 현재 제작·배포 절차는 [웹 음향 안내](ArcherPreview/docs/world-audio.md), 전체 출처는 [AUDIO_CREDITS.txt](ArcherPreview/public/AUDIO_CREDITS.txt), 미리듣기는 [음향 목록 HTML](ArcherPreview/public/audio-credits.html)에 있습니다. Runway는 사용하지 않습니다.
+## 한국어
 
-악기 음색은 S. Christian Collins의 **GeneralUser GS 2.0.3**입니다. [배포 라이선스](Tools/Music/GeneralUser-LICENSE.txt)를 함께 보관합니다. 폰트 라이선스는 해당 에셋 폴더에 포함합니다. 저장소 전체에 별도의 오픈소스 라이선스를 부여하지 않았으며, 개별 외부 에셋의 이용 조건은 각 원본의 조건을 따릅니다.
+브라우저에서 바로 하는 다크 판타지 액션 RPG입니다. 사라진 성녀를 찾아 숲의 경계 마을로 갑니다. 2장에서는 그 성녀가 되어 플레이합니다.
 
-- [짧은 모험 실행 계획](Docs/ADVENTURE_PLAN.md)
-- [v4.15 구현 및 검증](Docs/ADVENTURE_REVIEW.md)
+**바로 하기: https://moonforest.pages.dev** (무료, 설치와 가입 없음, PC와 가로로 든 폰, 최신 크롬·엣지·사파리)
 
-## v4.16 조작 및 의뢰 표시
-
-루미 머리 위 `?`는 새 의뢰, `!`는 완료된 의뢰를 뜻합니다. 완료 후 루미와 이야기하면 다음 의뢰 `?`로 바뀝니다. 진행 중에는 표식을 숨기며, 모든 의뢰가 끝나면 완료 `!`를 유지합니다.
-
-전사 기본공격은 J/좌클릭 모두 매 타격 시작 시 가장 가까운 생존 적을 향해 전진합니다. 벽 너머·다른 높이의 적을 제외하고 발밑에 대상 표식을 표시합니다. 대상이 없으면 현재 방향으로 공격합니다.
-
-## v4.17 안정화
-
-고해상도 숲 렌더링 비용, 원거리 피격 반응, 위치 J 유도탄, 한글 이름 조합 확정, BGM 재생 복구를 개선했습니다. 변경 내역과 검증 범위는 [v4.17 검증 기록](Docs/V417_REVIEW.md)에 있습니다.
-
-## v4.18 입력과 메뉴
-
-실제 macOS 한글 조합 누락을 수정하고, 방향키 선택과 E/J 확정을 모든 게임 메뉴에 연결했습니다. 캐릭터를 가리는 나무는 전체가 옅게 남습니다. [수정·검증 기록](Docs/V418_REVIEW.md)을 참고하세요.
-
-## v4.19 한글 이름 확정
-
-다른 곳을 클릭한 뒤 이름을 이어 입력할 때 마지막 글자가 누락되는 문제와 Tab 확정 시 입력칸이 다시 선택되는 문제를 수정했습니다. [재현과 검증 기록](Docs/V419_REVIEW.md).
-
-메뉴에서는 방향키 또는 WASD로 선택하고 E/J로 확정합니다. 선택 카드 전체에 민트색 테두리와 선택 중 표식이 표시됩니다. [v4.20 검증 기록](Docs/V420_REVIEW.md)
-
-## 향후 개발 방향
-
-[몬스터·맵 제작, 이야기와 개인 기록/랭킹 제안](Docs/DEVELOPMENT_DIRECTION.md). 향후 설계이며 구현된 기능 목록이 아닙니다.
+- **1장 전사 편**: 오 년 만에 고향에 돌아온 용병 리카가, 여섯 달째 소식이 끊긴 견습 성녀 엘레나를 찾습니다.
+- **2장 엘레나의 봄**: 일 년 전입니다. 치유하고 빛을 쏘는 엘레나와, 장검으로 목책을 지키는 요아힘을 번갈아 플레이합니다.
+- 조작은 위의 표와 같고, 게임이 처음 싸움에서 하나씩 알려 줍니다.
+- 개발자 한 사람이 AI 도구로 만듭니다: 2D 그림은 ChatGPT와 Gemini, 3D 모델은 Meshy와 Tripo, 음악과 효과음 일부와 프롤로그 낭독은 ElevenLabs, 코드는 Claude와 Codex(12월에는 Gemini도). 무엇을 무엇으로 만들었는지는 [NOTICE.txt](https://github.com/ranke0802/moonforest/blob/archer/ArcherPreview/public/NOTICE.txt)에 있습니다.
+- 저장소 전체에 오픈소스 라이선스를 부여하지 않았습니다. 다른 사람의 자산은 각자의 조건을 따릅니다.
+- 같은 저장소에 있는 이전 Unity 시제품의 글은 [Docs/unity-prototype.md](Docs/unity-prototype.md)로 옮겼습니다.

@@ -7,6 +7,7 @@ globalThis.MOONFOREST_CAVE='new';delete globalThis.location;
 const {NullEngine,Scene}=await import('@babylonjs/core');
 const {MAP_RESUME_KEY,MapResumeStore,readMapResume}=await import('../src/map-resume.js');
 const {warmNextMapTerrain}=await import('../src/v03/next-map-prefetch.js');
+const {workerKnows}=await import('../src/v03/cave-new/switch.js');
 const {cachedMapTerrain,mapTerrainCached}=await import('../src/map-terrain-cache.js');
 const {mapTerrainFactory,terrainMessage}=await import('../src/map-terrain-factory.js');
 const {createNewCaveTerrain}=await import('../src/v03/cave-new/terrain.js');
@@ -48,6 +49,8 @@ test('the ground of the new cave is never asked of the terrain worker, which wou
  assert.equal(done,true);assert.equal(asked,0);assert.equal(mapTerrainCached(engine,factory),true);
  const ground=cachedMapTerrain(engine,factory),old=november.createWitchCaveTerrain();let apart=0;for(const [x,z] of [[37,43],[24,21],[-4,33],[-31,17],[-37,-4],[29,-27],[20,-.4]]){assert.ok(Math.abs(ground.heightAt(x,z)-land.heightAt(x,z))<1e-6);if(Math.abs(ground.heightAt(x,z)-old.heightAt(x,z))>1)apart++;}
  assert.ok(apart>=5,'the two grounds lie apart at '+apart+' of 7 places');
+ // nor may it be asked for November's cave by a page that has it only because its address says so, once pages have the new one by themselves: it would answer with the new ground
+ assert.deepEqual([[false,false],[false,true],[true,false],[true,true]].map(([page,itself])=>workerKnows('witch-cave',page,itself)),[true,false,false,false]);for(const map of ['village','great-plains','monster-forest'])assert.equal(workerKnows(map,false,true),true);
  // the others are asked of it as before
  let other=0;const plain=await warmNextMapTerrain({scene,gameplayV03:true},'monster-forest',{createWorker:()=>{other++;const worker={postMessage(){queueMicrotask(()=>worker.onmessage({data:terrainMessage('monster-forest',true)}));},terminate(){}};return worker;}});assert.equal(plain,true);assert.equal(other,1);
 });

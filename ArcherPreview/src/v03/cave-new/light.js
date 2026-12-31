@@ -11,9 +11,20 @@ const light=(id,kind,x,y,z,color,power,reach,more={})=>Object.freeze({id,kind,x,
 export const LANTERNS=Object.freeze([[33.2,33.6],[11.6,25.6],[-10.4,28.2],[-38.6,-2.6],[-18.4,-25],[2.2,-15.2],[21.4,-2.9],[36.6,-2.9],[44.6,15.8],[-3.6,-27.4,.55],[-11.2,-34.2,.42],[-24.4,29.6],[41.6,16.7,1.5]].map(Object.freeze));
 // Mana stones: x, z, yaw, size, radius of the body, violet.
 export {STONES};
-let list=null;
+let list=null,grid=null;
+const GMIN=-64,GCELL=8,GN=18;
+function lightGrid(all){
+ if(grid)return grid;
+ grid=Array.from({length:GN*GN},()=>[]);
+ for(let i=0;i<all.length;i++){
+  const l=all[i],r=l.reach,x0=Math.max(0,Math.floor((l.x-r-GMIN)/GCELL)),x1=Math.min(GN-1,Math.floor((l.x+r-GMIN)/GCELL)),z0=Math.max(0,Math.floor((l.z-r-GMIN)/GCELL)),z1=Math.min(GN-1,Math.floor((l.z+r-GMIN)/GCELL));
+  for(let j=z0;j<=z1;j++)for(let u=x0;u<=x1;u++)grid[j*GN+u].push(l);
+ }
+ return grid;
+}
 export function lights(){
  if(list)return list;const g=fields(),h=(x,z)=>at(g.height,x,z),moon=HOLES[0],faint=HOLES[1];
+ grid=null;
  return list=Object.freeze([
   light('moon','shaft',29,10.6,-37,C.moon,24,34,{from:[moon.x,30,moon.z],to:[FIXED.altar.x,6,FIXED.altar.z],r:moon.r}),
   light('lake','shaft',4,3,11,C.night,9,20,{from:[faint.x,30,faint.z],to:[3,0,10],r:faint.r}),
@@ -53,9 +64,9 @@ export function sees(ax,ay,az,bx,by,bz){
 }
 /** The light at a point that faces (nx,ny,nz), linear, in out[0..2]; soft: how much reaches a face that looks away. out[3..5]: where it comes from, as long as it is one-sided (0..1). */
 export function lightAt(x,y,z,nx,ny,nz,out,soft=.34){
- out[0]=AMBIENT[0];out[1]=AMBIENT[1];out[2]=AMBIENT[2];let wx=0,wy=0,wz=0,sum=AMBIENT[2];const all=lights();
- for(let i=0;i<all.length;i++){
-  const l=all[i],dx=l.x-x,dy=l.y-y,dz=l.z-z,q=dx*dx+dy*dy+dz*dz;if(q>l.reach*l.reach)continue;
+ out[0]=AMBIENT[0];out[1]=AMBIENT[1];out[2]=AMBIENT[2];let wx=0,wy=0,wz=0,sum=AMBIENT[2];const all=lights(),gx=Math.floor((x-GMIN)/GCELL),gz=Math.floor((z-GMIN)/GCELL),near=gx>=0&&gx<GN&&gz>=0&&gz<GN?lightGrid(all)[gz*GN+gx]:all;
+ for(let i=0;i<near.length;i++){
+  const l=near[i],dx=l.x-x,dy=l.y-y,dz=l.z-z,q=dx*dx+dy*dy+dz*dz;if(q>l.reach*l.reach)continue;
   const d=Math.sqrt(q)||1e-3,face=Math.max(0,(dx*nx+dy*ny+dz*nz)/d*(1-soft)+soft);if(face<=0)continue;
   const end=1-d/l.reach,v=l.power*end*end/(3.2+q*.42)*face;if(v<.004)continue;
   const open=l.near?1:sees(x+nx*.7,y+ny*.7,z+nz*.7,l.x,l.y,l.z);if(open<=0)continue;

@@ -92,7 +92,7 @@ const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),ease=(a,b,v)=>{const t=Math.ma
 const ELBOW=Object.freeze({room:.68,rate:5.4,busy:1.8});
 export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},bodies:makeBody=createPartyBody,magic:makeMagic=createPartyMagic,strokes:getStrokes=loadStrokes,programs:makePrograms=prepareSwordPrograms,sword:makeSword=createPartySword,fencer:makeFencer=createPartyFencer,onEvent=()=>{},played=null,tally=null}){
  const world=()=>api.world,battle=()=>api.battle,hero=()=>api.getPlayer?.()??null,controller=()=>api.getController?.()??null;
- let wanted=null,members=[],active=null,dark=false,owner=null,scene=null,job=null,turn=0,built=0,visit=0,again=0,fails=0,disposed=false,shownHero=true,fresh=null;
+ let wanted=null,members=[],active=null,dark=false,owner=null,scene=null,job=null,turn=0,built=0,visit=0,again=0,fails=0,disposed=false,shownHero=true,fresh=null,bladeAsked=false;
  let magic=null,hud=null,strokes=null,sword=null,ally=null,allyId=null,swapWait=0,swapSpan=0,collectIn=0,playing=false,striking=false,raining=null;
  const bodies=new Map(),health=new Map(),breath=new Map(),hidden=[];
  let tied=true,patients=null,sent=null,casting=null,press=null,gather=false,healWait=0,blessWait=0,blessed=0,skill=null,circles=[],queued=false,holding=0,lastX=0,lastZ=0,pace=0,ahead=1,allyStroke=null,strokeAt=0,post=null,met=true,observer=null,drawDt=0,fencer=null,duelist=null,fencing=false,pillion=false,cutId=-1;
@@ -134,29 +134,33 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  function release(){
   for(const one of climbers.values())one.dispose();climbers.clear();
   job=null;owner=null;visit++;settling=0;dash.t=0;lower();if(sent){sent=null;healWait=0;}if(observer){scene?.onBeforeRenderObservable?.remove(observer);observer=null;}endCast();magic?.reset();magic?.dispose();magic=null;
-  sword?.dispose();sword=null;fencer?.dispose();fencer=null;duelist=null;fencing=false;pillion=false;dropCircles();for(const body of bodies.values())body.dispose();bodies.clear();ally=null;allyId=null;allyStroke=null;lying=null;struck.id=-1;struck.set.clear();both.length=0;around.foes=null;
+  sword?.dispose();sword=null;fencer?.dispose();fencer=null;duelist=null;fencing=false;bladeAsked=false;pillion=false;dropCircles();for(const body of bodies.values())body.dispose();bodies.clear();ally=null;allyId=null;allyStroke=null;lying=null;struck.id=-1;struck.set.clear();both.length=0;around.foes=null;
   if(!shownHero)showHero();
  }
  function wants(){return wanted&&!disposed;}
  // Everyone this visit needs a body for: who is there, who is gone, and who joins later in the act (roster.soon).
- const everyone=()=>[...new Set([...wanted.members,...wanted.soon,...(ghost?[ghost]:[])])],lacking=()=>everyone().some(id=>!bodies.has(id));
+ const everyone=()=>[...new Set([...wanted.members,...wanted.soon,...(ghost?[ghost]:[])])];
+ // The hidden fencer and recorded strokes are only ever used when Joachim fights as the companion (ally), never on the title where he is played with swap off.
+ const wantsAllyBlade=()=>everyone().includes('joachim')&&(active!=='joachim'||mayswap);
+ const lacking=()=>everyone().some(id=>!bodies.has(id))||(wantsAllyBlade()&&!bladeAsked);
  // current(): this is still the visit the build was asked for (the roster may turn dark while the bodies are on their way).
  async function build(sceneNow,current){
   const need=everyone().filter(id=>!bodies.has(id));
+  const needBlade=wantsAllyBlade()&&!bladeAsked;if(needBlade)bladeAsked=true;
   magic??=makeMagic({scene:sceneNow,encounters:foesNow,navigation:()=>world()?.navigation,ground:heightAt,warned:()=>world()?.v03?.warningUp===true,onHit:(foe,blow)=>{if(casterNow())ally?.assist(foe);return blowOf(foe,blow,'elena');},onSound:(kind,small)=>kind==='ray'?sound(dark?'v04_dark_bolt':'v04_light_bolt',{volume:.62,rate:1.16+(small%3)*.07+Math.random()*.06}):kind==='prick'&&!small?undefined:sound('v04_light_burst',{volume:kind==='burst-heavy'?1.3:small?.6:1,rate:kind==='burst-heavy'?.92:.98+Math.random()*.08})});
   // Those a build that was given up had already asked for are waited for too.
   await Promise.all([...bodies.values()].filter(body=>!body.ready).map(body=>body.load()).concat(need.map(async id=>{
    const spec=PARTY[id],body=makeBody({world:world(),id:dark&&spec.dark||spec.cast,height:spec.height});bodies.set(id,body);if(id==='joachim')body.tie?.(tied);
    try{await body.load();}catch(error){if(bodies.get(id)===body){bodies.delete(id);body.dispose();}throw error;}
-  }),need.includes('joachim')?[getStrokes().then(found=>{strokes=found;}),
+  }),needBlade?[getStrokes().then(found=>{strokes=found;}),
    // The longsword he fences with beside the player: the duel's own, on a skeleton nobody sees.
    Promise.resolve(makeFencer({scene:sceneNow,home:world()?.warriorScabbard?.swordHomeInfo??null,base:new URL(BASE+'assets/',doc.defaultView?.location?.href??'http://localhost/'),isCurrent:current,trails:()=>api.swordTrails?.()!==false}))
     .then(made=>{if(!current()){made?.dispose();return;}fencer=made;duelist=made?createDuelist({low:isLowMeleeTarget}):null;}).catch(error=>{if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] fencer unavailable',error);})]:[]));
  }
  // His sword's programs, whoever is played and whatever the shadows do later (sword-programs.js). A failure leaves them to the first drawing.
- async function warmSword(current){
-  const worn=world()?.warriorScabbard;await worn?.ready;if(!current())return;await ownSheath();if(!current())return;const roots=[hero()?.getDescendants?.(false).find(node=>node.name==='Golden_Oathblade'),worn?.scabbardAnchor,worn?.beltHarnessMesh].filter(Boolean);
-  try{await makePrograms(new Set(roots.flatMap(node=>[node,...node.getDescendants(false)])),{current});}catch(error){if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] sword programs',error);}
+ async function warmSword(current,{currentShadowOnly=false}={}){
+  const worn=world()?.warriorScabbard;await worn?.ready;if(!current())return;await ownSheath();if(!current())return;await api.wornReady?.();/* the blade in his hand is the one that is worn, or its copy: with its painting */if(!current())return;const roots=[hero()?.getDescendants?.(false).find(node=>node.name==='Golden_Oathblade'),worn?.scabbardAnchor,worn?.beltHarnessMesh].filter(Boolean);
+  try{await makePrograms(new Set(roots.flatMap(node=>[node,...node.getDescendants(false)])),{current,currentShadowOnly});}catch(error){if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] sword programs',error);}
  }
  // Both bodies stand ready (models, programs, light); joined by the arrival cover.
  function prepare(){
@@ -173,7 +177,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  // A build given up for a newer visit leaves that one alone: both belong to the same actor (light, then dark).
  function grow(){
   const mine=visit,now=++turn,current=()=>visit===mine&&!disposed;
-  return job=Promise.all([job,build(scene,current)]).then(async()=>{if(!current())return false;if(now===turn){built=now;fails=0;settle();if(members.includes('joachim'))await warmSword(current);}return true;})
+  return job=Promise.all([job,build(scene,current)]).then(async()=>{if(!current())return false;if(now===turn){built=now;fails=0;settle();if(members.includes('joachim'))await warmSword(current,{currentShadowOnly:deaf});}return true;})
    .catch(error=>{if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] party unavailable',error);if(current()&&now===turn){job=null;built=now;fails++;}return false;});
  }
  const draw=()=>{const dt=drawDt;drawDt=0;pose(dt);if(!on()||disposed)return;behold(dt);aimHerEyes();meetEyes();const riding=world()?.riding;for(const body of bodies.values())body.live?.(dt,riding);acting?.after?.();};
@@ -206,11 +210,13 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   const body=bodies.get('joachim'),show=copied();if(!body?.ready){return;}
   if(!show){sword?.show(false);return;}
   const actor=hero(),source=world().warriorScabbard;
-  if(sword&&sword.source!==source?.swordHomeInfo){sword.dispose();sword=null;}
+  if(sword&&(sword.source!==source?.swordHomeInfo||sword.stale)){sword.dispose();sword=null;}
   // Copied from her own seat, not from his.
   if(!sword){if(worn&&wornAt){worn.wear(null);wornAt=null;}carrier().computeWorldMatrix(true);sword=makeSword({scene,actor,scabbard:source,body,heroAsset:api.playerModel(),heroScale:carrier().absoluteScaling.x});if(sword)sword.source=source.swordHomeInfo;wear();}
   sword?.show(true);sword?.put('hip');sword?.saddle(pillion);
  }
+ // Another sword is worn since his copy was made (the record's own after the title's, the window of what is worn, the smith): a new copy, when its shape and painting are there.
+ let renewing=false;function renewSword(){if(renewing)return;renewing=true;void Promise.resolve(api.wornReady?.()).then(()=>{renewing=false;if(!disposed&&sword?.stale)attachSword();});}
  const placeSword=drawn=>sword?.put(drawn?'hand':'hip');
 
  // ---- blows of the companions ----
@@ -623,7 +629,7 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
  const borrows=(state,c,riding)=>BORROWED.test(state)||!!(c?.airborne||c?.captured||c?.dead||c?.staggerRemaining>0||c?.groggy)||riding;
  // Right before the frame is drawn, after every layer of the warrior's own pose.
  function pose(dt){
-   if(posing){posing=false;attachSword();}
+   if(posing){posing=false;attachSword();}if(sword?.stale)renewSword();
    if(!on()||disposed)return;
    if(settling>0&&((settling-=dt)<=0||!/^(idle|walk|run)$/.test(controller()?.state??'idle')))settling=0;
    const own=climbing();if(own!==lent){lent=own;attachSword();sword?.saddle(pillion||own&&mount.duo&&mount.front.t>.6);collectIn=0;}

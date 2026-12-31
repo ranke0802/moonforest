@@ -113,7 +113,7 @@ export class WarriorEquipment {
   // loadModel(url, scene) resolves an asset container holding one mesh (tests pass their own).
   constructor(container, choices = {}, { loadModel = (url, scene) => loadTrackedContainer(scene, () => SceneLoader.LoadAssetContainerAsync(url.href ?? String(url), '', scene, undefined, '.glb')),
     loadTrophy = (scene,id)=>import('./v03/foe-weapons.js').then(({acquireFoeWeapon})=>acquireFoeWeapon(scene,id)), later = null } = {}) {
-    this.slots = {}; this.loadModel = loadModel; this.loadTrophy=loadTrophy; this.shapes = new Map(); this.blades = new Map(); this.shapeTicket = 0; this.disposed = false;
+    this.slots = {}; this.shaped = null; this.loadModel = loadModel; this.loadTrophy=loadTrophy; this.shapes = new Map(); this.blades = new Map(); this.shapeTicket = 0; this.disposed = false;
     for (const [slot, name] of Object.entries(MESH_NAMES)) {
       const mesh = container.meshes.find(candidate => candidate.name === name);
       if (!mesh?.material?.emissiveTexture) throw new Error(`${name}: 장비 재질을 찾지 못했습니다.`);
@@ -167,7 +167,7 @@ export class WarriorEquipment {
     if (!entry || ((entry.model ?? null) === (model ?? null) && (entry.profile ?? '') === profile)) return;
     entry.profile = profile;
     entry.model = model ?? null; const ticket = ++this.shapeTicket;
-    if (!model) { this.wear(null); this.releaseTrophies(null); return; }
+    if (!model) { this.shaped = null; this.wear(null); this.releaseTrophies(null); return; }
     const trophy=model.startsWith('trophy:'),url=SWORD_MODEL_URLS[model];
     if (!url&&!trophy) return;
     let pending = this.shapes.get(model);
@@ -177,8 +177,13 @@ export class WarriorEquipment {
         : Promise.resolve(this.loadModel(url,entry.mesh.getScene()));
       this.shapes.set(model,pending);
     }
-    pending.then(container => { if (this.disposed) { container.dispose(); return; } for (const tex of container.textures ?? []) { if (!releaseRetainedUrlTextureBuffer(tex)) compactRetainedTextureBuffer(tex); } if (ticket === this.shapeTicket){this.wear(container);this.releaseTrophies(model);} })
+    this.shaped = pending.then(container => { if (this.disposed) { container.dispose(); return; } for (const tex of container.textures ?? []) { if (!releaseRetainedUrlTextureBuffer(tex)) compactRetainedTextureBuffer(tex); } if (ticket === this.shapeTicket){this.wear(container);this.releaseTrophies(model);} })
       .catch(error => { this.shapes.delete(model); console.warn('[Equipment] sword model unavailable', model, error); if (!this.disposed && ticket === this.shapeTicket) void this.picture('sword'); });
+  }
+  /** What is worn is there, its own shape and its painting, or cannot be had. Whoever opens a cover on it waits for this: the load (main.js finish), a record that is opened (v03/boot.js enterPlay), Joachim with the copy of it (v03/party/party.js). No longer than `longest` ms. */
+  whole(longest = 5000) {
+    const all = (async () => { await this.shaped; await Promise.all(Object.values(this.slots).map(entry => entry.wait?.job)); })();
+    return Promise.race([all, new Promise(done => { setTimeout(done, longest)?.unref?.(); })]);
   }
   releaseTrophies(equipped){
     for(const [id,pending] of this.shapes)if(id.startsWith('trophy:')&&id!==equipped){

@@ -6,6 +6,7 @@ const urls=Object.freeze({
 });
 // Three complete hoof cycles between matching upward zero crossings in the
 // approved 44.1 kHz recording. The original attack plays before the first loop.
+// The one of 31 December (sfx-new.js horse_gallop) was cut to the same three strides and the same two points.
 const LOOP_START=26431/44100,LOOP_END=94485/44100;
 const limit=v=>Math.max(0,Math.min(1,v));
 const gallopRate=speed=>speed<5.8?.85+.3*limit((speed-3)/2.8):1.15+.4*limit((speed-5.8)/8.2);
@@ -48,7 +49,7 @@ export function createRidingAudio(audio){
   async function read(sample,load,ctx){
     const check=()=>{load.check();if(!allowed()||ctx!==audio.context||sample.loading!==load)load.abort();load.check();};
     try{
-      const response=await load.wait(audio.fetcher(urls[sample.key],{cache:'force-cache',signal:load.signal}),
+      const response=await load.wait(audio.fetcher(audio.fileOf?.('horse_'+sample.key)??urls[sample.key],{cache:'force-cache',signal:load.signal}),
         {onLate:r=>r.body?.cancel().catch(()=>{})});
       if(!response.ok)throw new Error('Horse audio fetch failed');
       const bytes=await load.wait(response.arrayBuffer());check();

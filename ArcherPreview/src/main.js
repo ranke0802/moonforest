@@ -63,6 +63,7 @@ import {setupEffectReviewSettings} from './effect-review-settings.js';
 import './preparation-review-settings.css';
 import {createMapDeparture} from './map-departure.js';
 import {createMapTransition,carryPortalPose} from './map-transition.js';
+import {firstSight} from './v03/first-sight.js';
 import {captureVillagePlainsHandoff} from './village-plains-handoff.js';
 import {updatePlainsBoundaryAtmosphere} from './plains-boundary-atmosphere.js';
 import {travelWaypoint} from './map-waypoints.js';
@@ -131,6 +132,7 @@ import { createDamageNumbers } from './damage-numbers.js';
 import { BossHealthBars } from './boss-health-bar.js';
 import { PlayerHealthBar } from './player-health-bar.js';
 import { setupSettingsPanel } from './settings-panel.js';
+import { readLiveFps, writeLiveFps } from './v03/settings-tidy.js';
 import {setupMovementSpeedSettings} from './movement-speed-settings.js';
 import {setupWeatherSettings} from './weather-settings.js';
 import {createV03Remaster} from './v03/remaster-theme.js';
@@ -254,6 +256,8 @@ const validCharacters = ['archer', 'warrior', 'warrior-v2', 'warrior-v3', 'warri
 const versionRoute=releaseRoute(location.href),releaseEnabled=versionRoute.enabled;
 // The dots of the talks sound in the game's own engine: one stream to the loudspeaker instead of two (text-blip.js; ?fast-dots=0).
 if(versionRoute.edition==='moonforest-0.4')lendSoundContext(()=>audio.context);
+// Which recording a sound plays (v03/sfx-source.js, one word each): asked for with the first touch, before an effect is fetched.
+if(versionRoute.edition==='moonforest-0.4')audio.recordings=()=>import('./v03/sfx-new.js').then(file=>file.recordings());
 // Load trace (0.3, v03/load-trace.js): the page's first script defines the mark; other pages have none.
 const loadMark=name=>globalThis.__moonforestLoadMark?.(name);
 loadMark('main:ready');
@@ -723,8 +727,21 @@ const refreshMeter=PACED?{get hz(){return framePace?.hz??null;}}:createRefreshMe
 // the hold off: in the author's record of 12-28 the "30" of then ran at 40 to 60 and the phone never cooled while he played. ?fast-guard=0: as it was.
 const HOLD_STEADY=versionRoute.edition==='moonforest-0.4'&&fastOn('guard');
 const heldCap=()=>HOLD_STEADY?thermalGuard?.profile.activeFpsCap??null:null;
-// The frame and memory meter stays on the screen while the game is made (user 2026-12-22: "개발용 설정은 아직 숨기지마"; 2026-12-24: it was gone). ?fps=0 takes it off.
+// In 0.4 the on-screen FPS/memory meter starts OFF (settings-table.md #19); toggle inside Developer settings or ?fps=1.
+// 0.3 keeps its existing behavior (?fps=0 hides). Diagnostics sampling stays active regardless of meter visibility.
 const compactMeterEnabled = !!versionRoute.edition&&new URLSearchParams(location.search).get('fps')!=='0';
+let liveFpsVisible = versionRoute.edition==='moonforest-0.4'?readLiveFps(equipmentStorage,location.search):compactMeterEnabled;
+function setLiveFpsVisible(on){
+  liveFpsVisible=!!on;
+  if(versionRoute.edition==='moonforest-0.4')writeLiveFps(equipmentStorage,liveFpsVisible);
+  const el=$('#live-fps');if(!el)return;
+  el.hidden=!liveFpsVisible;
+  if(liveFpsVisible&&engine){
+    const fps=Math.round(engine.getFps());
+    text('#live-fps',compactPerformanceText(fps,refreshMeter.hz,sampleTextureMemory(engine)));
+  }
+}
+if(versionRoute.edition&&!liveFpsVisible){const el=$('#live-fps');if(el)el.hidden=true;}
 const sampleTextureMemory = createTextureMemoryMeter();
 // Once a second while a long recording runs: what the scene holds, a fixed CPU
 // reference, the browser refresh rate and the monster cost of the last frame.
@@ -1533,7 +1550,7 @@ async function loadCharacter() {
       warriorScabbard=world.warriorScabbard=createWarriorScabbard({
         scene:world.scene,actor,nodes:container.transformNodes,sword:swordNode,shield:shieldNode,
         lighting:world.lighting,shadows:world.shadows,
-        initialMode:world.v03?.playing&&!(boss?.combatCount>0)?'noncombat':'combat',bare:!!bare,
+        initialMode:world.v03?.playing&&!(boss?.combatCount>0)?'noncombat':'combat',bare:!!bare&&world.v03?.heroAway!==true,
       });
     }
     if(isV2()&&world.gameplayV03&&actor.metadata?.jumpLift){
@@ -1566,8 +1583,9 @@ async function loadCharacter() {
       if(made){const {attachScenes}=await import('./v03/rika-new/stage.js');if(container===body){attachScenes({world,actor,container,played:made});world.newRika=made;return;}}
       made?.dispose();
     }catch(error){made?.dispose();console.warn('[new Rika]',error);}};
-    // without a new body her old skin's pictures, without a sheath of hers the paint of the game's own
-    const finish=()=>Promise.all([bare&&!world.newRika?oldSkin.clothe({scene:world.scene,container:body,source:bare}):null,bare&&!world.newRika?.rika?.sheath?warriorScabbard?.paint?.():null]);
+    // without a new body her old skin's pictures, without a sheath of hers the paint of the game's own; her cape, and the sword and shield of the record: nobody sees her put them on
+    townServices?.putOn?.();
+    const finish=()=>Promise.all([world.newRika?.rika?.cloak?.hung,equipment?.whole?.(),bare&&!world.newRika?oldSkin.clothe({scene:world.scene,container:body,source:bare}):null,bare&&!world.newRika?.rika?.sheath?warriorScabbard?.paint?.():null]);
     const paintHer=own=>{const generation=world.toolGeneration;return prepareModelShaders(world.newRika?{meshes:world.newRika.drawn}:body,{...own,preparation:createBossPreparation({label:'player',scene:world.scene,isCurrent:()=>container===body&&world.toolGeneration===generation&&!world.scene.isDisposed}),shadows:world.shadows});};
     // Others are seen first (boot.js heroAway): she is put on when somebody needs her (v03/rika-new/later.js; boot.js needHero, boot-attract.js). A trip to another map keeps her as she is: only the land changes.
     if(wears&&world.v03?.heroAway===true)world.dressHero=dressLater({world,body,isCurrent:()=>container===body&&!world.scene.isDisposed,wear,finish,paint:()=>paintHer()});
@@ -1642,7 +1660,7 @@ async function loadCharacter() {
     heroShade?.dispose();heroShade=null;heroNet?.dispose(true);heroNet=null;if (container) container.dispose(); container = null;
     bodyAhead?.then(late=>late?.dispose(),()=>{}); // read in for a load that has failed since
     updateButtons();
-  } finally { world.firstPicture=false;noteFirstFiles();releaseLoadCover?.();loadingAsset = false; $('#character-select').disabled = false;if(ready){world.storyboardEvents?.emit('map-enter',{mapId:world.mapId});if(!world.storyboardOpening&&!world.storyboardGameStarted){world.storyboardGameStarted=true;world.storyboardEvents?.emit('game-start',{mapId:world.mapId});}mapTransition?.recover();reconcilePlayback();world.developmentCinema?.notifyReady();world.developmentEditor?.notifyReady?.();world.authoringNavigation?.notifyReady();} }
+  } finally { world.firstPicture=false;noteFirstFiles();releaseLoadCover?.();if(preparationCovered())programQueueFor(engine)?.flush();loadingAsset = false; $('#character-select').disabled = false;if(ready){world.storyboardEvents?.emit('map-enter',{mapId:world.mapId});if(!world.storyboardOpening&&!world.storyboardGameStarted){world.storyboardGameStarted=true;world.storyboardEvents?.emit('game-start',{mapId:world.mapId});}mapTransition?.recover();reconcilePlayback();world.developmentCinema?.notifyReady();world.developmentEditor?.notifyReady?.();world.authoringNavigation?.notifyReady();} }
 }
 
 async function retryLoading(){
@@ -2163,7 +2181,7 @@ function render(dt) {
     frameDiagnostics.measure('hudUpdateMs',hudUpdateStart);
   }
   statusTime += dt;
-  if (statusTime > .5) { settleTextBlip();const fps=Math.round(engine.getFps());if(versionRoute.edition&&!compactMeterEnabled)$('#live-fps').hidden=true;else text('#live-fps',compactMeterEnabled?compactPerformanceText(fps,refreshMeter.hz,sampleTextureMemory(engine)):refreshMeter.hz?`${fps} FPS · ${refreshMeter.hz}Hz`:`${fps} FPS`);setText($('#render-status'),`${fps} FPS · ${engine.getRenderWidth()}×${engine.getRenderHeight()} · 최대 ${engine.maxFPS} FPS · ${ready ? 'LIVE' : 'LOADING'}`); statusTime = 0; }
+  if (statusTime > .5) { settleTextBlip();const fps=Math.round(engine.getFps());if(versionRoute.edition&&!liveFpsVisible)$('#live-fps').hidden=true;else{if(versionRoute.edition)$('#live-fps').hidden=false;text('#live-fps',versionRoute.edition?compactPerformanceText(fps,refreshMeter.hz,sampleTextureMemory(engine)):refreshMeter.hz?`${fps} FPS · ${refreshMeter.hz}Hz`:`${fps} FPS`);}setText($('#render-status'),`${fps} FPS · ${engine.getRenderWidth()}×${engine.getRenderHeight()} · 최대 ${engine.maxFPS} FPS · ${ready ? 'LIVE' : 'LOADING'}`); statusTime = 0; }
   const sceneCallStart=frameDiagnostics.mark();
   if(world.plainsDecor && versionRoute.edition){
     const exploring=simulateFrame&&ready&&!loadingAsset&&!mapTransition?.busy&&world.v03?.playing&&!world.v03.story?.sceneActive&&boss?.playerAlive&&!boss.combatCount;
@@ -2646,6 +2664,7 @@ try {
       if(handoff){actor.rotation.y=handoff.yaw;world.camera.alpha=handoff.alpha;if(handoff.pan&&input.panOffset)Object.assign(input.panOffset,handoff.pan);}
       if(context?.minimap)applyMinimapArrivalPose(actor,world.camera,input.panOffset,{destination,position:spawn,waypoint});
       else carryPortalPose(actor,world.camera,input.panOffset,{from:handoff?.from??sourceCharacter,to:destination,place:left});
+      if(world.v03?.firstSight?.(world.mapId)===true)firstSight(actor,world.camera,input.panOffset,{forwardYaw:config.forwardYaw||0});
       controller.cancelAttack();controller.staggerRemaining=0;controller.hitPose=null;
       animator.transition('idle',{clipTime:0,loop:true,blendDuration:.001});animator.update(.2);
       cameraPitch.follow(cameraFollow.focus(actor,playerHead).add(new Vector3(input.panOffset.x,input.panOffset.y,input.panOffset.z)),0,{snap:true});
@@ -3281,10 +3300,10 @@ try {
     // getState() refills one object (boot.js reads each call at once; its frame state is its own copy).
     const v03State={ready:false,failed:false,character:'',mapId:null,pending:0,missing:0};
     const v03HealPoint=new Vector3();
-    world.v03=setupV03({root:$('#app'),save:v03Save,trialChapter:v03Trial?.chapter??null,world,input,actions,battle:boss,toast,thermalGuard,
+    world.v03=setupV03({root:$('#app'),save:v03Save,trialChapter:v03Trial?.chapter??null,world,input,actions,battle:boss,toast,thermalGuard,liveFps:{get:()=>liveFpsVisible,set:setLiveFpsVisible},
       // How the warrior fights now: the longsword's guards, sword and shield, or plain swings (guards turned off).
       // The title's fight: the longsword is there and in her hands (no shield), or the record's own things again.
-      longsword:()=>ensureV03Longsword(),dressAgain:()=>townServices?.apply?.(),dressHero:()=>world.dressHero?.(),heroAhead:()=>{if(world.dressHero)void openHerFiles();},
+      longsword:()=>ensureV03Longsword(),dressAgain:()=>townServices?.apply?.(),wornReady:()=>equipment?.whole?.(),dressHero:()=>world.dressHero?.(),heroAhead:()=>{if(world.dressHero)void openHerFiles();},
       combatStyle:()=>world.v03?.party?.style??(townServices?.shieldSlotEmpty?(swordsmanshipMode()?'longsword':'plain'):'shield'),
       shieldWorn:()=>!world.v03?.party?.on&&!!townServices?.shieldWorn,
       // Chapter 2 (v03/party): the player's model to hide and to copy, what a blow is worth, how far one may go.

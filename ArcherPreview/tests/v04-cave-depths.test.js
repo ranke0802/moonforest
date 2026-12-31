@@ -10,7 +10,9 @@ import {createWaveRaid} from '../src/v03/defense-waves.js';
 import {CHAPTER_COMBAT} from '../src/v03/chapter-enemy-brain.js';
 import {DIALOGUES,ERRANDS} from '../src/v03/data/chapter1.js';
 import {elenaJournal} from '../src/v03/data/chapter2.js';
-import {CAVE_ENTRY,CAVE_ROUTES,CAVE_BOSS} from '../src/witch-cave-layout.js';
+import {CAVE_ENTRY,CAVE_ROUTES,CAVE_BOSS,caveSurface} from '../src/cave-layout.js';
+import {CAVE_NEW} from '../src/v03/cave-new/switch.js';
+import {MAP_PORTALS} from '../src/map-route.js';
 
 test('a level is another way through the cave each time, ends at the altar, and grows',()=>{
  const ways=new Set(),kinds=new Set(['zombie','ghoul-warrior','corrupted-wolf','corrupted-bear']);
@@ -25,7 +27,7 @@ test('a level is another way through the cave each time, ends at the altar, and 
 });
 test('every room lies on the cave’s own paths; the suppressors stand off them, inside the map',()=>{
  const off=p=>{let best=Infinity;for(const way of CAVE_ROUTES)for(let i=1;i<way.length;i++){const [ax,az]=way[i-1],[bx,bz,,r]=way[i],dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((p.x-ax)*dx+(p.z-az)*dz)/(dx*dx+dz*dz)));best=Math.min(best,Math.hypot(p.x-ax-dx*t,p.z-az-dz*t)-r);}return best;};
- for(const room of Object.values(DEPTH_ROOMS))assert.ok(off(room)<3,JSON.stringify(room));
+ for(const room of Object.values(DEPTH_ROOMS))assert.ok(CAVE_NEW?caveSurface(room.x,room.z).distance<-1.5:off(room)<3,JSON.stringify(room));// (the new cave has halls as well as paths: on their floor)
  const {great,small}=SUPPRESSORS;assert.ok(Math.hypot(great.x-CAVE_BOSS.x,great.z-CAVE_BOSS.z)<CAVE_BOSS.r-.8&&Math.hypot(great.x-CAVE_BOSS.x,great.z-CAVE_BOSS.z)>9);
  assert.ok(Math.hypot(small.x-CAVE_ENTRY.x,small.z-CAVE_ENTRY.z)>3.6&&Math.hypot(small.x-CAVE_ENTRY.x,small.z-CAVE_ENTRY.z)<7);
 });
@@ -53,7 +55,7 @@ test('left or fallen in the middle: the level begins anew, and what was reached 
  const g=world(t);g.errands.accept('W02');await level(g);g.at(SUPPRESSORS.small);await g.tick(2);g.depths.begin();g.at(depthPlan(2,1).rooms[0].at);await g.tick(8);assert.equal(g.depths.inspect().run.phase,'fight');
  assert.equal(g.depths.playerDown(),false,'the death screen comes as ever');
  g.api.battle=g.battle;g.battle.combat={hp:0,maxHp:250};let put=null;g.api.resetStage=at=>{put=at;};assert.equal(g.depths.onDeathRestart(),true);
- assert.equal(g.battle.combat.hp,250,'whole again');assert.ok(Math.hypot(put.x-SUPPRESSORS.small.x,put.z-SUPPRESSORS.small.z)<3,'at the stone by the mouth');assert.ok(Math.hypot(put.x+46,put.z-47)>4);assert.equal(g.depths.running,false);assert.equal(g.depths.best,1);
+ assert.equal(g.battle.combat.hp,250,'whole again');assert.ok(Math.hypot(put.x-SUPPRESSORS.small.x,put.z-SUPPRESSORS.small.z)<3,'at the stone by the mouth');assert.ok(Math.hypot(put.x-MAP_PORTALS['witch-cave'].x,put.z-MAP_PORTALS['witch-cave'].z)>4,'not in the door');assert.equal(g.depths.running,false);assert.equal(g.depths.best,1);
  g.at(SUPPRESSORS.small);await g.tick(2);g.depths.begin();g.w.mapId='village';await g.tick(1);assert.equal(g.depths.running,false);assert.equal(g.toasts.length,1);
  const again=createCaveDepths({api:{world:g.w},storage:()=>g.storage,hud:{},content:{ERRANDS}});again.bind(g.errands,'test');assert.equal(again.best,1);
 });

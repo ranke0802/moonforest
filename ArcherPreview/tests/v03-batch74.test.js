@@ -231,7 +231,7 @@ test('cave-gate repeats locked notice after 12 seconds and animates winch while 
   const world = { scene, ground: {}, navigation: new CaveNavigation([]), terrain: { heightAt: () => 0 }, villagePrepared: { assets: new Map() } };
   const guides = [];
   const gate = createCaveGate({ api: { world }, hud: { guide: text => guides.push(text) }, t: k => k, storage: () => ({ getItem: () => null, setItem() {}, removeItem() {} }) });
-  const outside = { x: CAVE_GATE.x + 0.5, z: CAVE_GATE.z + 1.5 };
+  const s = Math.sin(CAVE_GATE.yaw), c = Math.cos(CAVE_GATE.yaw), outside = { x: CAVE_GATE.x + 0.5 * c + 1.5 * s, z: CAVE_GATE.z - 0.5 * s + 1.5 * c }; // on the entrance side of the bars, which stand otherwise in the new cave
   gate.update(1 / 60, { mapId: 'witch-cave', player: outside });
   gate.update(1 / 60, { mapId: 'witch-cave', player: outside });
   assert.equal(guides.length, 1);

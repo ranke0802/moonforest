@@ -67,7 +67,7 @@ export const NPCS=Object.freeze([
 // shot: how a line she says to herself is seen (talk-shots.js alone): 'over' her shoulder, 'hero' her face. sees: what she looks at, on the first line.
 // crop: the part of the painting a line is told over (dialogue.js frameArt).
 const CAMP=Object.freeze({x:0,z:1}),CAVE_MOUTH=Object.freeze({x:28,z:-41});
-const LETTER=new URL('../chapter1/letter.webp',import.meta.url).href;
+// Chapter 1 closing letter scene is staged live in 3D (party/plays/letter-night.js) without a 2D painting.
 export const DIALOGUES=Object.freeze({
  // After the fight: the driver asks for a hand with the wagon (the effect lifts it),
  // then thanks the warrior and gives what he has (M00 reward).
@@ -192,11 +192,11 @@ export const DIALOGUES=Object.freeze({
  ],
  // That night, in the room Milona kept as it was. It answers her first words: "편지 한 장 없이 오 년". The last line opens chapter 2.
  'home-letter':[
-  {who:'여관 주인',text:'…네가 편지를 쓰는 날도 다 오네.',mood:'smile',illustration:LETTER,crop:[50,50,1]},
-  {who:'나',text:'교회에 전합니다. 성녀 엘레나를 찾았습니다.',illustration:LETTER,crop:[40,86,2.2,100]},
-  {who:'나',text:'모시고 돌아가지는 못했습니다. 비비앙이라는 여자가 데려갔습니다.',illustration:LETTER,crop:[51,46,1.75]},
-  {who:'나',text:'무슨 일이 있었는지 알아낼 때까지 이 마을에 남겠습니다. 몬트하임에서, 리카.',illustration:LETTER,crop:[19,38,2.75]},
-  {who:'',text:'편지를 접고 일지를 폈다. 첫 장의 날짜는 지난해 봄이었다.',illustration:LETTER,crop:[80,91,2.9,100]},
+  {who:'여관 주인',text:'…네가 편지를 쓰는 날도 다 오네.',mood:'smile',cue:{set:'letter',cam:'milona',hour:22,act:'glance',i:{face:'smile'}}},
+  {who:'나',text:'교회에 전합니다. 성녀 엘레나를 찾았습니다.',cue:{cam:'desk',act:'write'}},
+  {who:'나',text:'모시고 돌아가지는 못했습니다. 비비앙이라는 여자가 데려갔습니다.',cue:{cam:'rika',act:'write'}},
+  {who:'나',text:'무슨 일이 있었는지 알아낼 때까지 이 마을에 남겠습니다. 몬트하임에서, 리카.',cue:{cam:'window',act:'write'}},
+  {who:'',text:'편지를 접고 일지를 폈다. 첫 장의 날짜는 지난해 봄이었다.',cue:{cam:'journal',act:'journal'}},
  ],
  'chief-ghoul':[
   {who:'촌장',text:'…돌아왔군. 성녀님은 찾았나.',mood:'worried'},

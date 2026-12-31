@@ -85,7 +85,7 @@ test('M04: the bear is introduced with dodge-then-strike, and its report ends wi
   const {said,menu}=await h.talk('youth',{pick:1});
   assert.deepEqual(said.slice(0,DIALOGUES['jeffrey-truth'].length),DIALOGUES['jeffrey-truth'].map(l=>l.text));
   assert.equal(menu.line,DIALOGUES['jeffrey-bear-reward'][0].text);
-  assert.deepEqual(menu.labels,['가죽 갑옷 (방어력 +2) · 120 G','회복 물약 3개 · 120 G','240 G'].map(s=>s.replace('가죽 갑옷 (방어력 +2)',ko.ui['reward.armor.leather'])));
+  assert.deepEqual(menu.labels,['가죽 갑옷 (방어력 +2) · 120 G','회복 물약 3개 · 120 G','180 G'].map(s=>s.replace('가죽 갑옷 (방어력 +2)',ko.ui['reward.armor.leather'])));
   assert.equal(h.story.log.quest().id,'M11');
   assert.deepEqual(settled.map(r=>[r.id,r.reward]),[['M04',{gold:120,potions:3}]],'paid the picked reward');
   assert.deepEqual(JSON.parse(h.journey.getItem('v03-reward-pick-v1')),{M04:'potions'},'saved by id');
@@ -95,7 +95,7 @@ test('M04: the bear is introduced with dodge-then-strike, and its report ends wi
 test('M07 report: Jeffrey waits at the cave mouth (not in the village) until the warrior has gone in',async()=>{
  const youths=NPCS.filter(n=>n.id==='youth');
  assert.deepEqual(youths.map(n=>n.map),['village','monster-forest']);
- const village=youths[0];assert.deepEqual([village.x,village.z],[-2.6,55],'beside the west gate tower, on the road side where an arriving player sees him (2026-11-30)');
+ const village=youths[0];assert.deepEqual([village.x,village.z],[-2.4,51.5],'beside the west gate tower inside VILLAGE_GATE, on the road side where an arriving player sees him');
  const v=play('M07','report',{map:'village'});
  try{
   assert.ok(!v.cast().some(r=>r.id==='youth'),'not in the village during the report');

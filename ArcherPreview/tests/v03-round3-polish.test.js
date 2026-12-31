@@ -19,7 +19,7 @@ import { GoldLoot } from '../src/gold-loot.js';
 import { readRuntimeGltf } from './helpers/read-runtime-gltf.js';
 import { readAccessor } from '../scripts/web-geometry.js';
 import { createElenaDomain, DOMAIN_ARENA_RADIUS } from '../src/v03/elena-domain.js';
-import { CAVE_BOSS } from '../src/witch-cave-layout.js';
+import { CAVE_BOSS } from '../src/cave-layout.js';
 import { MourningCaveNavigation } from '../src/mourning-cave-navigation.js';
 import { createV03NatureWeather } from '../src/v03/nature-weather.js';
 import { createWarriorScabbard, WARRIOR_SCABBARD_POLICY } from '../src/v03/warrior-scabbard.js';

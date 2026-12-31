@@ -28,6 +28,8 @@ import {acquireFoeWeapon,mountEnemyWeapon} from '../src/v03/foe-weapons.js';
 import {createChapterEnemyFactory} from '../src/v03/chapter-enemy-encounter.js';
 import {createCorruptedBeastFactory} from '../src/v03/corrupted-beasts.js';
 import {CHAPTER_CAMPS,createChapterWildlife} from '../src/v03/chapter-wildlife.js';
+import {CAVE_NEW} from '../src/v03/cave-new/switch.js';
+import {CAVE_SPAWN} from '../src/map-route.js';
 
 // The browser's frame callback is a task of its own; Node has none (bossPreparationFrame
 // would fall back to a microtask). A real task keeps the task-boundary assertions honest.
@@ -141,8 +143,9 @@ function caveFixture(t){
   Object.assign(engine.getCaps(),{maxVertexUniformVectors:256,maxVertexTextureImageUnits:16,textureFloat:true});
   caveFogFallback(scene).getInternalTexture().isReady=true;
   scene.activeCamera=new FreeCamera('camera',new Vector3(0,2,3),scene);
-  // The 2026-11-30 record's cave arrival.
-  const player=new TransformNode('player',scene);player.metadata={playerDimensions:WARRIOR_DIMENSIONS};player.position.set(-42,0,43);
+  // The 2026-11-30 record's cave arrival, at the mouth of the cave the page has; and as far out as one can go there (its camps lie farther from the middle than the training ground is wide).
+  setWorldCharacter('warrior-v5');t.after(()=>setWorldCharacter('warrior'));
+  const player=new TransformNode('player',scene);player.metadata={playerDimensions:WARRIOR_DIMENSIONS};player.position.set(CAVE_SPAWN.x,0,CAVE_SPAWN.z);
   const world={scene,mapId:'witch-cave',release:'moonforest-0.2',edition:'v03',terrain:{heightAt:()=>0,place:p=>{p.y=0;}},shadows:{addShadowCaster(){},removeShadowCaster(){}}};
   const battle=new BossBattle(world,()=>{},()=>{},()=>true);battle.currentPlayer=player;battle.combat.reset();
   // A build is a program the engine did not have (Babylon caches by source + defines);
@@ -188,7 +191,7 @@ test('cave arrival: every camp kind, cave beasts included, is shader-prepared be
   const baseline=counts();
   const uncover=coverPreparation();f.setCovered(true);
   let warmed;try{warmed=await f.wildlife.prepare();await f.frameEnd();await f.frameEnd();}finally{uncover();f.setCovered(false);}
-  assert.deepEqual(warmed,['corrupted-wolf','zombie','corrupted-bear','ghoul-warrior'],'nearest camp first, beasts included');
+  assert.deepEqual(warmed,CAVE_NEW?['zombie','corrupted-bear','corrupted-wolf','ghoul-warrior']:['corrupted-wolf','zombie','corrupted-bear','ghoul-warrior'],'nearest camp first, beasts included');
   assert.equal(f.battle.encounters.length,0,'warm actors never join the battle');
   const behind=f.builds.filter(build=>build.covered).length;assert.ok(behind>0);
   const spawned=await visitCamps(f);
@@ -197,7 +200,7 @@ test('cave arrival: every camp kind, cave beasts included, is shader-prepared be
   assert.deepEqual(spawned.filter(row=>row.builds),[]);
   const inPlay=f.builds.filter(build=>!build.covered);
   assert.deepEqual(inPlay,[],'no program is built after the cover lifts');
-  assert.deepEqual(f.beasts.libraries.map(library=>library.id),['gray-wolf','guardian-bear'],'each beast model was loaded once, behind the cover, and held for the visit');
+  assert.deepEqual(f.beasts.libraries.map(library=>library.id),CAVE_NEW?['guardian-bear','gray-wolf']:['gray-wolf','guardian-bear'],'each beast model was loaded once, behind the cover, and held for the visit');
   assert.ok(f.beasts.libraries.every(library=>!library.disposed));
   t.diagnostic(`programs built behind the cover: ${behind}; after it: ${inPlay.length}`);
   // The visit releases what it held.

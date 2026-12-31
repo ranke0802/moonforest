@@ -59,8 +59,7 @@ export function setupCameraZoomControls(zoom, {doc = document, onChange = () => 
     min.setAttribute('aria-invalid', 'false'); max.setAttribute('aria-invalid', 'false');
   };
   const save = patch => { zoom.update(patch); sync(); status.textContent = '배율 설정을 적용했습니다.'; onChange(); };
-  for (const node of [minOn, maxOn]) node.addEventListener('change', () => save({minEnabled:minOn.checked, maxEnabled:maxOn.checked}));
-  get('apply-camera-zoom').addEventListener('click', () => {
+  const applyNumbers = () => {
     const value = (node, old) => node.value === String(Number(old.toFixed(4))) ? old : Number(node.value);
     const minZoom = value(min, zoom.settings.minZoom), maxZoom = value(max, zoom.settings.maxZoom);
     if (!zoom.valid({...zoom.settings, minZoom, maxZoom})) {
@@ -68,7 +67,13 @@ export function setupCameraZoomControls(zoom, {doc = document, onChange = () => 
       min.setAttribute('aria-invalid', 'true'); max.setAttribute('aria-invalid', 'true'); return;
     }
     save({minZoom, maxZoom});
-  });
+  };
+  for (const node of [minOn, maxOn]) node.addEventListener('change', () => save({minEnabled:minOn.checked, maxEnabled:maxOn.checked}));
+  for (const node of [min, max]) {
+    node.addEventListener('change', applyNumbers);
+    node.addEventListener('keydown', event => { if (event?.key === 'Enter') applyNumbers(); });
+  }
+  get('apply-camera-zoom').addEventListener('click', applyNumbers);
   get('reset-camera-zoom').addEventListener('click', () => save(zoom.defaults));
   sync();
 }

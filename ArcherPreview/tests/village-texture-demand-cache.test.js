@@ -7,7 +7,7 @@ import {placementBounds} from '../src/village-demand.js';
 import {VILLAGE_PLACEMENTS} from '../src/village-layout.js';
 import {PLAINS_PLACEMENTS} from '../src/great-plains-layout.js';
 import {FOREST_PLACEMENTS} from '../src/monster-forest-layout.js';
-import {CAVE_PLACEMENTS} from '../src/witch-cave-layout.js';
+import {CAVE_PLACEMENTS} from '../src/cave-layout.js';
 import {sceneryDistanceState,sceneryEnvironmentSnapshot} from '../src/scenery-distance-state.js';
 
 const cases=[['village',VILLAGE_PLACEMENTS],['great-plains',PLAINS_PLACEMENTS],['monster-forest',FOREST_PLACEMENTS],['witch-cave',CAVE_PLACEMENTS]];

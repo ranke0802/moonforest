@@ -217,6 +217,7 @@ export default {
   'talk.doppelganger.intermediate':'Trung cấp',
   'talk.doppelganger.advanced':'Cao cấp',
   'talk.doppelganger.master':'Bậc thầy',
+  'settings.developer':'Nhà phát triển','settings.developerDisplay':'Hiển thị · Camera (Dev)','settings.developerLook':'Từng hiệu ứng hình ảnh','settings.liveFps':'Hiện FPS & bộ nhớ trên màn hình','settings.liveFpsNote':'Mặc định tắt. Chỉ bật khi đo hiệu năng. Chạm vào số liệu để mở chẩn đoán.',
   'settings.swordsmanship':'Thế trường kiếm',
   'settings.swordsmanshipNote':'Mặc định bật. Khi không đeo khiên, giữ nút tấn công và kéo để vào một trong tám thế. Tắt đi thì nút chỉ chém.',
   'settings.rikaLook':'Ngoại hình Rika (đang phát triển)','settings.rikaLookOld':'Ngoại hình cũ','settings.rikaLookNew':'Ngoại hình mới','settings.rikaLookNote':'Ngoại hình mới vẫn đang được chỉnh sửa. Thay đổi có hiệu lực từ lần vào sau.','settings.rikaLookNext':'Thay đổi có hiệu lực từ lần vào sau.',

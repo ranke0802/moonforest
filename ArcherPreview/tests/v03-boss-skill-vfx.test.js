@@ -11,7 +11,7 @@ import { CAST_CIRCLE, createBossSkillVfx } from '../src/v03/boss-skill-vfx.js';
 import { createElenaDomain } from '../src/v03/elena-domain.js';
 import { ChapterElenaMagic } from '../src/v03/elena-chapter-magic.js';
 import { POISON, poisonPools } from '../src/v03/poison-pool.js';
-import { CAVE_BOSS } from '../src/witch-cave-layout.js';
+import { CAVE_BOSS } from '../src/cave-layout.js';
 
 function assertValidWebGL2Glsl(label, vert, frag) {
   assert.ok(vert && frag, `${label}: missing shader source`);

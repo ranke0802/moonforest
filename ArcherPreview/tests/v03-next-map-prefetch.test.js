@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import {NullEngine,Vector3} from '@babylonjs/core';
+import {CAVE_NEW} from '../src/v03/cave-new/switch.js';
 
 globalThis.matchMedia??=()=>({matches:true});
 {const ctx=new Proxy({},{get:(t,k)=>k==='measureText'?()=>({width:10}):k==='getImageData'?(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4),width:w,height:h}):typeof k==='string'?(t[k]??(()=>{})):undefined,set:(t,k,v)=>{t[k]=v;return true;}});
@@ -545,7 +546,7 @@ test('on the shipped maps the prefetch list covers the real start plan from ever
           world.camera.setTarget(target);world.camera.radius=radius;world.camera.beta=1.205;world.camera.alpha=turn*Math.PI/4;world.camera.getViewMatrix();world.camera.getProjectionMatrix();
           world.caveFog?.update?.(target,0,true);
           const real=await prepareVillageStart(world);
-          assert.ok(real.resources.length>20,'the real plan is not empty');
+          assert.ok(real.resources.length>(CAVE_NEW&&mapId==='witch-cave'?0:20),'the real plan is not empty: '+real.resources.length); // (the new cave is grown, not put together: a few lanterns and beams are all it fetches for its first view)
           const missing=real.resources.filter(path=>!predicted.has(path));
           assert.deepEqual(missing,[],`${touch?'touch':'pc'} ${from}->${to} r${radius} turn ${turn}: ${(bytes(missing)/1e6).toFixed(2)} MB not prefetched`);
           // The loader asks for exactly these model URLs; each must be one it could have staged.

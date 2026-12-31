@@ -6,7 +6,7 @@ import {VillageNavigation} from '../src/village-navigation.js';
 import {villageObstacles} from '../src/village-layout.js';
 import {readFileSync} from 'node:fs';
 import {exitRoadX,createMapPortal,roadDepth,roadPortalContains} from '../src/map-travel.js';
-import {mapPortals} from '../src/map-route.js';
+import {mapPortals,MAP_PORTALS,FOREST_CAVE_PORTAL,CAVE_SPAWN} from '../src/map-route.js';
 import {villageToPlains,plainsToVillage} from '../src/village-plains-boundary.js';
 import {forestToPlains,plainsToForest} from '../src/plains-forest-boundary.js';
 import {ROUTES} from '../src/v03/data/chapter1.js';
@@ -140,17 +140,17 @@ test('cave entry warns once per approach, exit only asks for a quick return',asy
  globalThis.document=document;globalThis.location={href:'https://gate.test/field?character=warrior-v4'};
  t.after(()=>{engine.dispose();globalThis.document=doc;globalThis.location=loc;});
  for(const [mapId,from,elapsed,expected] of [['monster-forest',null,5,'danger'],['witch-cave','warrior-v4',.5,'return'],['witch-cave','warrior-v4',3.1,null]]){
-  const entering=mapId==='monster-forest',x=entering?28:-46,z=entering?-41:47,pos={x,z:z+6},asked=[],trips=[];
+  const entering=mapId==='monster-forest',door=entering?FOREST_CAVE_PORTAL:MAP_PORTALS['witch-cave'],away=entering?{x:door.x,z:door.z+6}:{x:CAVE_SPAWN.x,z:CAVE_SPAWN.z},pos={...away},asked=[],trips=[];
   let accept=false;
   const button=document.querySelector('button'),portal=createMapPortal({scene,mapId,camera:{globalPosition:Vector3.Zero()},terrain:{heightAt:()=>0}},
    {button,getState:()=>({position:pos}),persistTravel:false,caveGate:{confirm:()=>{asked.push('danger');return accept;}},
     returnGate:from?{destination:from,seconds:3,confirm:()=>{asked.push('return');return accept;}}:null,
     onTravel:url=>trips.push(new URL(url).searchParams.get('character'))});
   try{
-   portal.update(elapsed);pos.z=z;portal.update(.01);await Promise.resolve();
+   portal.update(elapsed);pos.x=door.x;pos.z=door.z;portal.update(.01);await Promise.resolve();
    assert.equal(button.hidden,true);assert.deepEqual(asked,expected?[expected]:[]);
    if(expected){portal.update(.01);assert.equal(trips.length,0);assert.equal(asked.length,1);
-    pos.z=z+6;portal.update(.01);accept=true;pos.z=z;portal.update(.01);await Promise.resolve();}
+    pos.x=away.x;pos.z=away.z;portal.update(.01);accept=true;pos.x=door.x;pos.z=door.z;portal.update(.01);await Promise.resolve();}
    assert.deepEqual(trips,[entering?'warrior-v5':'warrior-v4']);
   }finally{portal.dispose();}
  }
