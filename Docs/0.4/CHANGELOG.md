@@ -33,6 +33,7 @@
 - 예전 소리로 두기로 한 5개(`v03_levelup`, `v03_forge_hit_great`, `v03_forge_hit_good`, `v03_forge_result_great`, `v03_forge_result_good`)와 0.3은 그대로 유지한다. 첫 터치 시 동적 로드(`main.js`)하며 `?sfx=old`/`?sfx=new` 비교 스위치와 원샷 MP3 앞 무음 제거(`game-audio.js` `silentLead`)를 포함한다.
 
 **2장**
+- **작은 시각 수정 3건**: 벚꽃길 옆 가파른 언덕 면의 나뭇잎 빛 무늬(`look/sky-glsl.js` `lkThrough`)를 수직 `p.xz` 대신 태양 방향 투영(`lkToward`)으로 바꿔 세로 늘어짐을 없애고, 경량 땅 셰이더(`look/ground-cache-glsl.js`)가 그늘에서도 요철 법선 `N`으로 하늘광(`lkSky(N)`)을 계산하도록 고쳤다. 2장 비 오는 밤 문 앞 장면(`E31/door`, `stage-act4a.js`)에서 여관 앞 마을 동물(`v03-pet-*`)이 화면 좌하단에 잘려 보이지 않게 `stageHidden`으로 숨겼다가 복구한다(`stage-director.js`, `village-pets.js`). 이별 장면(`c2-farewell`)에서 요아힘의 장갑 낀 왼손 각도(`poses/act3.js` `lyingHeld`/`lyingLets`, `holdsHim`, `plays/act3-farewell.js` `HELD`)를 카메라 쪽 3/4 측면으로 돌리고 `cheek`/`lets` 컷에 달빛 림(`forgeToon`)을 넣어 손등·손가락 윤곽이 또렷하게 읽히도록 고쳤다(`tests/v04-small-fixes-13.test.js`).
 - 마지막 장면의 흰 천이 엉뚱한 돌 위에 남아 있던 것을 누운 사람 위로 옮겼다. 모든 장면을 앞 장면에서 넘어온 상태로 열어 보는 시험을 만들었다(`tests/v04-stage-after.test.js`).
 - 실험실의 할리안은 두 팔을 몸 옆에 내려놓고 누워 있다. 비비안은 늑대 장면에서 온전히 보인다. 늑대는 엘레나의 오른쪽으로 지나간다.
 - 프롤로그에서 마차가 꽃 뒤가 아니라 꽃 옆으로 올라온다. 숲에서 엘레나가 깨어날 때 비비안이 한 걸음 옆에 선다.

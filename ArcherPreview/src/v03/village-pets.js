@@ -222,7 +222,7 @@ export function createVillagePets(world,{models=PET_MODELS,load=loadVisual,view=
     o.x=p.x;o.y=p.y;o.z=p.z;o.yaw=p.yaw;o.clip=speed>.05&&p.fly<.5?'Walk':'Idle';o.rate=o.clip==='Walk'?Math.max(.7,Math.min(2.7,speed/p.config.speed)):1;
     o.hop=speed>1.9&&!bird?Math.min(.085,p.config.radius*.36)*Math.min(1,(speed-1.9)/1.6):0;o.sit=p.sit;o.fly=p.fly;if(p.mode!=='met')o.wag=p.config.id==='adventurer-dog'&&(sits||speed>0)?.55:0;
     look();const close=!!lens&&(lens.x-p.x)**2+(lens.z-p.z)**2<LENS*LENS&&Math.abs(lens.y-p.y)<1.3;
-    const hidden=!visible||close||(p.x-playerX)**2+(p.z-playerZ)**2>HIDE_RADIUS**2||view.hidden(p.x,p.y+.4,p.z,1.3);
+    const hidden=!visible||p.visual.root?.metadata?.stageHidden===true||close||(p.x-playerX)**2+(p.z-playerZ)**2>HIDE_RADIUS**2||view.hidden(p.x,p.y+.4,p.z,1.3);
     if(hidden&&p.hidden&&!p.state.visible){p.lastUpdate=clock;return;}
     p.hidden=hidden;o.visible=!hidden;p.lastUpdate=clock;if(p.visual.act)p.visual.act(o,dt);else p.visual.pose(p.x,p.y,p.z,p.yaw,speed>.05,o.rate,!hidden,clock);
   }
@@ -314,7 +314,7 @@ export function createVillagePets(world,{models=PET_MODELS,load=loadVisual,view=
     view.prepare(world,false);
     if(valid&&view.valid&&camera===view.camera&&viewId===view.viewId&&projId===view.projId)return;
     for(const p of residents){
-      if(p.mode==='home'&&p.hidden&&p.visual&&(p.x-playerX)**2+(p.z-playerZ)**2<=HIDE_RADIUS**2&&!view.hidden(p.x,p.y+.5,p.z,1.3))advance(p,false);
+      if(p.mode==='home'&&p.hidden&&p.visual&&p.visual.root?.metadata?.stageHidden!==true&&(p.x-playerX)**2+(p.z-playerZ)**2<=HIDE_RADIUS**2&&!view.hidden(p.x,p.y+.5,p.z,1.3))advance(p,false);
     }
   });
   // 7,000 to 10,000 triangles each, drawn three times (body, ink, shadow), at the size of a thumb most of the time: from seven metres on, and in the sun's
@@ -386,7 +386,7 @@ export function createVillagePets(world,{models=PET_MODELS,load=loadVisual,view=
           }
           continue;
         }
-        const hidden=d2>HIDE_RADIUS**2||view.hidden(p.x,p.y+.5,p.z,1.3);
+        const hidden=p.visual.root?.metadata?.stageHidden===true||d2>HIDE_RADIUS**2||view.hidden(p.x,p.y+.5,p.z,1.3);
         if(hidden&&d2<=HIDE_RADIUS**2)nearSleepers=true;
         if(hidden&&p.hidden&&clock<p.nextCheck)continue;
         // One-second offscreen steps preserve activity. On a turn, the same

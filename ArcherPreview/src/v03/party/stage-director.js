@@ -113,12 +113,12 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  // What hangs into this set's pictures (hide: names of nodes, or of things the map itself has placed) is put away while it is up, and so is what comes or is shown again meanwhile: the wagon's models were still on
  // their way as the winter road began, and one stood there without horse or driver, before the line that tells of it (2026-12-30). By name it is looked for only when the scene has got other nodes than at the last look.
  const put=new Map(),known=new Map(),rows=new Map(),foot=new Set();let nodes=-1;
- const putAway=names=>{for(const [one,mask] of put)if(!one.isDisposed?.()){if(mask===null)one.setEnabled(true);else one.layerMask=mask;}put.clear();known.clear();rows.clear();foot.clear();allBack();nodes=-1;putMore(names);};
+ const putAway=names=>{for(const [one,mask] of put)if(!one.isDisposed?.()){if(one.metadata?.stageHidden)delete one.metadata.stageHidden;if(mask===null)one.setEnabled(true);else if(mask!==false)one.layerMask=mask;}put.clear();known.clear();rows.clear();foot.clear();allBack();nodes=-1;putMore(names);};
  function putMore(names){
   if(!names)return;const now=api.world?.scene,n=now?.transformNodes?.length??0,anew=n!==nodes,placed=api.world?.authoredPlacements?.records;nodes=n;
   for(const name of names){
    let node=known.get(name);if(anew&&(!node||node.isDisposed())){node=now?.getTransformNodeByName?.(name)??null;if(node)known.set(name,node);}
-   if(node&&!node.isDisposed()&&node.isEnabled(false)){node.setEnabled(false);put.set(node,null);}
+   if(node&&!node.isDisposed()){const on=node.isEnabled(false);if(!put.has(node))put.set(node,on?null:false);node.metadata={...node.metadata,stageHidden:true};if(on)node.setEnabled(false);}
    let row=placed?.get?.(name)??rows.get(name)??null;if(!row&&anew){row=api.world?.villageRenderRecords?.find?.(one=>one.placement?.id===name)??null;if(row)rows.set(name,row);}const own=row?.meshes;if(own?.length&&!foot.has(name)){foot.add(name);const p=row.placement;/* the dark earth at its foot goes with it */if(p&&Number.isFinite(p.x)&&Number.isFinite(p.z))goesAway(p.x,p.z,p.colliderRadius??.6);}if(own)for(let i=0;i<own.length;i++)if(own[i].layerMask){put.set(own[i],own[i].layerMask);own[i].layerMask=0;}
   }
  }
