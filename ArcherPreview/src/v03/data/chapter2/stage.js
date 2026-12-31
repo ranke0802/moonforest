@@ -106,5 +106,14 @@ export const STAGE_SETS=Object.freeze({
   rikaLow:{eye:[-4.0,.2,1.3],aim:[.5,.5,.5],drift:.02},/* she who speaks down to her, seen from where Elena's head lies */rikaUp:{eye:[.35,1.85,1.26],aim:[1.03,-.35,1.31],fov:.52,drift:.02},pleaLow:{eye:[-.22,1.00,1.34],aim:[-.06,1.48,.15],fov:.62,drift:.02},stoneLow:{eye:[-2.4,1.8,2.9],aim:[.1,5.35,1.95],drift:.02}}}),
  // The stone bed in the inner room: she has climbed up beside him (the Fallen Saint's body, whose skirt is the wider one).
  room:Object.freeze({at:{x:29,z:-39.52},y:8.12,needs:'cave-15-resurrection-altar',yaw:deg(180),side:1,people:{j:[0,.45,90],e:[-.06,-.37,0]},breast:.20,rise:.14,pose:{e:'kneelLow',j:'lying'},look:{e:'j'},cams:{near:{eye:[-1.75,1.9,1.05],aim:[.12,.12,.22],drift:.03},/* her profile and his face (from behind her, until 2026-12-30, her back hid him) */over:{eye:[-1.70,-1.10,1.70],aim:[.05,.25,.35],drift:.02}}}),
+ // Chapter 1 closing scene (home-letter, plays/letter-night.js): upstairs in Elena's room at the inn, Rika writing by candlelight while Milona looks on from the doorway.
+ // alone: plays in chapter 1 without the chapter 2 party (stage-director.js).
+ letter:Object.freeze({alone:true,at:{x:-6.85,z:11.45},y:.12,yaw:Math.PI/2,side:-1,floor:true,needs:'house-02-tall-home',people:{i:[-.62,-1.25,110,3.06]},pose:{i:'stand'},look:{i:'play'},clear:40,play:'letter-night',cams:{
+  milona:{eye:[.18,-2.88,4.30],aim:[-.06,-1.20,4.12],fov:.68,drift:.02},
+  desk:{eye:[.22,-2.28,4.32],aim:[.58,-1.64,3.85],fov:.48,drift:.02},
+  rika:{eye:[.82,-2.62,4.20],aim:[.46,-1.20,4.04],fov:.54,drift:.02},
+  window:{eye:[1.42,-2.72,4.36],aim:[.18,-1.05,4.08],fov:.64,drift:.02},
+  journal:{eye:[.96,-2.16,4.26],aim:[.82,-1.66,3.84],fov:.44,drift:.02},
+ }}),
  ...ACT12_SETS,...STREAM_SETS,...ACT3_SETS,...ACT4A_SETS,...ACT4B_SETS,
 });

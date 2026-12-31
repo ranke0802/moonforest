@@ -46,6 +46,7 @@
 - **네 번 베기(평타) 및 2장 회색 칼·망토 대기 통합**: 완성된 `arms-four-cuts`의 평타 5개 경로(`BLADE`/`LAID` 10개 항목, `grasp-table.js`)와 1타 오른손 경로(`sword-hold.js` `alone`)를 게임에 반영했다. 2장 엘레나가 만나는 리카 분신(`party-fencer.js`)과 먹물 그림자(`village-doppelganger.js`)가 빈 모델의 회색 칼 대신 도색된 칼을 보이도록 `paintGear`를 대기하고(`rika-new/old-skin.js`, `double.js`), 첫 로드·기록 열기·요아힘 칼 사본·망토 착용도 막을 열기 전에 준비 완료를 기다리도록 반영했다(`equipment.js`, `town-services.js`, `main.js`, `boot.js`, `party.js`, `party-sword.js`, `rika-new/cloak.js`, `tests/v04-worn-paint.test.js`).
 
 **처음 온 사람의 첫 10분** (영어로 9분 30초 플레이)
+- **1장 마지막 편지 장면(`home-letter`) 3D 연출 전환**: 2D 원화(`letter.webp`)를 빼고 여관 2층 엘레나의 방(`party/plays/letter-night.js`)에서 새 리카(`rika-new/scenes.js` `write` 포즈)가 촛불 아래 편지를 쓰고 일지를 펼치며 밀로나(`innkeeper`)가 문가에서 미소로 바라보는 3D 5컷 장면으로 교체했다(`stage.js` `letter` 세트, `stage-director.js` `alone` 모드, `chapter-stage.js`, `boot.js`, `chapter1.js`, `tests/v04-home-letter.test.js`). 5개 언어 대사 5줄은 그대로 유지한다.
 - 사망 화면은 PC에서 "클릭 또는 Enter로 다시 시작"이라고 한다. "화면을 터치하여"는 터치 화면에서만 나온다.
 - 군타는 멀쩡한 바퀴를 앞에 두고 박살이 났다고 하지 않는다. "바퀴 굴대가 뚝 부러졌구나."(다섯 언어)
 - 마을에 도착하면 마을 이름이 먼저 나오고 퀘스트 완료 카드는 그 뒤에 온다. 1280×720 창에서 둘이 겹쳤다. BLOCK과 +5는 나란히 선다.

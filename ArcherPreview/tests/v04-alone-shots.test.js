@@ -60,9 +60,11 @@ test('a narrow place for one of the two shots does not cost the other',()=>{
  // Trees behind her a metre and a half apart: her face has all the room, the way over her shoulder little.
  const g=place({wall:(x,z)=>z<.4&&Math.abs(x)>1.25});assert.equal(g.shots.alone({x:0,z:9},[{who:'나',text:'a',shot:'hero'},{who:'나',text:'b',shot:'over'}]),true);g.shots.line('나',1,2,'over');assert.equal(g.shots.shot,'over');g.shots.end();g.same();
 });
-test('chapter 1: every thought asks for its shots, the letter is one painting in five parts',()=>{
+test('chapter 1: every thought asks for its shots, and the closing letter uses the live 3D five-shot stage with no 2D painting',()=>{
  for(const id of ['village-return','forest-home','cave-wait','forest-camp','bear-start','hobgoblin-start','clue-poison','clue-sword','clue-armor','clue-cave'])for(const line of one.DIALOGUES[id])assert.match(line.shot,/^(over|hero)$/,id);
- const crops=one.DIALOGUES['home-letter'].map(line=>line.crop);assert.equal(crops.length,5);assert.equal(new Set(crops.map(String)).size,5);assert.equal(new Set(one.DIALOGUES['home-letter'].map(line=>line.illustration)).size,1);
+ const letter=one.DIALOGUES['home-letter'];assert.equal(letter.length,5);assert.equal(letter[0].cue?.set,'letter');
+ assert.equal(letter.every(line=>!line.illustration),true,'no 2D painting in home-letter');
+ assert.equal(new Set(letter.map(line=>line.cue?.cam)).size,5,'five distinct 3D shots');
 });
 test('a crop may ask for the foot of the painting (what lies on the table); the next picture has the usual part again',t=>{
  setTypewriterEnabled(false);t.after(()=>setTypewriterEnabled(true));const {document,window}=parseHTML('<html><body></body></html>'),dialogue=createDialogue({doc:document,portraitFor:()=>null,faces:false,later:fn=>{fn();return ()=>{};}});t.after(()=>dialogue.dispose());

@@ -35,6 +35,17 @@ export const KNEEL=Object.freeze([HIPS,['Hips','Spine',[1,.42,0],[1,1.10,0]],['S
 // back: how far behind their place her hips go (over her, held down); hand: the left one's place on its thigh (SEAT); floor: where the right one stands on the ground [left, front of her knees], how high its wrist.
 export const FLOOR=Object.freeze({back:[0,.10],hand:[.56,.112,.014],fingers:[-.06,1,-.14],elbow:[[-.4,-.6,.8],[-.6,-.5,-.6]],prop:[-.17,.10,.100],over:[-.42,1,.20],flat:[.06,1,.22],reach:[.02,-.17,.14],behind:[.35,.75],/* how far her right hand bends from its forearm: over her, on the ground */bend:[30,60]});
 
+// ---- writing a letter at the inn desk (chapter 1 home-letter, letter-night.js): seated on a wooden chair, torso leaning slightly forward over the desk, left hand steadying the sheet, right hand holding a quill.
+// Second (a = glance 0..1): head turns gently toward Milona at her right-side doorway.
+export const WRITE=Object.freeze([HIPS,['Hips','Spine',[1,.14,0]],['Spine','Spine1',[1,.18,0]],['Spine1','Spine2',[1,.20,0]],['Spine2','Neck',[1,.28,0],[1,.12,-.18]],CHEST,
+ ['Neck','Head',[.86,.52,0],[.92,.12,-.42]],['Head','HeadTop_End',[.82,.56,0],[.92,.06,-.40]],
+ ...legs([.02,1,-.04],[-.98,.08,0],[.02,1,.04],[-.98,.08,0]),['LeftFoot','LeftToeBase',[.12,1,.08]],['RightFoot','RightToeBase',[.12,1,-.08]],
+ ['LeftArm','LeftForeArm',[-.65,.62,.44]],['RightArm','RightForeArm',[-.65,.62,-.44]]]);
+// chair: seat height over the room floor; hips: hips joint height over the floor; feet: ankles on the floor [left, up, front]; write: wrists over the desk [left, up from floor, front]; journal: wrists on the opened journal to her left.
+export const DESK=Object.freeze({chair:.45,hips:.515,feet:[[.11,.095,.37],[-.11,.095,.36]],knee:[[1,0,.06],[1,0,-.06]],
+ write:[[.13,.795,.42],[-.08,.800,.43]],journal:[[.24,.798,.43],[.06,.802,.44]],
+ fingers:[[-.14,.99,-.04],[-.18,.98,.05]],elbow:[[-.55,-.55,.62],[-.55,-.55,-.62]]});
+
 // ---- both hands against the wagon, a foot before the other. Second: the hands over her shoulders.
 export const PUSH=Object.freeze([HIPS,['Hips','Spine',[1,.34,0],[1,.22,0]],['Spine','Spine1',[1,.38,0],[1,.22,0]],['Spine1','Spine2',[1,.42,0],[1,.24,0]],['Spine2','Neck',[1,.44,0],[1,.26,0]],CHEST,['Neck','Head',[1,.22,0],[1,.02,0]],['Head','HeadTop_End',[1,.02,0],[1,-.16,0]]]);
 // The wagon as it is set up again, measured on its model (tip 1: on its side; metres from its middle line, beside its middle where she pushes): [tip, where she stands, how high her hands are, where its
@@ -68,7 +79,7 @@ export function layOnFloor(cloth,root,hipsJoint,floor){
 export const LAP=Object.freeze({kneel:Object.freeze({snug:[.040,.012],mid:[.10,.25],hem:[1,1],long:[.080,.050],shut:[0,0]}),sit:Object.freeze({snug:[.050,.012],mid:[.06,.20],hem:[1,1],long:[.135,.080],shut:[0,0]}),ride:Object.freeze({snug:[.020,.010],mid:[.10,.30],hem:[.62,1],long:[.030,.030],shut:[0,0]})});
 
 export function createScenes({rig,root,scene=root.getScene(),game,meshes=[],fit=()=>null,fingers=()=>null,riding=()=>null,pets=()=>null,puppet=()=>null,record=null,sole=.106}){
- const p=createPoser(rig),{J}=p,sit=p.rows(SIT),kneel=p.rows(KNEEL),push=p.rows(PUSH),say={sit:{on:false,w:0,a:0,b:0,c:0},push:{on:false,w:0,a:0,b:0,c:0},fall:{on:false,w:0,a:0,b:0,c:0}};
+ const p=createPoser(rig),{J}=p,sit=p.rows(SIT),kneel=p.rows(KNEEL),push=p.rows(PUSH),write=p.rows(WRITE),say={sit:{on:false,w:0,a:0,b:0,c:0},push:{on:false,w:0,a:0,b:0,c:0},fall:{on:false,w:0,a:0,b:0,c:0},write:{on:false,w:0,a:0,b:0,c:0}};
  const hull=createHull(rig,meshes,{...PARTS,Seat:/^(Hips|LeftUpLeg|RightUpLeg)$/}),floor={on:false,y:0,behind:0,tuck:0,way:new Vector3(0,0,1),after:null},turned=new Quaternion(),way=[0,0,0];let unlaid=null,laps=null;
  // which way the hem is held: one of LAP, or null: the page's own
  const lapOf=way=>{const cloth=fit();if(!cloth?.HOLD||laps===way)return;own??=cloth.HOLD.lap;cloth.HOLD.lap=way??own;laps=way;cloth.cut();};let own=null;
@@ -91,6 +102,12 @@ export function createScenes({rig,root,scene=root.getScene(),game,meshes=[],fit=
    skirt.hold=skirt.lap=ease(down*1.6);lapOf(LAP.kneel);floor.on=true;floor.y=ground;floor.behind=mix(FLOOR.behind[0],FLOOR.behind[1],pressed);},
   push(o){const size=root.scaling.y,ground=(o.a-root.position.y)/size,W=wagonAt(o.b),high=clamp((W[1]-1)/.9);p.lay(push,high);p.fresh(p.hips);const S=STANCE;p.hipsTo(0,ground+S.hips[0],S.hips[1]);walk(ground,size);
    const ahead=Math.min(S.far,(o.c-W[2])/size-S.palm-S.low*clamp((1.25-W[1])/.23));for(let i=0;i<2;i++){const m=i?-1:1;p.reach(i?'RightArm':'LeftArm',w.copyFromFloats(m*S.apart,ground+W[1]/size,ahead),dir(S.elbow[i],y));p.hand(i,v.copyFromFloats(m*.04,1,.30),x.copyFromFloats(0,-.12,1));}},
+  write(o){const size=root.scaling.y||1,floorY=(o.c-root.position.y)/size,glance=clamp(o.a),journal=clamp(o.b);p.lay(write,glance);p.fresh(p.hips);p.hipsTo(0,floorY+DESK.hips/size,0);
+   for(let i=0;i<2;i++){const f=DESK.feet[i];p.reach(i?'RightUpLeg':'LeftUpLeg',x.copyFromFloats(f[0]/size,floorY+f[1]/size,f[2]/size),dir(DESK.knee[i],y));}p.knees([1,1]);
+   for(let i=0;i<2;i++){const a0=DESK.write[i],a1=DESK.journal[i],wx=mix(a0[0],a1[0],journal),wy=mix(a0[1],a1[1],journal),wz=mix(a0[2],a1[2],journal);
+    p.reach(i?'RightArm':'LeftArm',w.copyFromFloats(wx/size,floorY+wy/size,wz/size),dir(DESK.elbow[i],y));p.elbow(i);
+    const fd=DESK.fingers[i];p.hand(i,v.copyFromFloats(fd[2],fd[0],fd[1]),x.copyFromFloats(i?.18:-.18,-1,0),1,22);}
+   skirt.hold=skirt.lap=1;lapOf(LAP.sit);floor.on=true;floor.y=floorY+DESK.chair/size;floor.behind=1;},
  };
  // ---- her feet as she walks against it: each stands where it was set down until it is left behind, then it is carried ahead; one at a time.
  const feet=[0,1].map(()=>({at:new Vector3(),from:new Vector3(),near:new Vector3(),t:-1,high:0,goal:0})),outside=(q,out)=>{q.rotateByQuaternionToRef(root.rotationQuaternion,out);return out.scaleInPlace(root.scaling.y).addInPlace(root.position);};let walks=false,seconds=0,still=0;const stood=new Vector3();
@@ -130,7 +147,7 @@ export function createScenes({rig,root,scene=root.getScene(),game,meshes=[],fit=
   if(cloth){lapOf(down>.02?LAP.sit:null);cloth.hold=thrown.skirt.hold;cloth.lap=thrown.skirt.lap;}floor.on=down>.35;floor.y=thrown.floor;floor.behind=smooth(down);
   floor.tuck=thrown.own.side;const L=p.limbs.RightUpLeg;p.fresh(L.B);L.B.p.subtractToRef(L.A.p,v);v.rotateByQuaternionToRef(root.rotationQuaternion,v);v.y=0;if(v.lengthSquared()>1e-6)floor.way.copyFrom(v.normalize());}
  let stands=null;
- const order=['push','fall','sit'],NONE=Object.freeze([false,false]);
+ const order=['push','fall','sit','write'],NONE=Object.freeze([false,false]);
  // Down (or up) until the lowest of her boots, and of her knees if they may, is on the ground.
  function settle(ground,knees){p.read();let low=Math.min(hull.low('LeftBoot'),hull.low('RightBoot'));if(knees)low=Math.min(low,hull.low('LeftKnee'),hull.low('RightKnee'));p.hipsTo(p.hips.p.x,p.hips.p.y+ground-low,p.hips.p.z);}
  function strokes(_rig,dt=0){const meet=pets();unlaid??=fit()?layOnFloor(fit(),root,p.hips,floor):null;p.read();before();if(touch)touch.low=0;const ground=root.position.y;meet.poseLater(dt,pats);const low=touch?.low??0,cloth=fit();gear(clamp(low*1.4),SHEATH);
@@ -140,9 +157,9 @@ export function createScenes({rig,root,scene=root.getScene(),game,meshes=[],fit=
   skirt.hold=skirt.lap=0;floor.on=false;seconds=dt;unlaid??=fit()?layOnFloor(fit(),root,p.hips,floor):null;p.read();before();
   for(let i=0;i<order.length;i++){const o=say[order[i]];if(!o.on)continue;const k=clamp(o.w);if(k>.001){p.read();p.keep();does[order[i]](o);p.mix(k);}
    if(order[i]==='fall')settle((o.c-root.position.y)/root.scaling.y,k>.5);}
-  gear(say.sit.on?1:clamp(say.fall.on?say.fall.w:0),say.sit.on||say.fall.on?SHEATH:null);if(!say.push.on)walks=false;const cloth=fit();if(cloth){cloth.hold=skirt.hold;cloth.lap=skirt.lap;}
+  gear(say.sit.on||say.write.on?1:clamp(say.fall.on?say.fall.w:0),say.sit.on||say.fall.on||say.write.on?SHEATH:null);if(!say.push.on)walks=false;const cloth=fit();if(cloth){cloth.hold=skirt.hold;cloth.lap=skirt.lap;}
   // told anew every frame
-  say.sit.on=say.push.on=say.fall.on=false;
+  say.sit.on=say.push.on=say.fall.on=say.write.on=false;
  }
  // (her hem is cut anew only when it is held in another way than in the frame before)
  const clear=()=>{floor.on=false;floor.tuck=0;walks=false;skirt.hold=skirt.lap=0;};
@@ -156,7 +173,7 @@ export function createScenes({rig,root,scene=root.getScene(),game,meshes=[],fit=
   pace(at,x,z,k,dt){const far=Math.hypot(x-at.x,z-at.z);return far>1e-6?Math.min(k,STANCE.pace*dt/far):k;},
   /** Her hands for an animal (pet-meeting.js), made when she first touches one. */
   touch(){return touch??=createTouch({rika:{rig,root,record,height:1.64},poser:p,hull});},
-  thrown,get busy(){return say.sit.on||say.push.on||say.fall.on;},
+  thrown,get busy(){return say.sit.on||say.push.on||say.fall.on||say.write.on;},
   ask(dt,state){
    if(this.busy){state.plain=true;state.adapt=adapt;state.skirt=skirt;state.holds=NONE;state.hands=false;return true;}
    clear();if(ride.ask(state)){state.adapt=mounted;state.skirt=ride.skirt;state.holds=NONE;state.hands=false;return true;}
