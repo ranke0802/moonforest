@@ -222,6 +222,7 @@ export default {
   'talk.doppelganger.intermediate':'Intermediate',
   'talk.doppelganger.advanced':'Advanced',
   'talk.doppelganger.master':'Master',
+  'settings.developer':'Developer','settings.developerDisplay':'Display · Camera (Dev)','settings.developerLook':'Individual visual effects','settings.liveFps':'Show FPS & memory on screen','settings.liveFpsNote':'Off by default. Turn on only when measuring performance. Tap the meter to open diagnostics.',
   'settings.swordsmanship':'Longsword guards',
   'settings.swordsmanshipNote':'On by default. With no shield worn, hold the attack button and drag to take one of eight guards. Turned off, the button only swings.',
   'settings.rikaLook':'Rika’s look (in development)','settings.rikaLookOld':'Old look','settings.rikaLookNew':'New look','settings.rikaLookNote':'The new look is still being worked on. A change applies the next time you open the game.','settings.rikaLookNext':'Your change applies the next time you open the game.',

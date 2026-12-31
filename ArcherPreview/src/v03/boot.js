@@ -50,6 +50,7 @@ import {setupAccessibility,disposeAccessibility,mountAccessibilitySettings} from
 import {mountPlayerTextureSettings} from './player-texture-choice.js';
 import {mountRemasterSettings} from './remaster-theme.js';
 import {mountLookSettings} from './look/look-settings.js';
+import {organizeDeveloperSettings} from './settings-tidy.js';
 import {mountThermalSettings} from './thermal-guard.js';
 import {simplifyPlainsDistance} from './plains-distance-choice.js';
 import {createHudBlurDiagnostic} from './hud-blur-diagnostic.js';
@@ -1168,6 +1169,7 @@ export function setupV03(api){
    });
   });
   host.append(leave);
+  organizeDeveloperSettings({doc,dialog,host,t,liveFps:api.liveFps?.get?.()??false,onLiveFps:v=>api.liveFps?.set?.(v)});
  }
  // Back to the title without reloading the page (user, 2026-11-21: the reload ran the
  // whole loading again). The loaded world, models and textures stay; only the play is put

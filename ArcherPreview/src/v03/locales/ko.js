@@ -199,6 +199,7 @@ export default {
   'talk.doppelganger.intermediate':'중급',
   'talk.doppelganger.advanced':'고급',
   'talk.doppelganger.master':'마스터',
+  'settings.developer':'개발자','settings.developerDisplay':'화면 · 카메라 (개발)','settings.developerLook':'화면 효과 개별 항목','settings.liveFps':'화면 위 FPS · 메모리 표시','settings.liveFpsNote':'기본 꺼짐. 성능을 잴 때만 켜세요. 누르면 진단 창이 열립니다.',
   'settings.swordsmanship':'장검 자세',
   'settings.swordsmanshipNote':'기본 켜짐. 방패를 들지 않았을 때 공격 버튼을 누른 채 끌면 여덟 방향으로 자세를 잡습니다. 끄면 버튼은 휘두르기만 합니다.',
   'settings.rikaLook':'리카 모습 (개발용)','settings.rikaLookOld':'예전 모습','settings.rikaLookNew':'새 모습','settings.rikaLookNote':'새 모습은 다듬는 중입니다. 바꾸면 다음 접속 때 적용됩니다.','settings.rikaLookNext':'바꾼 값은 다음 접속 때 적용됩니다.',

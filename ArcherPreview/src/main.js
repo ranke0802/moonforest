@@ -131,6 +131,7 @@ import { createDamageNumbers } from './damage-numbers.js';
 import { BossHealthBars } from './boss-health-bar.js';
 import { PlayerHealthBar } from './player-health-bar.js';
 import { setupSettingsPanel } from './settings-panel.js';
+import { readLiveFps, writeLiveFps } from './v03/settings-tidy.js';
 import {setupMovementSpeedSettings} from './movement-speed-settings.js';
 import {setupWeatherSettings} from './weather-settings.js';
 import {createV03Remaster} from './v03/remaster-theme.js';
@@ -725,8 +726,21 @@ const refreshMeter=PACED?{get hz(){return framePace?.hz??null;}}:createRefreshMe
 // the hold off: in the author's record of 12-28 the "30" of then ran at 40 to 60 and the phone never cooled while he played. ?fast-guard=0: as it was.
 const HOLD_STEADY=versionRoute.edition==='moonforest-0.4'&&fastOn('guard');
 const heldCap=()=>HOLD_STEADY?thermalGuard?.profile.activeFpsCap??null:null;
-// The frame and memory meter stays on the screen while the game is made (user 2026-12-22: "개발용 설정은 아직 숨기지마"; 2026-12-24: it was gone). ?fps=0 takes it off.
+// In 0.4 the on-screen FPS/memory meter starts OFF (settings-table.md #19); toggle inside Developer settings or ?fps=1.
+// 0.3 keeps its existing behavior (?fps=0 hides). Diagnostics sampling stays active regardless of meter visibility.
 const compactMeterEnabled = !!versionRoute.edition&&new URLSearchParams(location.search).get('fps')!=='0';
+let liveFpsVisible = versionRoute.edition==='moonforest-0.4'?readLiveFps(equipmentStorage,location.search):compactMeterEnabled;
+function setLiveFpsVisible(on){
+  liveFpsVisible=!!on;
+  if(versionRoute.edition==='moonforest-0.4')writeLiveFps(equipmentStorage,liveFpsVisible);
+  const el=$('#live-fps');if(!el)return;
+  el.hidden=!liveFpsVisible;
+  if(liveFpsVisible&&engine){
+    const fps=Math.round(engine.getFps());
+    text('#live-fps',compactPerformanceText(fps,refreshMeter.hz,sampleTextureMemory(engine)));
+  }
+}
+if(versionRoute.edition&&!liveFpsVisible){const el=$('#live-fps');if(el)el.hidden=true;}
 const sampleTextureMemory = createTextureMemoryMeter();
 // Once a second while a long recording runs: what the scene holds, a fixed CPU
 // reference, the browser refresh rate and the monster cost of the last frame.
@@ -2165,7 +2179,7 @@ function render(dt) {
     frameDiagnostics.measure('hudUpdateMs',hudUpdateStart);
   }
   statusTime += dt;
-  if (statusTime > .5) { settleTextBlip();const fps=Math.round(engine.getFps());if(versionRoute.edition&&!compactMeterEnabled)$('#live-fps').hidden=true;else text('#live-fps',compactMeterEnabled?compactPerformanceText(fps,refreshMeter.hz,sampleTextureMemory(engine)):refreshMeter.hz?`${fps} FPS · ${refreshMeter.hz}Hz`:`${fps} FPS`);setText($('#render-status'),`${fps} FPS · ${engine.getRenderWidth()}×${engine.getRenderHeight()} · 최대 ${engine.maxFPS} FPS · ${ready ? 'LIVE' : 'LOADING'}`); statusTime = 0; }
+  if (statusTime > .5) { settleTextBlip();const fps=Math.round(engine.getFps());if(versionRoute.edition&&!liveFpsVisible)$('#live-fps').hidden=true;else{if(versionRoute.edition)$('#live-fps').hidden=false;text('#live-fps',versionRoute.edition?compactPerformanceText(fps,refreshMeter.hz,sampleTextureMemory(engine)):refreshMeter.hz?`${fps} FPS · ${refreshMeter.hz}Hz`:`${fps} FPS`);}setText($('#render-status'),`${fps} FPS · ${engine.getRenderWidth()}×${engine.getRenderHeight()} · 최대 ${engine.maxFPS} FPS · ${ready ? 'LIVE' : 'LOADING'}`); statusTime = 0; }
   const sceneCallStart=frameDiagnostics.mark();
   if(world.plainsDecor && versionRoute.edition){
     const exploring=simulateFrame&&ready&&!loadingAsset&&!mapTransition?.busy&&world.v03?.playing&&!world.v03.story?.sceneActive&&boss?.playerAlive&&!boss.combatCount;
@@ -3283,7 +3297,7 @@ try {
     // getState() refills one object (boot.js reads each call at once; its frame state is its own copy).
     const v03State={ready:false,failed:false,character:'',mapId:null,pending:0,missing:0};
     const v03HealPoint=new Vector3();
-    world.v03=setupV03({root:$('#app'),save:v03Save,trialChapter:v03Trial?.chapter??null,world,input,actions,battle:boss,toast,thermalGuard,
+    world.v03=setupV03({root:$('#app'),save:v03Save,trialChapter:v03Trial?.chapter??null,world,input,actions,battle:boss,toast,thermalGuard,liveFps:{get:()=>liveFpsVisible,set:setLiveFpsVisible},
       // How the warrior fights now: the longsword's guards, sword and shield, or plain swings (guards turned off).
       // The title's fight: the longsword is there and in her hands (no shield), or the record's own things again.
       longsword:()=>ensureV03Longsword(),dressAgain:()=>townServices?.apply?.(),dressHero:()=>world.dressHero?.(),heroAhead:()=>{if(world.dressHero)void openHerFiles();},
