@@ -22,6 +22,8 @@ const GLIDE=.15,GRIP_AT=.62,AWAY=1.2;
 
 /** The old model without the pictures of its skin, which is not drawn: what the loader takes in place of the file, or null. */
 export const bare=url=>bareModel(url).catch(()=>null);
+/** The painting of her sword, for whoever has made a double of the bare model: to be waited for before she is shown (old-skin.js). */
+export {paintGear} from './old-skin.js';
 /** Her old skin after all, when there is no new body. */
 export const dressAgain=(scene,container,source)=>source?clothe({scene,container,source}):null;
 

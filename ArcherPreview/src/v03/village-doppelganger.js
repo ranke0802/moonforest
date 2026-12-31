@@ -422,6 +422,8 @@ export function createVillageDoppelganger({
     world.lighting?.registerMeshes?.(container.meshes);
     applyCharacterSurfaceStyle(container, 'player');
     attachCharacterOutlines(container, 'warrior');
+    // Its sword is the old one: the light and dark of the ink are read from its painting, which did not come with the bare model.
+    const painted = bare ? anew.paintGear({ scene, container, config, base }) : null;
 
     careForClips(container, { id: 'warrior-v3', scene });
     const anim = new CharacterAnimator(container.animationGroups, config.animations, {
@@ -460,6 +462,7 @@ export function createVillageDoppelganger({
     bio.setSwordScale(SWORD_COMBAT_LENGTH_SCALE);
     const double = await anew?.createDouble({ world, scene, container, root: rootNode, sword: swordNode, scabbard: scab, idle: anim.clips.idle, cape: false }).catch(error => { console.warn('[MoonForest 0.4] new Rika', error); return null; }) ?? null;
     const ink = createInkShadowLook({ root: rootNode, nodes: allNodes, worn: double?.meshes ?? null });
+    await painted;
     await ink.prepare({ shadows: world.shadows });
 
     const ring = MeshBuilder.CreateTorus('v03-dop-ring', { diameter: 0.92, thickness: 0.025, tessellation: 24 }, scene);

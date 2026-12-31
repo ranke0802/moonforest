@@ -16,7 +16,7 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
  const healthHud=root.querySelector('#player-hud'),durabilityHud=healthHud?createWeaponConditionHud(healthHud):null;
  const xpBar=healthHud?root.ownerDocument.createElement('progress'):null;
  if(xpBar){xpBar.id='player-experience';xpBar.max=1;xpBar.value=0;healthHud.append(xpBar);}
- let shop=null,generation=0,disposed=false,wasPlaying=false,lastGear=null,appliedTo=null,treasure=null,levelBonus=0;
+ let shop=null,generation=0,disposed=false,wasPlaying=false,lastGear=null,dressed=null,appliedTo=null,treasure=null,levelBonus=0;
  const items=()=>economy.state;
  // Elena is played: the sword by the health bar is not hers (party-gear.js). Checked every tick, written when hands change.
  let bladeShown=true;
@@ -56,16 +56,21 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
    if(node!==shieldMesh&&!node.isDisposed?.()&&/^Shield_/.test(node.name??''))node.setEnabled(visible);
   }
  }
- function apply(){
+ // Sword and shield alone, on the model that is there. The load asks for it while she is still behind the cover (main.js loadCharacter), so that shape and painting are there when it goes; everything else of apply() comes when play or the title begins.
+ function putOn(){
   // At the title it is the longsword in both hands, whatever the record wears (user 2026-12-24); play puts its own things on again.
   const title=world.v03?.titleFight===true,e=appearance(),s=items(),sword=TOWN_ITEMS[title&&TOWN_ITEMS[s.equipped.sword]?.profile?.startsWith?.('trophy:')?'field-sword':s.equipped.sword],shield=!title&&s.equipped.shield?TOWN_ITEMS[s.equipped.shield]:null;
   const gearKey=`${s.equipped.sword}/${s.equipped.shield??'none'}${title?'/title':''}`;
-  if(e&&(lastGear!==gearKey||appliedTo!==e)){
+  if(e&&(lastGear!==gearKey||dressed!==e)){
    e.selectTrophy(sword.finish,sword.profile);
    if(shield)e.select('shield',shield.finish);
    syncShieldMeshVisibility(e,!!shield&&!shield.chain);
-   lastGear=gearKey;appliedTo=e;
+   lastGear=gearKey;dressed=e;
   }
+  return title;
+ }
+ function apply(){
+  const title=putOn(),e=appearance(),s=items();if(e)appliedTo=e;
   // The shield slot may hold the Chain of Light (boot.js, light-chain.js) or be unequipped (null -> enables Swordsmanship mode).
   world.v03?.setOffhand?.(title?null:s.equipped.shield??null);
   const progress=economy.progression;syncExperience(progress);levelBonus=levelAttack(progress.level);
@@ -157,7 +162,7 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
  }
  const initial=economy.progression;syncExperience(initial);
  const initialCombat=battle()?.combat;if(initialCombat)fitHealth(initialCombat,initial.level);
- return {economy,bag,canDrink,apply,
+ return {economy,bag,canDrink,apply,putOn,
   prepareDrops(){return getTreasure().prepare?.()??Promise.resolve();},
   collectGold(amount){getTreasure().collectGold(amount);},
   noticeReward(text){return getTreasure().noticeReward(text);},

@@ -43,6 +43,7 @@
 - 구르는 동안 치마가 두 허벅지에 눕는다. 천 여덟 폭으로는 두 다리를 따라 돌 수 없어 벌어지던 것이다. 달리다 뛰어오를 때 첫 그림에서 발이 튀던 것과 칼을 꽂을 때의 튐을 없앴다.
 - 우물과 좌판 옆 햇빛에 선 사람이 그늘에 든 것처럼 어두워지던 것을 고쳤다.
 - **폼 탁 자세 되돌리기(등 뒤 36.6° 하향, 얼굴 가림 없음, 다리 유지)**: 새 리카의 `TURN.tagBlade`를 `0`으로 전환하고(`rika-new/page/src/motions/stance.js`), `vomtag-srcV1`의 `HELD['hung vom_tag']`·`SHOWN['hung vom_tag']`을 반영하면서 16개 `BLADE['hung ...']` 진입·이탈 경로 끝점을 새 자세와 정합했다(`grasp-table.js`, `tests/v04-vom-tag-back.test.js`). 다리·타격 판정·요아힘/적의 등 뒤 폼 탁(`meisterhau-data.js`)은 그대로 유지한다.
+- **네 번 베기(평타) 및 2장 회색 칼·망토 대기 통합**: 완성된 `arms-four-cuts`의 평타 5개 경로(`BLADE`/`LAID` 10개 항목, `grasp-table.js`)와 1타 오른손 경로(`sword-hold.js` `alone`)를 게임에 반영했다. 2장 엘레나가 만나는 리카 분신(`party-fencer.js`)과 먹물 그림자(`village-doppelganger.js`)가 빈 모델의 회색 칼 대신 도색된 칼을 보이도록 `paintGear`를 대기하고(`rika-new/old-skin.js`, `double.js`), 첫 로드·기록 열기·요아힘 칼 사본·망토 착용도 막을 열기 전에 준비 완료를 기다리도록 반영했다(`equipment.js`, `town-services.js`, `main.js`, `boot.js`, `party.js`, `party-sword.js`, `rika-new/cloak.js`, `tests/v04-worn-paint.test.js`).
 
 **처음 온 사람의 첫 10분** (영어로 9분 30초 플레이)
 - 사망 화면은 PC에서 "클릭 또는 Enter로 다시 시작"이라고 한다. "화면을 터치하여"는 터치 화면에서만 나온다.

@@ -821,6 +821,8 @@ export function setupV03(api){
    if(party.on&&!state.arriving)await Promise.race([party.prepare(),wait(20000)]);
    // She, or whoever else is played: not before they can be seen. (A trip to the record's own map keeps her as she is, so she is dressed before it.)
    if(!party.on)await needHero(true);
+   // (the record's own sword and shield were put on with the screen above: neither is seen to come)
+   await api.wornReady?.();
    if(place.length)await Promise.race([Promise.allSettled(place),wait(PLACE_WAIT)]);
    // A chapter that begins with a picture of its own (chapter 2: spring-film.js): the loading picture goes when that stands, not before.
    const first=state.arriving?null:stage2.prologue?.();if(first)await Promise.race([first,wait(20000)]);

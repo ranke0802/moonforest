@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {CLOAKS,CLOAK_KEY,airText,chooseCloak,cloakChoice,forgetCloak} from '../src/v03/rika-new/cloak.js';
+import {CLOAKS,CLOAK_KEY,airText,chooseCloak,cloakChoice,createCloak,forgetCloak} from '../src/v03/rika-new/cloak.js';
 import {newRikaPlayer,newRikaStage,newRikaStep} from './helpers/new-rika-stage.js';
 
 const store=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v))};};
@@ -53,4 +53,12 @@ test('either cape lies on her and hangs, is changed in the middle of a run, and 
   chooseCloak('none');steps(st,p,.1);assert.equal(p.played.rika.cloak.meshes.length,0);p.takeOff();const now=await count();if(first)assert.deepEqual(now,first,'round '+(round+1));first??=now;
  }
  p.dispose();
+});
+// On a first visit its script came after her (31 December 2026: nine meshes and twenty-one programs less when the menu stood): she was on the title without it, and then with it.
+test('who opens a cover on her can wait for what she wears: made and ready to be drawn; at once where she wears none, and where it cannot be had',async t=>{
+ forgetCloak();const st=newRikaStage();t.after(()=>{forgetCloak();st.release();});chooseCloak('fur');const p=await newRikaPlayer(st);await p.wear();const {cloak}=p.played.rika;
+ await cloak.hung;assert.ok(cloak.ready);assert.ok(cloak.meshes.length>=8,cloak.meshes.length+' meshes');steps(st,p,.05);assert.ok(cloak.meshes[0].isEnabled(),'and in the very next picture it is there');
+ chooseCloak('purple');await cloak.hung;assert.equal(cloak.worn,'purple');assert.ok(cloak.ready,'the other one, taken in her window');chooseCloak('none');await cloak.hung;assert.equal(cloak.meshes.length,0);p.dispose();
+ const warn=console.warn,said=[];console.warn=(...a)=>said.push(a.join(' '));try{chooseCloak('fur');const none=createCloak({scene:st.scene,rika:{}});await none.hung;assert.equal(none.ready,false);assert.equal(said.length,1,said.join());none.dispose();}finally{console.warn=warn;}
+ assert.match(readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),/const finish=\(\)=>Promise\.all\(\[world\.newRika\?\.rika\?\.cloak\?\.hung,/,'the load does, and whoever puts her on later');
 });

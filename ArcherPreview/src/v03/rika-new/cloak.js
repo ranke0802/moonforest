@@ -9,7 +9,8 @@ import {characterAir} from '../../character-air.js';
 import {CAPE_WIND_PRESETS} from '../cape-cloth-sim.js';
 
 export const CLOAKS=Object.freeze(['none','purple','fur']),CLOAK_KEY='moonforest:rika-cloak:v1';
-const NONE=Object.freeze([]),everybody=new Set(),clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v;let chosen=null;
+// LONGEST: nobody waits longer than this for a cape (ms).
+const LONGEST=5000,NONE=Object.freeze([]),everybody=new Set(),clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v;let chosen=null;
 const store=()=>{try{return (globalThis.window??globalThis).localStorage??null;}catch{return null;}};
 /** The one that is chosen: ?cloak=none|purple|fur, else what was kept, else the black one with fur. */
 export function cloakChoice(){
@@ -33,7 +34,7 @@ export function airText(fragment){
 }
 
 export function createCloak({scene,world=null,rika,shadows=null,sheath=()=>null,sword=()=>null,ground=()=>0,rain=null}){
- const made={purple:null,fur:null},asked=new Set();let now='none',shown=true,disposed=false,beside=null;
+ const made={purple:null,fur:null},asked=new Set();let now='none',shown=true,disposed=false,beside=null,coming=null;
  // ---- the wind: the purple cloth knows a few kinds of weather by name (cape-cloth-sim.js); the black one moves by her own movements alone
  const air={id:'',heavy:1};
  const heavy=()=>scene.metadata?.wetSwing?.(rika.record.encounter.asset.skeletons?.[0])??1;
@@ -61,10 +62,12 @@ export function createCloak({scene,world=null,rika,shadows=null,sheath=()=>null,
  const api={
   // what stands beside her that the black one must not hang through: fn(places, from which, how many) moves them (ride.js keep), or null
   set beside(fn){beside=fn;},
+  /** What she wears has been made and can be drawn, or is not to be had: its script and its programs come beside her, on a first visit sometimes a second after her. Who opens a cover on her waits for it (main.js finish), five seconds at most; at once where there is nothing to wait for. */
+  get hung(){return coming?Promise.race([coming,new Promise(done=>{setTimeout(done,LONGEST)?.unref?.();})]):Promise.resolve();},
   get worn(){return now;},get ready(){return now==='none'||!!made[now]?.made?.ready;},get cape(){return made[now]??null;},get meshes(){return made[now]?.made?.meshes??NONE;},
   wear(id){
    if(disposed||id===now||!CLOAKS.includes(id))return;now=id;for(const k in made)put(k,k===id);if(id==='none'||made[id]||asked.has(id))return;
-   asked.add(id);void MAKE[id]().then(cape=>{if(!cape)return;if(disposed){cape.dispose();return;}made[id]=cape;put(id,now===id);}).catch(error=>console.warn('[new Rika] cloak',id,error)).finally(()=>asked.delete(id));
+   asked.add(id);coming=MAKE[id]().then(cape=>{if(!cape)return;if(disposed){cape.dispose();return;}made[id]=cape;put(id,now===id);return cape.made?.whole;}).catch(error=>console.warn('[new Rika] cloak',id,error)).finally(()=>asked.delete(id));
   },
   // she is in the picture or not
   show(on){shown=on;const m=made[now]?.made;if(m)m.node.setEnabled(on&&m.ready);},

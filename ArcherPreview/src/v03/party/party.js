@@ -159,7 +159,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  }
  // His sword's programs, whoever is played and whatever the shadows do later (sword-programs.js). A failure leaves them to the first drawing.
  async function warmSword(current,{currentShadowOnly=false}={}){
-  const worn=world()?.warriorScabbard;await worn?.ready;if(!current())return;await ownSheath();if(!current())return;const roots=[hero()?.getDescendants?.(false).find(node=>node.name==='Golden_Oathblade'),worn?.scabbardAnchor,worn?.beltHarnessMesh].filter(Boolean);
+  const worn=world()?.warriorScabbard;await worn?.ready;if(!current())return;await ownSheath();if(!current())return;await api.wornReady?.();/* the blade in his hand is the one that is worn, or its copy: with its painting */if(!current())return;const roots=[hero()?.getDescendants?.(false).find(node=>node.name==='Golden_Oathblade'),worn?.scabbardAnchor,worn?.beltHarnessMesh].filter(Boolean);
   try{await makePrograms(new Set(roots.flatMap(node=>[node,...node.getDescendants(false)])),{current,currentShadowOnly});}catch(error){if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] sword programs',error);}
  }
  // Both bodies stand ready (models, programs, light); joined by the arrival cover.
@@ -210,11 +210,13 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   const body=bodies.get('joachim'),show=copied();if(!body?.ready){return;}
   if(!show){sword?.show(false);return;}
   const actor=hero(),source=world().warriorScabbard;
-  if(sword&&sword.source!==source?.swordHomeInfo){sword.dispose();sword=null;}
+  if(sword&&(sword.source!==source?.swordHomeInfo||sword.stale)){sword.dispose();sword=null;}
   // Copied from her own seat, not from his.
   if(!sword){if(worn&&wornAt){worn.wear(null);wornAt=null;}carrier().computeWorldMatrix(true);sword=makeSword({scene,actor,scabbard:source,body,heroAsset:api.playerModel(),heroScale:carrier().absoluteScaling.x});if(sword)sword.source=source.swordHomeInfo;wear();}
   sword?.show(true);sword?.put('hip');sword?.saddle(pillion);
  }
+ // Another sword is worn since his copy was made (the record's own after the title's, the window of what is worn, the smith): a new copy, when its shape and painting are there.
+ let renewing=false;function renewSword(){if(renewing)return;renewing=true;void Promise.resolve(api.wornReady?.()).then(()=>{renewing=false;if(!disposed&&sword?.stale)attachSword();});}
  const placeSword=drawn=>sword?.put(drawn?'hand':'hip');
 
  // ---- blows of the companions ----
@@ -627,7 +629,7 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
  const borrows=(state,c,riding)=>BORROWED.test(state)||!!(c?.airborne||c?.captured||c?.dead||c?.staggerRemaining>0||c?.groggy)||riding;
  // Right before the frame is drawn, after every layer of the warrior's own pose.
  function pose(dt){
-   if(posing){posing=false;attachSword();}
+   if(posing){posing=false;attachSword();}if(sword?.stale)renewSword();
    if(!on()||disposed)return;
    if(settling>0&&((settling-=dt)<=0||!/^(idle|walk|run)$/.test(controller()?.state??'idle')))settling=0;
    const own=climbing();if(own!==lent){lent=own;attachSword();sword?.saddle(pillion||own&&mount.duo&&mount.front.t>.6);collectIn=0;}

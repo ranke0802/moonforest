@@ -1582,8 +1582,9 @@ async function loadCharacter() {
       if(made){const {attachScenes}=await import('./v03/rika-new/stage.js');if(container===body){attachScenes({world,actor,container,played:made});world.newRika=made;return;}}
       made?.dispose();
     }catch(error){made?.dispose();console.warn('[new Rika]',error);}};
-    // without a new body her old skin's pictures, without a sheath of hers the paint of the game's own
-    const finish=()=>Promise.all([bare&&!world.newRika?oldSkin.clothe({scene:world.scene,container:body,source:bare}):null,bare&&!world.newRika?.rika?.sheath?warriorScabbard?.paint?.():null]);
+    // without a new body her old skin's pictures, without a sheath of hers the paint of the game's own; her cape, and the sword and shield of the record: nobody sees her put them on
+    townServices?.putOn?.();
+    const finish=()=>Promise.all([world.newRika?.rika?.cloak?.hung,equipment?.whole?.(),bare&&!world.newRika?oldSkin.clothe({scene:world.scene,container:body,source:bare}):null,bare&&!world.newRika?.rika?.sheath?warriorScabbard?.paint?.():null]);
     const paintHer=own=>{const generation=world.toolGeneration;return prepareModelShaders(world.newRika?{meshes:world.newRika.drawn}:body,{...own,preparation:createBossPreparation({label:'player',scene:world.scene,isCurrent:()=>container===body&&world.toolGeneration===generation&&!world.scene.isDisposed}),shadows:world.shadows});};
     // Others are seen first (boot.js heroAway): she is put on when somebody needs her (v03/rika-new/later.js; boot.js needHero, boot-attract.js). A trip to another map keeps her as she is: only the land changes.
     if(wears&&world.v03?.heroAway===true)world.dressHero=dressLater({world,body,isCurrent:()=>container===body&&!world.scene.isDisposed,wear,finish,paint:()=>paintHer()});
@@ -3300,7 +3301,7 @@ try {
     world.v03=setupV03({root:$('#app'),save:v03Save,trialChapter:v03Trial?.chapter??null,world,input,actions,battle:boss,toast,thermalGuard,liveFps:{get:()=>liveFpsVisible,set:setLiveFpsVisible},
       // How the warrior fights now: the longsword's guards, sword and shield, or plain swings (guards turned off).
       // The title's fight: the longsword is there and in her hands (no shield), or the record's own things again.
-      longsword:()=>ensureV03Longsword(),dressAgain:()=>townServices?.apply?.(),dressHero:()=>world.dressHero?.(),heroAhead:()=>{if(world.dressHero)void openHerFiles();},
+      longsword:()=>ensureV03Longsword(),dressAgain:()=>townServices?.apply?.(),wornReady:()=>equipment?.whole?.(),dressHero:()=>world.dressHero?.(),heroAhead:()=>{if(world.dressHero)void openHerFiles();},
       combatStyle:()=>world.v03?.party?.style??(townServices?.shieldSlotEmpty?(swordsmanshipMode()?'longsword':'plain'):'shield'),
       shieldWorn:()=>!world.v03?.party?.on&&!!townServices?.shieldWorn,
       // Chapter 2 (v03/party): the player's model to hide and to copy, what a blow is worth, how far one may go.

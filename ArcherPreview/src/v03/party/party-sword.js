@@ -46,11 +46,13 @@ export function createPartySword({scene,actor,scabbard,body,heroAsset,heroScale=
  // Taken off and laid on the ground beside him while he sits: the sheath flat, its mouth along `yaw`.
  const ground=new TransformNode('party-sword-laid',scene),along=new Vector3(),side=new Vector3();ground.rotationQuaternion=new Quaternion();const belt=worn.find(row=>row.node!==anchor)?.node??null;
  const rested=scabbard.sheathedPose,size=scabbard.combatSwordScale??1;let place=null,gone=false;
- blade.rotationQuaternion??=new Quaternion();
+ blade.rotationQuaternion??=new Quaternion();const geometry=source.geometry;
  // How far the true edge (+x of the blade) lies from the knuckles in this seat, about the hilt; and turned from there where a recorded cut asks for it (party-strokes.js edge).
  const homeEdge=(()=>{const b=new Vector3(0,-1,0).applyRotationQuaternion(home.rot).normalize(),e=new Vector3(1,0,0).applyRotationQuaternion(home.rot).normalize(),k=new Vector3(0,1,0);k.subtractInPlace(b.scale(Vector3.Dot(k,b)));return Math.atan2(Vector3.Dot(Vector3.Cross(k,e),b),Vector3.Dot(k,e));})();let turned=0;
  return {
-  blade,anchor,geometry:source.geometry,get place(){return place;},
+  blade,anchor,geometry,get place(){return place;},
+  /** The original has become another sword since: this one has the shape of the old and, as they share it, the painting of the new. */
+  get stale(){return !gone&&!source.isDisposed?.()&&source.geometry!==geometry;},
   lay(spot){
    if(gone||!anchor||!rested)return;
    if(place!=='laid'){this.put('hip');place='laid';hip.computeWorldMatrix(true);ground.scaling.copyFrom(hip.absoluteScaling);anchor.parent=ground;anchor.position.setAll(0);anchor.rotationQuaternion.copyFromFloats(0,0,0,1);belt?.setEnabled(false);}
