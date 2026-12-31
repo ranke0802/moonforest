@@ -8,7 +8,7 @@
 // (meshes, skeletons, animationGroups) and disposes everything it loaded.
 import {SceneLoader} from '@babylonjs/core';
 import {compactRetainedTextureBuffer} from '../texture-memory.js';
-import {takeCastBuffer} from './cast-direct.js';
+import {takeCastBuffer} from './cast-buffers.js';
 
 export async function loadOwnedModel(scene,url,{signal}={}){
  const href=url.href,base=href.slice(0,href.lastIndexOf('/')+1),file=href.slice(href.lastIndexOf('/')+1);

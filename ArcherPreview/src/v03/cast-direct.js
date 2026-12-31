@@ -24,6 +24,8 @@ import {createCinematicPoseSampler} from '../cinematic-pose-sampler.js';
 import {initializeVillageMeshopt} from '../village-meshopt.js';
 import {initializeVillageKtx2} from '../village-ktx2.js';
 import {mapLoadAbortError} from '../map-load-lifetime.js';
+import {PREFETCH_TTL_MS,prefetchedCast} from './cast-buffers.js';
+export {takeCastBuffer} from './cast-buffers.js';
 import {loadOwnedModel} from './owned-model.js';
 import {FALLEN_ELENA,newFallen} from './fallen-elena.js';
 import {careForClipsInTurn,noteCared} from './joint-care.js';
@@ -106,15 +108,6 @@ export const DIRECT_CAST=Object.freeze({
 });
 // Who somebody is today: the Fallen Saint in her robe, or as she was (fallen-elena.js).
 export const castSpec=id=>{const spec=DIRECT_CAST[id];if(spec?.resident&&!newResidents())return spec.before;return spec?.robe&&newFallen()?spec.robe:spec;};
-// One-shot hand-off of prefetched cast GLB buffers: taken once by loadOwnedModel (owned-model.js) so a pair started behind the logo is never downloaded twice; unclaimed entries expire so nothing is retained.
-const PREFETCH_TTL_MS=30000;
-const prefetchedCast=new Map();
-export function takeCastBuffer(url){
- const key=typeof url==='string'?url:url?.href;if(!key)return null;
- const entry=prefetchedCast.get(key);if(!entry)return null;
- prefetchedCast.delete(key);if(entry.timer)clearTimeout(entry.timer);
- return entry.promise;
-}
 // The files of these people into the browser's own store, behind everything else that is loading: GLB bytes are handed directly to loadOwnedModel once so the browser does not issue a duplicate transfer.
 export function fetchCast(ids,{get=globalThis.fetch}={}){
  for(const id of ids){
