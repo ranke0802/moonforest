@@ -21,52 +21,53 @@
 //   hot d   6. 10 % smaller, the last
 // Until 12-29 the picture was made smaller already when warm, and the S23 was "warm" from its 21st second on (12-28), from the work of loading.
 // Steps are taken back one by one, and only when the phone itself is as quick again as it was (`gauge`), not because a frame costs less.
+// 2027-01-01 (author: "최초 125%~ 줄여서 100% 정도로하고 ... 품질 유지하면서 할 수 있는 모든 수단 취하라"):
+//   - Auto thermal profiles NEVER apply hidden DPR caps (maxTouchPixelRatio: Infinity) and NEVER degrade grass, pollen, shadows, detail culling, or look inner targets.
+//   - Initial default render scale is 125%; automatic warm/hot stepping adjusts renderScaleMul smoothly down to 0.80 (= 100% floor of base quality DPR, enforced in main.js) alongside the 60->45 FPS thermal cap.
 export const THERMAL_MODE_KEY = 'moonforest-v03-thermal-v1';
 export const THERMAL_MODES = Object.freeze(['auto', 'cool', 'max']);
 
 export const THERMAL_PROFILES = Object.freeze({
-  // Stage 0 (auto cool): crisp 60 FPS active play, 1.52 DPR cap keeps hero & boss edges crisp (~46% fewer pixels than 2.0 DPR on S23)
-  // while tightening distant small-prop culling (44m) to stay cool with 100% lush meadow grass.
+  // Stage 0 (auto cool): full 125% starting resolution, 60 FPS active / 45 FPS idle, zero visual cuts.
   auto0: Object.freeze({
     stage: 0, label: 'cool', activeFpsCap: 60, idleFpsCap: 45, idleRest: true,
-    renderScaleMul: 1.0, maxTouchPixelRatio: 1.52,
-    meadowScale: 1.0, detailCullCap: 44, shadowRefresh: null, actorShadowRange: null, skipPollen: false, lean: 0,
+    renderScaleMul: 1.0, maxTouchPixelRatio: Infinity,
+    meadowScale: 1.0, detailCullCap: 0, shadowRefresh: null, actorShadowRange: null, skipPollen: false, lean: 0,
   }),
-  // Stage 1 (auto warm): only what nobody sees.
+  // Stage 1 (auto warm): gentle 125% -> 120% step (still 60 FPS, zero visual cuts).
   auto1: Object.freeze({
     stage: 1, label: 'warm', activeFpsCap: 60, idleFpsCap: 45, idleRest: true,
-    renderScaleMul: 1.0, maxTouchPixelRatio: 1.52,
-    meadowScale: 1.0, detailCullCap: 44, shadowRefresh: 2, actorShadowRange: 18, skipPollen: false, lean: 3,
+    renderScaleMul: 0.96, maxTouchPixelRatio: Infinity,
+    meadowScale: 1.0, detailCullCap: 0, shadowRefresh: null, actorShadowRange: null, skipPollen: false, lean: 0,
   }),
-  // Stage 1 for a phone whose graphics chip is late while its script is quick (an iPhone at 32 pictures a second with 6 ms of work): there the
-  // number of pixels is what costs, so the picture is made a little smaller at once, as before.
+  // Stage 1 for a GPU-fill-bound phone (low CPU workMs < 10.5 ms with slow frame intervals): steps 125% -> 112.5% while preserving all scene detail.
   auto1fill: Object.freeze({
     stage: 1, label: 'warm', activeFpsCap: 60, idleFpsCap: 45, idleRest: true,
-    renderScaleMul: 0.94, maxTouchPixelRatio: 1.40,
-    meadowScale: 0.90, detailCullCap: 32, shadowRefresh: 2, actorShadowRange: 18, skipPollen: true, lean: 8,
+    renderScaleMul: 0.90, maxTouchPixelRatio: Infinity,
+    meadowScale: 1.0, detailCullCap: 0, shadowRefresh: null, actorShadowRange: null, skipPollen: false, lean: 0,
   }),
-  // Stage 2 (auto hot): 45 FPS, in play, talks and told scenes alike, and the steps 3 to 6 above.
+  // Stage 2 (auto hot): 45 FPS thermal ceiling and gradual 112.5% -> 107.5% -> 102.5% -> 100% floor (never below 100%, zero visual cuts).
   auto2: Object.freeze({
     stage: 2, label: 'hot', activeFpsCap: 45, idleFpsCap: 45, idleRest: true,
-    renderScaleMul: 1.0, maxTouchPixelRatio: 1.52,
-    meadowScale: 1.0, detailCullCap: 32, shadowRefresh: 2, actorShadowRange: 12, skipPollen: false, lean: 8,
+    renderScaleMul: 0.90, maxTouchPixelRatio: Infinity,
+    meadowScale: 1.0, detailCullCap: 0, shadowRefresh: null, actorShadowRange: null, skipPollen: false, lean: 0,
   }),
   auto2b: Object.freeze({
     stage: 2, label: 'hot', activeFpsCap: 45, idleFpsCap: 45, idleRest: true,
-    renderScaleMul: 1.0, maxTouchPixelRatio: 1.52,
-    meadowScale: 1.0, detailCullCap: 24, shadowRefresh: 2, actorShadowRange: 12, skipPollen: true, lean: 12,
+    renderScaleMul: 0.86, maxTouchPixelRatio: Infinity,
+    meadowScale: 1.0, detailCullCap: 0, shadowRefresh: null, actorShadowRange: null, skipPollen: false, lean: 0,
   }),
   auto2c: Object.freeze({
     stage: 2, label: 'hot', activeFpsCap: 45, idleFpsCap: 45, idleRest: true,
-    renderScaleMul: 0.94, maxTouchPixelRatio: 1.43,
-    meadowScale: 1.0, detailCullCap: 24, shadowRefresh: 2, actorShadowRange: 12, skipPollen: true, lean: 12,
+    renderScaleMul: 0.82, maxTouchPixelRatio: Infinity,
+    meadowScale: 1.0, detailCullCap: 0, shadowRefresh: null, actorShadowRange: null, skipPollen: false, lean: 0,
   }),
   auto2d: Object.freeze({
     stage: 2, label: 'hot', activeFpsCap: 45, idleFpsCap: 45, idleRest: true,
-    renderScaleMul: 0.90, maxTouchPixelRatio: 1.37,
-    meadowScale: 1.0, detailCullCap: 24, shadowRefresh: 2, actorShadowRange: 12, skipPollen: true, lean: 12,
+    renderScaleMul: 0.80, maxTouchPixelRatio: Infinity,
+    meadowScale: 1.0, detailCullCap: 0, shadowRefresh: null, actorShadowRange: null, skipPollen: false, lean: 0,
   }),
-  // Explicit low-heat marathon mode: cuts SoC wattage via locked 45 FPS while keeping crisp character readability.
+  // Explicit low-heat marathon mode (user opt-in only): steady 45 FPS + 1.32 DPR cap.
   cool: Object.freeze({
     stage: 2, label: 'cool-lock', activeFpsCap: 45, idleFpsCap: 45, idleRest: true,
     renderScaleMul: 0.88, maxTouchPixelRatio: 1.32,
@@ -231,10 +232,9 @@ export function createThermalGuard({
     const pressureWarm = lastPressure === 'fair';
 
     if (stage === 0) {
-      // Apple Silicon iPhone can be GPU-fill bound (~32 fps, interval >= 24.5 ms) at adaptive Lv 3+
-      // while CPU workMs stays ~6 ms: step proactively to Stage 1 warm (1.32 DPR, shadowRefresh 2,
-      // keeping 60 fps cap & 90% grass) before chassis heat builds up. Never fires under 30 Hz display cap.
-      const gpuBound = displayCapSlots === 1 && adaptiveLevel >= 3 && avgInterval >= 24.5;
+      // GPU-fill bound detection requires genuinely low CPU workMs (< 10.5 ms) so a CPU-bound phone
+      // (like S23 at 18 ms CPU work) is never misclassified as GPU-fill-bound.
+      const gpuBound = displayCapSlots === 1 && adaptiveLevel >= 3 && avgInterval >= 24.5 && avgWork > 0 && avgWork < 10.5;
       const isWarm = avgWork >= 10.5 || (adaptiveLevel >= 2 && avgWork >= 8.5) || gpuBound || pressureWarm || pressureHot;
       if (isWarm) {
         warmMs += pressureHot ? dtMs * 2 : dtMs;

@@ -4,17 +4,15 @@ import {AdaptivePerformance,ADAPTIVE_LEVELS,ADAPTIVE_NORMAL_LAST,resumeAdaptiveL
 
 const run=(guard,ms,seconds,options)=>{let changed=null;for(let t=0;t<seconds*1000;t+=ms){const r=guard.sample(ms,options);if(r)changed=r;}return changed;};
 
-test('slow frames step the quality down one level per window, never past the last normal level',()=>{
+test('slow frames advance adaptive telemetry levels without degrading visual quality, view distance, shadows, or MSAA',()=>{
  let clock=0;const guard=new AdaptivePerformance({now:()=>clock});
  assert.equal(run(guard,16.7,6),null,'a steady 60 fps changes nothing');
  assert.equal(run(guard,22,2.1)?.actorShadowRange,ADAPTIVE_LEVELS[1].actorShadowRange);
+ assert.equal(guard.level,1);
  assert.equal(ADAPTIVE_LEVELS[0].shadowRefresh,1,'steady 60 fps keeps every-frame shadows');
- assert.equal(ADAPTIVE_LEVELS[1].shadowRefresh,2,'first step halves shadow map work before prolonged low-fps stall');
  run(guard,22,30);assert.equal(guard.level,ADAPTIVE_NORMAL_LAST,'ordinary misses (45 fps) stop at the last normal level');
- assert.equal(guard.settings.shadows,true,'ordinary misses never switch shadows off');assert.equal(guard.settings.rangeScale,1);
- // The plains view is the very last thing given up, and only partly.
- assert.ok(ADAPTIVE_LEVELS.slice(0,3).every(level=>level.viewCap===null));assert.equal(guard.settings.viewCap,1.6);assert.ok(ADAPTIVE_LEVELS.slice(0,ADAPTIVE_NORMAL_LAST+1).every(level=>level.shadows&&!level.emergency));
- assert.ok(ADAPTIVE_LEVELS.every(level=>level.scale===1),'the render resolution is never traded (outlines must stay crisp)');
+ assert.ok(ADAPTIVE_LEVELS.every(level=>level.scale===1&&level.viewCap===null&&level.rangeScale===1&&level.detailRange===0&&level.shadows===true&&level.contactShadows===false&&level.actorShadowRange===32&&level.shadowRefresh===1&&level.msaaSamples===4),'zero automatic visual quality downgrade across all levels');
+ assert.ok(ADAPTIVE_LEVELS.slice(0,ADAPTIVE_NORMAL_LAST+1).every(level=>level.shadows&&!level.emergency));
 });
 
 test('a long calm stretch steps back up; a quick relapse pins the floor',()=>{
@@ -59,12 +57,12 @@ test('a sustained slowdown reaches the extra levels; ordinary misses do not; rec
  for(let i=0;i<4;i++){run(guard,30,2);clock+=2000;}
  assert.equal(guard.level,ADAPTIVE_NORMAL_LAST,'8 s at 33 fps is not yet sustained');
  run(guard,30,2.2);clock+=2200;assert.equal(guard.level,ADAPTIVE_NORMAL_LAST+1);
- assert.equal(guard.settings.forceActorShadowRange,true);assert.equal(guard.settings.viewCap,1.4);assert.equal(guard.settings.shadows,true);assert.equal(guard.settings.msaaSamples,2,'sustained thermal emergency halves MSAA');
+ assert.equal(guard.settings.viewCap,null);assert.equal(guard.settings.shadows,true);assert.equal(guard.settings.msaaSamples,4,'emergency telemetry preserves full 4x MSAA and view distance');
  for(let i=0;i<6;i++){run(guard,30,2);clock+=2000;}
- assert.equal(guard.level,ADAPTIVE_NORMAL_LAST+2);assert.equal(guard.settings.shadows,false,'the deepest thermal level drops 9-tap PCF + shadow FBO passes');
- assert.equal(guard.settings.contactShadows,true,'the deepest thermal level switches to 1-draw-call ThinInstance contact shadows');
- assert.equal(guard.settings.msaaSamples,2);
- assert.ok(ADAPTIVE_LEVELS.slice(0,ADAPTIVE_NORMAL_LAST+1).every(level=>level.shadows===true&&level.msaaSamples===4),'normal levels keep full real-time shadows and 4x MSAA');
+ assert.equal(guard.level,ADAPTIVE_NORMAL_LAST+2);assert.equal(guard.settings.shadows,true,'never automatically drops real-time shadows');
+ assert.equal(guard.settings.contactShadows,false);
+ assert.equal(guard.settings.msaaSamples,4);
+ assert.ok(ADAPTIVE_LEVELS.every(level=>level.shadows===true&&level.msaaSamples===4),'all levels keep full real-time shadows and 4x MSAA');
  for(let i=0;i<12;i++){run(guard,18,2);clock+=2000;}
  assert.equal(guard.level,ADAPTIVE_NORMAL_LAST+1,'55 fps for 20 s leaves the last level');
  const history=guard.inspect().history;assert.ok(history.length>=3&&history.length<=20);

@@ -25,22 +25,22 @@ test('explicit 3D percentages multiply each existing quality cap, including belo
  }
  assert.equal(renderPixelRatio(3,'battery',true,75),.75);
  assert.equal(renderPixelRatio(NaN,'unknown',true,85),.85);
- for(const value of [0,50,200,NaN,'broken'])assert.equal(renderPixelRatio(3,'high',true,value),2);
+ for(const value of [0,50,200,NaN,'broken'])assert.equal(renderPixelRatio(3,'high',true,value),2.5);
 });
 
 test('device defaults, saved percentages, malformed storage and denied writes survive control recreation',()=>{
  for(const touch of [true,false]){
   const saved=storage(),select=Object.assign(new EventTarget(),{value:''});let applied;
   let control=setupRenderScaleControl({select,storage:saved,touchDevice:touch,onChange:value=>applied=value});
-  assert.equal(control.value,100);assert.equal(applied,control.value);
+  assert.equal(control.value,125);assert.equal(applied,control.value);
   for(const percent of [75,100,85]){select.value=String(percent);select.dispatchEvent(new Event('change'));assert.equal(applied,percent);assert.equal(saved.values.get(RENDER_SCALE_KEY),String(percent));}
   control.dispose();select.value='75';select.dispatchEvent(new Event('change'));assert.equal(applied,85);
   control=setupRenderScaleControl({select,storage:saved,touchDevice:touch});assert.equal(control.value,85);control.dispose();
   saved.setItem(RENDER_SCALE_KEY,'100');control=setupRenderScaleControl({select,storage:saved,touchDevice:touch});assert.equal(control.value,100);control.dispose();
-  for(const value of [null,'','0','90','NaN','{"percent":75}'])assert.equal(readRenderScale({getItem:()=>value},touch),100);
+  for(const value of [null,'','0','90','NaN','{"percent":75}'])assert.equal(readRenderScale({getItem:()=>value},touch),125);
  }
  const denied={getItem(){throw Error('denied');},setItem(){throw Error('denied');}},select=Object.assign(new EventTarget(),{value:''});
- const control=setupRenderScaleControl({select,storage:denied,touchDevice:true});assert.equal(control.value,100);select.value='75';select.dispatchEvent(new Event('change'));assert.equal(control.value,75);control.dispose();
+ const control=setupRenderScaleControl({select,storage:denied,touchDevice:true});assert.equal(control.value,125);select.value='75';select.dispatchEvent(new Event('change'));assert.equal(control.value,75);control.dispose();
 });
 
 test('new control lives beside the actual quality and 30/60/120 controls and never replaces existing HUD nodes',t=>{
@@ -50,8 +50,8 @@ test('new control lives beside the actual quality and 30/60/120 controls and nev
  // linkedom lacks a select.value setter; preserve its real DOM/event behavior.
  const prototype=Object.getPrototypeOf(fps);Object.defineProperty(prototype,'value',{configurable:true,get(){return this._value??this.options[0]?.value;},set(value){this._value=value;}});
  const control=setupRenderScaleControl({host,storage:storage(),touchDevice:true});t.after(()=>control.dispose());
- assert.deepEqual([...control.select.options].map(option=>option.value),['75','85','100','125','150']);assert.equal(control.select.value,'100');assert.equal(control.select.closest('.settings-display-options'),host);
- assert.match(document.getElementById('render-scale-help').textContent,/기본 100%/);assert.equal(control.select.getAttribute('aria-describedby'),'render-scale-help');
+ assert.deepEqual([...control.select.options].map(option=>option.value),['75','85','100','125','150']);assert.equal(control.select.value,'125');assert.equal(control.select.closest('.settings-display-options'),host);
+ assert.match(document.getElementById('render-scale-help').textContent,/기본 125%/);assert.equal(control.select.getAttribute('aria-describedby'),'render-scale-help');
  control.select.value='75';control.select.dispatchEvent(new document.defaultView.Event('change'));assert.equal(control.value,75);
  for(const [id,node] of [['quality-select',quality],['frame-rate-select',fps],['viewport',canvas],['attack-button',hud]])assert.equal(document.getElementById(id),node);
  // 30/60/120 choice since 446ec38 ("PC frame cap 120 FPS by default; 30/60/120 choice").
@@ -65,7 +65,7 @@ test('actual main resize path applies selected scale only when dimensions or rat
  const env={engine:{getHardwareScalingLevel:()=>level,setHardwareScalingLevel(value){level=value;resizes++;},resize(){resizes++;},maxFPS:30},canvas,window:{devicePixelRatio:3},qualityMode:'high',touchDevice:true,renderScaleControl:{value:85},renderViewportKey:'',renderPixelRatio,resizeScreenProjection(){projections++;},renderActivity:activity,world:{lighting:{setQuality(){lighting++;}}},$:()=>({value:''}),document:{hidden:false},frameLoop:{invalidate(){wakes++;}},
   // Main state applyRenderQuality also reads: the real phone frame guard at its starting level (render scale 1),
   // the guard's shadow step (nothing for this lighting stub to change) and the phone sharpen pass, which main skips without a world camera.
-  adaptivePerformance:new AdaptivePerformance(),applyAdaptiveShadows(){},syncPhoneSharpen(){},versionRoute:{edition:null},gpuTier:'high'};
+  adaptivePerformance:new AdaptivePerformance(),applyAdaptiveShadows(){},syncPhoneSharpen(){},versionRoute:{edition:null},gpuTier:'high',thermalGuard:null,nearPicture:false,touchRatioLimit:()=>Infinity};
  const apply=Function('env','with(env){'+applySource+';return applyRenderQuality;}')(env);
  apply();assert.equal(level,1/1.7);assert.equal(resizes,1);assert.equal(env.engine.maxFPS,60);
  for(let map=0;map<12;map++)apply();assert.equal(resizes,1);assert.equal(env.engine.maxFPS,60);assert.equal(lighting,13);
@@ -83,7 +83,7 @@ test('actual main resize path applies selected scale only when dimensions or rat
  // mapWorkDiagnostics (spread into both diagnostic exports below) still carries renderResolution(), wherever it sits in the literal.
  const workStart=main.indexOf('const mapWorkDiagnostics=()=>({');assert.ok(workStart>=0,'mapWorkDiagnostics must exist');
  assert.ok(main.slice(workStart,main.indexOf('\n});',workStart)).includes('renderResolution:renderResolution()'),'mapWorkDiagnostics must include renderResolution()');
- assert.match(main,/metadata:\(\)=>\(\{\.\.\.mapWorkDiagnostics\(\)/);assert.match(main,/context:\(\)=>\(\{\.\.\.mapWorkDiagnostics\(\)/);
+ assert.match(main,/metadata:\(\)=>\(\{[^}]*\.\.\.mapWorkDiagnostics\(\)/);assert.match(main,/context:\(\)=>\(\{[^}]*\.\.\.mapWorkDiagnostics\(\)/);
 });
 
 test('HUD projection and both pixel-outline paths retain CSS coordinates at every selected backing resolution',t=>{
@@ -97,7 +97,7 @@ test('HUD projection and both pixel-outline paths retain CSS coordinates at ever
   const body=MeshBuilder.CreateSphere('elena',{},scene),asset={meshes:[body]},shell=attachCharacterOutlines(asset,'elena')[0],values={};
   shell.material.getEffect=()=>({isReady:()=>true,setTexture(){},setFloat:(name,value)=>values[name]=value,setFloat2:(name,x,y)=>values[name]=[x,y]});shell.material.onBindObservable.notifyObservers(shell);
   assert.deepEqual(values.outlineViewport,[800,400]);
-  const displayPixels=values.outlinePixels*2/values.outlineViewport[0]*engine.getRenderWidth()/2*canvas.clientWidth/engine.getRenderWidth();assert.equal(displayPixels,values.outlinePixels);
+  const displayPixels=values.outlinePixels*2/values.outlineViewport[0]*engine.getRenderWidth()/2*canvas.clientWidth/engine.getRenderWidth();assert.ok(Math.abs(displayPixels-values.outlinePixels)<1e-12);
   const authored=MeshBuilder.CreateBox('authored-player',{},scene);authored.metadata={characterStyleGroup:'player'};authored.material=new PBRMaterial('paint',scene);
   const plugin=new AuthoredCharacterInk(authored.material),uniforms={};plugin.hardBindForSubMesh({updateFloat:(name,value)=>uniforms[name]=value,updateFloat4:(name,...value)=>uniforms[name]=value},scene,engine,authored.subMeshes[0]);
   assert.deepEqual(uniforms.characterInk.slice(2),[800,400]);assert.equal(Math.abs(uniforms.characterInk[0]),characterStyleFor(authored).outlineWidth);

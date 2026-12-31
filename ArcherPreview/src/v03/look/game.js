@@ -58,8 +58,8 @@ export function installLook({world,engine,touch=false,edition=world.edition,focu
   sample(gap,state){look.governor.sample(gap,state);},
   // The land in the picture is a kept one (kept-land.js): such pictures take less time and say nothing of what a walk will cost, so nobody who watches the pace learns from them (main.js).
   get resting(){return look.kept?.resting===true;},
-  // quality: the player's picture quality ("battery" saves power). heat: 0 cool, 1 warm, 2 hot or held cool (thermal-guard.js).
-  power(quality,heat=0){look.governor.floor=Math.max(quality==='battery'?6:0,heat>=2?6:heat===1?3:0);},
+  // quality: the player's picture quality ("battery" saves power). Automatic heat never degrades look quality.
+  power(quality){look.governor.floor=quality==='battery'?6:0;},
   set samples(v){if(look.final)look.final.samples=v;},
   inspect:()=>({parts:look.cost(),took,step:look.governor.step,season:look.ctx.season,shade:!!look.ctx.shade?.ready,kept:look.kept?{on:look.kept.on,able:look.kept.able,way:look.kept.way,why:look.kept.why,...look.kept.counts}:null}),
   dispose(){stop();look.dispose();},

@@ -850,10 +850,12 @@ function syncNearPicture(dt){
 }
 function applyRenderQuality() {
   if (!engine) return;
-  let ratio = renderPixelRatio(window.devicePixelRatio, qualityMode, touchDevice,renderScaleControl.value,versionRoute.edition?{gpuTier,adaptiveLevel:adaptivePerformance.level}:null)*adaptivePerformance.settings.scale;
+  const scaleOpts=versionRoute.edition?{gpuTier,adaptiveLevel:adaptivePerformance.level}:null;
+  let ratio = renderPixelRatio(window.devicePixelRatio, qualityMode, touchDevice,renderScaleControl.value,scaleOpts)*adaptivePerformance.settings.scale;
   const thermal=thermalGuard?.profile??null;
   if(touchDevice&&thermal){
-    ratio=Math.max(.75,Math.min(touchRatioLimit(thermal,renderScaleControl.value),ratio*thermal.renderScaleMul));
+    const floor=thermal.label==='cool-lock'||renderScaleControl.value<100?.75:renderPixelRatio(window.devicePixelRatio,qualityMode,touchDevice,100,scaleOpts);
+    ratio=Math.max(floor,Math.min(touchRatioLimit(thermal,renderScaleControl.value),ratio*thermal.renderScaleMul));
   }
   if(nearPicture)ratio=Math.max(ratio,Math.min(window.devicePixelRatio||1,NEAR_RATIO));
   const viewportKey=`${canvas.clientWidth}:${canvas.clientHeight}:${ratio}`;
