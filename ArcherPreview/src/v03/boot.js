@@ -988,8 +988,9 @@ export function setupV03(api){
   // 불러오기 → slot → chapter → that record (its current chapter continues where it was).
   if(action==='new'){
    if(!ready){api.toast?.(t('toast.preparing'));return;}
-   // Without any record there is nothing to choose between: three empty places were the first thing a newcomer was asked about (2026-12-30). A file is restored from 불러오기, which is open then too (canLoad).
-   const slot=save.index().some(meta=>meta.used)?await pickSlot('new'):save.slot;if(slot===null)return;
+   // Without any record there is nothing to choose between (author, 2026-12-31: "저장이 없으면 건너뛰기"): the chapters come at once and the record goes into the first place,
+   // whichever this page is bound to (it may still be bound to the place of a record that was deleted since). A file is restored from 불러오기, which is open then too (canLoad).
+   const slot=save.index().some(meta=>meta.used)?await pickSlot('new'):1;if(slot===null)return;
    const meta=save.index()[slot-1];
    if(meta.used){
     const ok=await title.confirm({title:t('confirm.overwriteTitle'),message:t('confirm.overwrite',{slot}),accept:t('confirm.overwriteAccept')});if(!ok)return;
@@ -1002,10 +1003,11 @@ export function setupV03(api){
    if(!gameState().ready){api.toast?.(t('toast.preparing'));return;}
    // In place (2026-11-19, user): wipe and bind the slot on this page so the
    // click that started the game keeps its sound; reload only as a fallback.
-   if(meta.used||slot!==save.slot){
+   // restoredHere: the record of the place this page is bound to was deleted or restored since; what it held is still in memory (gold, bag, growth).
+   if(meta.used||slot!==save.slot||restoredHere.has(slot)){
     if(!api.restartProgress){if(meta.used&&!save.wipe(slot)){api.toast?.(t('toast.wipeFailed'));return;}saveStore?.clearSlotBackup(slot);reloadInto(slot,'new',null);return;}
     if(!save.restartIn(slot)){api.toast?.(t('toast.wipeFailed'));return;}
-    saveStore?.clearSlotBackup(slot);
+    saveStore?.clearSlotBackup(slot);restoredHere.delete(slot);
     api.restartProgress();
    }
    if(choice.id!==1){

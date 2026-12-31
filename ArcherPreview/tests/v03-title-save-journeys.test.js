@@ -117,8 +117,33 @@ for(const {id} of LANGUAGES)test('a first visit is asked for a chapter, not for 
   await h.escape();
   assert.equal(h.shell.screen,'title');assert.ok(h.save.index().every(meta=>!meta.used),'and backing out leaves nothing');
   await h.click('[data-action="new"]');await h.click('[data-chapter="1"]');await h.playing();
-  assert.equal(h.save.slot,boot);
-  assert.deepEqual(h.save.index().map(meta=>meta.used),[1,2,3].map(slot=>slot===boot));
+  assert.equal(boot,1);assert.equal(h.save.slot,1);
+  assert.deepEqual(h.save.index().map(meta=>meta.used),[true,false,false],'the record goes into the first place');
+  assert.equal(h.shell.story.log.quest().id,'M00');
+});
+
+// Author, 2026-12-31: "저장이 없으면 건너뛰기". The page may still be bound to the place of a record that was played on it and deleted since.
+for(const held of [1,2,3])test('no record is left: the chapters come at once and the new record goes into the first place, with nothing of the one deleted from place '+held,async context=>{
+  await useLanguage('ko');
+  const local=memory();saved(local,held,{quest:3});
+  const h=await game(context,local);
+  await h.click('[data-action="load"]');await h.click('[data-slot="'+held+'"]');await h.click('[data-chapter="1"]');await h.playing();await turn();
+  assert.equal(h.save.slot,held);assert.equal(h.wallet.balance,held*300);
+  for(let i=0;i<100&&!await h.shell.returnToTitle();i++)await delay(4);
+  assert.equal(h.shell.screen,'title');
+  // Back on the title with a record: the places first, as ever, and Escape leads back to the menu.
+  await h.click('[data-action="new"]');assert.ok(h.find('[data-slot="'+held+'"]'),'one record is here: the places are shown');
+  await h.escape();assert.equal(h.find('.v03-panel').hidden,true);assert.equal(h.shell.screen,'title');
+  await h.click('[data-action="load"]');await h.click('[data-transfer="delete"][data-transfer-slot="'+held+'"]');await h.click('.v03-panel-accept');
+  assert.ok(h.save.index().every(meta=>!meta.used));
+  await h.escape();await h.click('[data-action="new"]');
+  assert.equal(h.find('[data-slot]'),null,'nothing is saved any more');assert.ok(h.find('[data-chapter="1"]'));
+  // The panel's own way back does the same as Escape: the menu, nothing begun.
+  await h.click('.v03-panel .v03-panel-back');
+  assert.equal(h.find('.v03-panel').hidden,true);assert.equal(h.shell.screen,'title');assert.ok(h.save.index().every(meta=>!meta.used));
+  await h.click('[data-action="new"]');await h.click('[data-chapter="1"]');await h.playing();
+  assert.equal(h.save.slot,1);assert.deepEqual(h.save.index().map(meta=>meta.used),[true,false,false]);
+  assert.equal(h.wallet.balance,0,'the gold of the deleted record is not carried into the new one');
   assert.equal(h.shell.story.log.quest().id,'M00');
 });
 

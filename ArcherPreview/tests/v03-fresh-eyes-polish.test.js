@@ -93,7 +93,7 @@ test('dialogue.choose with escapeCloses:false refuses Escape so reward picks can
  const {window,document}=parseHTML('<html><body></body></html>');
  let now=1000;
  const d=createDialogue({doc:document,now:()=>now,trusted:()=>false,later:fn=>{fn();return ()=>{};},blip:null});
- const picked=d.choose([{id:'leather',label:'Armor'},{id:'gold',label:'240 G'}],{escapeCloses:false});
+ const picked=d.choose([{id:'leather',label:'Armor'},{id:'gold',label:'180 G'}],{escapeCloses:false});
  now=2000;
  document.dispatchEvent(Object.assign(new window.Event('keydown',{bubbles:true,cancelable:true}),{code:'Escape'}));
  assert.equal(d.open,true,'Escape does not auto-select the last reward option');
