@@ -26,7 +26,7 @@ export const NEEDLE=Object.freeze({skin:[.080,.058,.062],out:[-.04,.62,.78],in:.
 export const TURNED=Object.freeze({his:.42,eface:.42,needle:.80,cheek:.50,lets:.40});
 // His left hand between both of hers, from the middle of it in her own frame [to that hand's side, up, ahead] (right: her right one, whose fingers lie across his palm); was: that middle from the joint of his chest while they hold it [toward his feet, up, to his left], kept when it is
 // theirs no more. covers: when one of hers goes down to the ribbon on his arm, seconds; over: from there to her wrist; breast: where the other one goes then, from the joint of his chest.
-export const HELD=Object.freeze({hers:[.088,.014,-.112],right:[.094,.044,-.022],was:[.15,.31,.26],covers:Object.freeze({from:1.35,over:1.5}),over:[.000,.085,-.070],breast:[-.02,.135,-.11]});
+export const HELD=Object.freeze({hers:[.088,.014,-.112],right:[.094,.044,-.022],was:[.086,.166,.368],covers:Object.freeze({from:1.35,over:1.5}),over:[.000,.085,-.070],breast:[-.02,.135,-.11]});
 // Cool moonlight grazing direction for Joachim's dark gloved hand in cheek/lets so knuckles & fingers read cleanly instead of a flat black mass (npc-look.js forgeHearthGlow < 0).
 const HAND_MOON=new Vector3(-.68,.54,.50).normalize();
 // The lens of two of the pictures, in the set's frame: his face and the hands. Nobody's face but his is in them. lets: from over his right hip: his face, her two hands that still hold what is no longer in them, and his own,
@@ -107,7 +107,7 @@ export default function farewell(stage){
    }
    if(one.pose==='holdsHim'||one.pose==='coversHand'){
     // Where his hand is; and where it was when it is theirs no more.
-    if(name!=='lets'&&seen>2/* she is posed before him: in a new picture his hand is still where it was in the last one */){if(joint(j,'LeftHand',P)&&joint(j,'LeftHandMiddle1',Q)){Vector3.LerpToRef(P,Q,.62,middle);held=true;}}else if(!held){held=onHim('Spine2',[-HELD.was[0],HELD.was[1],-HELD.was[2]],middle);}
+    if(name!=='lets'&&seen>1/* she is posed after him (FIRST=['j','e']): on frame 2 his layBody raise has settled */){if(joint(j,'LeftHand',P)&&joint(j,'LeftHandMiddle1',Q)){Vector3.LerpToRef(P,Q,.62,middle);held=true;}}else if(!held){held=onHim('Spine2',[-HELD.was[0],HELD.was[1],-HELD.was[2]],middle);}
     if(!held)return null;const [side,high,ahead]=HELD.hers,l=one.rig.left,k=ease((time-HELD.covers.from)/HELD.covers.over)*(name==='lets'?1:0);
     left.set(middle.x+c*l*side+s*ahead,middle.y+high,middle.z-s*l*side+c*ahead);{const [side,high,ahead]=HELD.right;right.set(middle.x-c*l*side+s*ahead,middle.y+high,middle.z+s*l*side+c*ahead);}
     if(k>0&&ribbon(j,P)){const [a,b,d]=HELD.over;P.x+=c*l*a+s*d;P.y+=b;P.z+=-s*l*a+c*d;Vector3.LerpToRef(left,P,k,left);if(onHim('Spine2',HELD.breast,Q))Vector3.LerpToRef(right,Q,k,right);}

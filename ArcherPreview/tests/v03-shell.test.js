@@ -241,7 +241,10 @@ test('chapters: a returning warrior finishes the original slot, is shown the way
   // She goes to the inn for it (2026-12-26): it does not begin by itself.
   for(let i=0;i<150;i++)tick();assert.equal(h.shell.story.dialogueOpen,false);{const door=QUESTS.find(q=>q.id==='M13').steps[0].at;Object.assign(h.player.position,{x:door.x,z:door.z});}
   for(let i=0;i<400&&!h.shell.story.dialogueOpen;i++){tick();if(h.shell.director.covered)await new Promise(resolve=>setTimeout(resolve,20));}
-  assert.match(h.document.querySelector('.v03-dialogue-portrait').getAttribute('src'),/chapter1\/letter\.webp/);await finishDialogue();await settle(60);
+  // 0.4 (2026-12-31): chapter 1 closes on the live 3D letter stage (set:'letter', alone:true) with no 2D painting.
+  assert.equal(h.shell.director.active,true);assert.equal(h.shell.director.set,'letter');assert.equal(h.shell.director.alone,true);
+  assert.equal(h.document.querySelector('.v03-dialogue-portrait').hidden,true);
+  assert.match(h.document.querySelector('.v03-dialogue-text').textContent,/편지를 쓰는 날도/);await finishDialogue();await settle(60);
   assert.equal(h.shell.screen,'title');assert.match(h.document.querySelector('.v03-chapter-news').textContent,/2장 엘레나 해금/);
   assert.ok(h.document.querySelector('[data-chapter="2"]').classList.contains('is-new'));assert.match(h.document.querySelector('.v03-slot-face img').getAttribute('src'),/elena-saint/);
   assert.equal(h.document.querySelector('[data-chapter="1"]').disabled,false);assert.ok(h.document.querySelector('[data-replay="1"]'));

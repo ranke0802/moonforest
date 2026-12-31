@@ -37,14 +37,15 @@ export const FLOOR=Object.freeze({back:[0,.10],hand:[.56,.112,.014],fingers:[-.0
 
 // ---- writing a letter at the inn desk (chapter 1 home-letter, letter-night.js): seated on a wooden chair, torso leaning slightly forward over the desk, left hand steadying the sheet, right hand holding a quill.
 // Second (a = glance 0..1): head turns gently toward Milona at her right-side doorway.
-export const WRITE=Object.freeze([HIPS,['Hips','Spine',[1,.14,0]],['Spine','Spine1',[1,.18,0]],['Spine1','Spine2',[1,.20,0]],['Spine2','Neck',[1,.28,0],[1,.12,-.18]],CHEST,
- ['Neck','Head',[.86,.52,0],[.92,.12,-.42]],['Head','HeadTop_End',[.82,.56,0],[.92,.06,-.40]],
+export const WRITE=Object.freeze([HIPS,['Hips','Spine',[1,.10,0]],['Spine','Spine1',[1,.12,0]],['Spine1','Spine2',[1,.14,0]],['Spine2','Neck',[1,.18,0],[1,.08,-.16]],CHEST,
+ ['Neck','Head',[.96,.22,0],[.95,.05,-.38]],['Head','HeadTop_End',[.94,.22,0],[.95,.02,-.36]],
  ...legs([.02,1,-.04],[-.98,.08,0],[.02,1,.04],[-.98,.08,0]),['LeftFoot','LeftToeBase',[.12,1,.08]],['RightFoot','RightToeBase',[.12,1,-.08]],
- ['LeftArm','LeftForeArm',[-.65,.62,.44]],['RightArm','RightForeArm',[-.65,.62,-.44]]]);
+ ['LeftArm','LeftForeArm',[-.60,.66,.44]],['RightArm','RightForeArm',[-.60,.66,-.44]]]);
 // chair: seat height over the room floor; hips: hips joint height over the floor; feet: ankles on the floor [left, up, front]; write: wrists over the desk [left, up from floor, front]; journal: wrists on the opened journal to her left.
+// Both hands sit comfortably forward (z>=0.46) so the fur cape parts cleanly behind both shoulders (hang.js ahead[1]=0.35) and both sleeves stay visible, with left and right hands well separated on the sheet.
 export const DESK=Object.freeze({chair:.45,hips:.515,feet:[[.11,.095,.37],[-.11,.095,.36]],knee:[[1,0,.06],[1,0,-.06]],
- write:[[.13,.795,.42],[-.08,.800,.43]],journal:[[.24,.798,.43],[.06,.802,.44]],
- fingers:[[-.14,.99,-.04],[-.18,.98,.05]],elbow:[[-.55,-.55,.62],[-.55,-.55,-.62]]});
+ write:[[.21,.786,.47],[-.07,.812,.47]],journal:[[.28,.790,.46],[.02,.798,.47]],
+ fingers:[[-.08,.99,-.08],[-.22,.97,.12]],elbow:[[-.52,-.56,.64],[-.52,-.56,-.64]]});
 
 // ---- both hands against the wagon, a foot before the other. Second: the hands over her shoulders.
 export const PUSH=Object.freeze([HIPS,['Hips','Spine',[1,.34,0],[1,.22,0]],['Spine','Spine1',[1,.38,0],[1,.22,0]],['Spine1','Spine2',[1,.42,0],[1,.24,0]],['Spine2','Neck',[1,.44,0],[1,.26,0]],CHEST,['Neck','Head',[1,.22,0],[1,.02,0]],['Head','HeadTop_End',[1,.02,0],[1,-.16,0]]]);
@@ -102,11 +103,14 @@ export function createScenes({rig,root,scene=root.getScene(),game,meshes=[],fit=
    skirt.hold=skirt.lap=ease(down*1.6);lapOf(LAP.kneel);floor.on=true;floor.y=ground;floor.behind=mix(FLOOR.behind[0],FLOOR.behind[1],pressed);},
   push(o){const size=root.scaling.y,ground=(o.a-root.position.y)/size,W=wagonAt(o.b),high=clamp((W[1]-1)/.9);p.lay(push,high);p.fresh(p.hips);const S=STANCE;p.hipsTo(0,ground+S.hips[0],S.hips[1]);walk(ground,size);
    const ahead=Math.min(S.far,(o.c-W[2])/size-S.palm-S.low*clamp((1.25-W[1])/.23));for(let i=0;i<2;i++){const m=i?-1:1;p.reach(i?'RightArm':'LeftArm',w.copyFromFloats(m*S.apart,ground+W[1]/size,ahead),dir(S.elbow[i],y));p.hand(i,v.copyFromFloats(m*.04,1,.30),x.copyFromFloats(0,-.12,1));}},
-  write(o){const size=root.scaling.y||1,floorY=(o.c-root.position.y)/size,glance=clamp(o.a),journal=clamp(o.b);p.lay(write,glance);p.fresh(p.hips);p.hipsTo(0,floorY+DESK.hips/size,0);
+  write(o){const size=root.scaling.y||1,k=clamp(o.w),glance=clamp(o.a),journal=clamp(o.b);
+   // Lift root to the upstairs room floor so cullBody frustum sphere, hero-net distance, and cape height match her real position (otherwise main.js terrain-clamped actor.y leaves root 3 m below the room and Cut 3 culls her body).
+   root.position.y=mix(root.position.y,o.c,k);root.computeWorldMatrix(true);
+   const floorY=(o.c-root.position.y)/size;p.lay(write,glance);p.fresh(p.hips);p.hipsTo(0,floorY+DESK.hips/size,0);
    for(let i=0;i<2;i++){const f=DESK.feet[i];p.reach(i?'RightUpLeg':'LeftUpLeg',x.copyFromFloats(f[0]/size,floorY+f[1]/size,f[2]/size),dir(DESK.knee[i],y));}p.knees([1,1]);
    for(let i=0;i<2;i++){const a0=DESK.write[i],a1=DESK.journal[i],wx=mix(a0[0],a1[0],journal),wy=mix(a0[1],a1[1],journal),wz=mix(a0[2],a1[2],journal);
     p.reach(i?'RightArm':'LeftArm',w.copyFromFloats(wx/size,floorY+wy/size,wz/size),dir(DESK.elbow[i],y));p.elbow(i);
-    const fd=DESK.fingers[i];p.hand(i,v.copyFromFloats(fd[2],fd[0],fd[1]),x.copyFromFloats(i?.18:-.18,-1,0),1,22);}
+    const fd=DESK.fingers[i];p.hand(i,v.copyFromFloats(fd[2],fd[0],fd[1]),x.copyFromFloats(i?.22:-.18,-1,0),1,22);}
    skirt.hold=skirt.lap=1;lapOf(LAP.sit);floor.on=true;floor.y=floorY+DESK.chair/size;floor.behind=1;},
  };
  // ---- her feet as she walks against it: each stands where it was set down until it is left behind, then it is carried ahead; one at a time.

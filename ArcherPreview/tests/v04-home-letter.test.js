@@ -8,7 +8,7 @@ import { DIALOGUES } from '../src/v03/data/chapter1.js';
 import { STAGE_SETS } from '../src/v03/data/chapter2/stage.js';
 import { STAGE_PLAYS } from '../src/v03/party/stage-plays.js';
 import { createStageDirector } from '../src/v03/party/stage-director.js';
-import makeLetterNight, { LETTER_LAYOUT } from '../src/v03/party/plays/letter-night.js';
+import makeLetterNight, { LETTER_LAYOUT, LETTER_PROPS } from '../src/v03/party/plays/letter-night.js';
 import { attachScenes } from '../src/v03/rika-new/stage.js';
 import { newRikaPlayer, newRikaStage, newRikaStep } from './helpers/new-rika-stage.js';
 import { createMeter } from './helpers/joint-angles.js';
@@ -32,7 +32,15 @@ test('home-letter preserves the exact five lines in all five languages and remov
   assert.equal(lines[0].cue?.hour, 22);
   assert.deepEqual(lines.map(l => l.cue?.cam), ['milona', 'desk', 'rika', 'window', 'journal']);
   assert.equal(STAGE_SETS.letter.alone, true);
+  assert.ok(STAGE_SETS.letter.hide?.includes('v03-moonlight-inn-guest-wing'), 'hides hollow exterior inn shell');
   assert.equal(typeof STAGE_PLAYS['letter-night'], 'function');
+  // Inkwell sits completely outside both the open & closed journal footprints
+  const { inkwell, journalOpen, journalClosed } = LETTER_PROPS;
+  for (const [label, box] of [['journalOpen', journalOpen], ['journalClosed', journalClosed]]) {
+    const dx = Math.max(0, Math.abs(inkwell.left - box.left) - box.w / 2);
+    const dz = Math.max(0, Math.abs(inkwell.fwd - box.fwd) - box.d / 2);
+    assert.ok(Math.hypot(dx, dz) > inkwell.r + 0.04, `inkwell overlaps ${label} (clearance=${Math.hypot(dx, dz).toFixed(3)})`);
+  }
   // All 5 camera eyes sit cleanly inside the enclosed room bounds
   for (const [name, cam] of Object.entries(STAGE_SETS.letter.cams)) {
     const [r, a, u] = cam.eye;
@@ -131,14 +139,17 @@ test('new Rika write pose (writing, glancing at Milona, opening journal) keeps a
   const meter = createMeter(nodes, l ? { flexTo: { L: l, R: r } } : {});
   const line = n => { const up = []; for (let k = n; k?.computeWorldMatrix; k = k.parent) up.push(k); while (up.length) up.pop().computeWorldMatrix(true); return n.getAbsolutePosition().clone(); };
 
-  for (const [label, glance, journal] of [['write', 0, 0], ['glance', 1, 0], ['journal', 0, 1]]) {
+  for (const [label, glance, journal, floorY] of [['write', 0, 0, 3.18], ['glance', 1, 0, 3.18], ['journal', 0, 1, 3.18]]) {
     let ang = null;
     for (let i = 0; i < 12; i++) {
-      p.actor.metadata.rikaNew.told('write', 1, glance, journal, 0);
+      p.actor.metadata.rikaNew.told('write', 1, glance, journal, floorY);
       newRikaStep(st, [p], 1 / 60, () => {
         if (i === 11) ang = meter.measure(k => { line(rows[k].node); return rows[k].node.getWorldMatrix().m; });
       });
     }
+    assert.ok(Math.abs(p.played.rika.root.position.y - floorY) < 0.02, `${label} root.y=${p.played.rika.root.position.y.toFixed(3)} lifted to upstairs floor ${floorY}`);
+    const lHand = line(rig.joint('LeftHand').node), rHand = line(rig.joint('RightHand').node);
+    assert.ok(Vector3.Distance(lHand, rHand) > 0.22, `${label} hands separated (${Vector3.Distance(lHand, rHand).toFixed(3)} m)`);
     for (const k of ['L.wristFlex', 'R.wristFlex', 'L.wristSide', 'R.wristSide']) {
       assert.ok(Math.abs(ang[k]) < 35, `${label} ${k}=${ang[k].toFixed(1)}`);
     }
