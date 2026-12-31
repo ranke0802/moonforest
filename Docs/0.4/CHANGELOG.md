@@ -28,6 +28,10 @@
   - `prove()`의 텍스처-FBO 동시 바인딩(피드백) 제거(전용 `readBox` 출력 FBO + blit 전 텍스처 언바인드), 비동기 PBO `readPixels`·`fenceSync` 완료 전 임시 FBO/텍스처 조기 삭제 제거(`dropTrial`), `DEPTH24_STENCIL8` 깊이 텍스처의 이방성 필터(`anisotropicFilteringLevel = 1`)·`TEXTURE_COMPARE_MODE = NONE` 명시, `STENCIL_BUFFER_BIT` 초기화, `clientWaitSync`에 `SYNC_FLUSH_COMMANDS_BIT` 적용(`look/kept-land.js`).
   - 통합 MSAA 깊이 `blitFramebuffer`나 직후 `invalidateFramebuffer`를 거부하는 모바일 드라이버를 위해 5가지 `handOver` 방식(`one` → `split` → `both` → `keep` → `f32`)을 단일 PBO 배치로 동시 시험해 우선순위로 자동 선택하도록 보강하고, 비균등 3분할 너비(예: S23 `583px`)에서도 모든 띠 텍스처 폭을 `piece.many`와 일치(`most`)시켜 MSAA resolve가 항상 전체 크기를 덮게 했다(`look/kept-land.js`, `look/kept-walk.js`, `look/game.js`). `fast-cards`는 꺼진 상태를 유지한다.
 
+**효과음 (0.4)**
+- 작가가 고른 일레븐랩스 효과음 12개 적용(`v03/sfx-source.js`, `v03/sfx-new.js`, `v03/audio/eleven/*`): 대장간 타격(보통·실패), 대장간 결과(보통·실패), 대장간 화로 불소리(루프 WAV), 말 전력질주 시작, 말 돌진 충돌, 말 달리기 루프(`v03/riding-audio.js` `fileOf`), 그리고 기존에 무음이던 4개 큐(`shield_block`, `guard_break`, `sword_hit_flesh`, `boss_slam`).
+- 예전 소리로 두기로 한 5개(`v03_levelup`, `v03_forge_hit_great`, `v03_forge_hit_good`, `v03_forge_result_great`, `v03_forge_result_good`)와 0.3은 그대로 유지한다. 첫 터치 시 동적 로드(`main.js`)하며 `?sfx=old`/`?sfx=new` 비교 스위치와 원샷 MP3 앞 무음 제거(`game-audio.js` `silentLead`)를 포함한다.
+
 **2장**
 - 마지막 장면의 흰 천이 엉뚱한 돌 위에 남아 있던 것을 누운 사람 위로 옮겼다. 모든 장면을 앞 장면에서 넘어온 상태로 열어 보는 시험을 만들었다(`tests/v04-stage-after.test.js`).
 - 실험실의 할리안은 두 팔을 몸 옆에 내려놓고 누워 있다. 비비안은 늑대 장면에서 온전히 보인다. 늑대는 엘레나의 오른쪽으로 지나간다.

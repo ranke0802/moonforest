@@ -15,6 +15,14 @@ const SETTINGS={
  low_health:{volume:.3,priority:3,cooldown:5},
 };
 
+// Some decoders (Safari's) hand out the silence an mp3 begins with, 25 to 50 ms: a blow would be heard that much after it is seen.
+// Seconds of nothing at the start of a decoded effect, at most .08; a buffer that cannot be read has none.
+export function silentLead(buffer,quiet=.001){
+  const row=buffer?.getChannelData?.(0),rate=buffer?.sampleRate;if(!row||!(rate>0))return 0;
+  const most=Math.min(row.length,Math.round(rate*.08));let i=0;while(i<most&&Math.abs(row[i])<quiet)i++;
+  return i>=most?0:Math.max(0,i/rate-.001);
+}
+
 // Liveness guard: seconds the output stays up after the last painted frame, its fade, and
 // how often a beat is written to the audio clock at most.
 export const GUARD_HOLD=3,GUARD_FADE=.4,GUARD_BEAT=.5;
@@ -35,6 +43,9 @@ export class GameAudio {
     this.loadTimeoutMs=loadTimeoutMs;this.retryDelayMs=retryDelayMs;this.timers=timers;this.audioGeneration=0;this.audioLifetimes=new Set();this.sfxSources=new Map();this.sfxDecodeJobs=new Set();this.sfxLoading=null;
     // Cues added by an edition at run time (addSounds) and the looping voices started by loop().
     this.extraSounds=new Map();this.loops=new Map();this.loopWanted=new Map();
+    // Other recordings (0.4, v03/sfx-new.js): recordings() gives {cue:{url:'…' or ['…'], loop?, volume?…}}. It is asked for with the first
+    // gesture, beside the manifest and before any effect is fetched: of a cue's two recordings only the one that plays is ever on the line.
+    this.recordings=null;this.recorded=new Map();this.leads=new WeakMap();
   }
   bindUnlock(target){
     this.gestureCleanup?.();
@@ -114,6 +125,7 @@ export class GameAudio {
   }
   async preload(){
     const generation=++this.audioGeneration,context=this.context,lifetime=this.loadLifetime('audio-manifest');
+    const other=this.recordings?Promise.resolve().then(()=>this.recordings()).catch(()=>null):null;
     try{
       const manifestUrl=this.manifestUrl||new URL(`${import.meta.env?.BASE_URL??'/'}assets/audio.json`,globalThis.location.href);
       // Start I/O in the trusted gesture, even when WebKit resume never settles.
@@ -124,15 +136,13 @@ export class GameAudio {
       }else{
         manifest=await lifetime.wait(readMapManifest(manifestUrl,{signal:lifetime.signal,timeoutMs:this.loadTimeoutMs,timers:this.timers}));
       }
+      if(other)this.takeRecordings(await lifetime.wait(other));
       this.checkAudioLoad(generation,context,lifetime);this.closeLoadLifetime(lifetime);
-      const {sounds}=manifest;this.cueSettings=manifest.cueSettings;this.beds.configure(manifest,manifestUrl);this.resolvedManifestUrl=manifestUrl;
+      const {sounds}=manifest;this.cueSettings=manifest.cueSettings;this.beds.configure(this.recorded.size?{...manifest,ambience:this.recordedBeds(manifest.ambience)}:manifest,manifestUrl);this.resolvedManifestUrl=manifestUrl;
       if(this.pendingScore){const pending=this.pendingScore;this.pendingScore=null;this.setScore(pending.key,pending.fade);}
       this.selectBed();
       this.sfxSources.clear();
-      for(const [name,paths] of Object.entries(sounds)){
-        const variants=(Array.isArray(paths)?paths:[paths]).map((path,i)=>({key:i?`${name}_${i}`:name,path}));
-        this.variants.set(name,variants.map(v=>v.key));for(const v of variants){const url=new URL(v.path,manifestUrl).href;let source=this.sfxSources.get(url);if(!source){source={url,keys:[],status:'new',retryAt:0};this.sfxSources.set(url,source);}source.keys.push(v.key);}
-      }
+      for(const [name,paths] of Object.entries(sounds))this.setSources(name,this.recorded.get(name)?.url??paths,manifestUrl);
       for(const [name,entry] of this.extraSounds)this.addSource(name,entry.url);
       const soundsLoading=this.loadSoundEffects();
       // A stalled effect must not hold the selected map's music/ambience hostage.
@@ -160,7 +170,24 @@ export class GameAudio {
     if(added&&this.resolvedManifestUrl)this.loadSoundEffects();
     return added;
   }
+  // The files of a cue, one key for each (they take turns); a file two cues share is read once.
+  setSources(name,paths,base){
+    const variants=(Array.isArray(paths)?paths:[paths]).map((path,i)=>({key:i?`${name}_${i}`:name,path}));
+    this.variants.set(name,variants.map(v=>v.key));for(const v of variants){const url=new URL(v.path,base).href;let source=this.sfxSources.get(url);if(!source){source={url,keys:[],status:'new',retryAt:0};this.sfxSources.set(url,source);}source.keys.push(v.key);}
+  }
+  // The table of recordings is in: what has a volume of its own is a cue nobody else names (its settings join play()'s), the rest stands in for a file.
+  takeRecordings(table){
+    this.recorded.clear();
+    for(const [name,entry] of Object.entries(table??{})){
+      const url=[entry?.url].flat().filter(Boolean);if(!url.length)continue;
+      this.recorded.set(name,{...entry,url});if(entry.volume!==undefined&&!this.extraSounds.has(name))this.extraSounds.set(name,{...entry,url:url[0]});
+    }
+  }
+  recordedBeds(beds){return Object.fromEntries(Object.entries(beds??{}).map(([name,bed])=>{const own=this.recorded.get(name);return [name,own?{...bed,...own,url:own.url[0]}:bed];}));}
+  // The recording the table has for a sound that is not one of the manifest's cues (the horse, the rain, the dots of a talk), or null.
+  fileOf(name){return this.recorded.get(name)?.url[0]??null;}
   addSource(name,url){
+    const own=this.recorded.get(name)?.url;if(own){this.setSources(name,own,url);return;}
     if(!this.variants.has(name))this.variants.set(name,[name]);
     let source=this.sfxSources.get(url);if(!source){source={url,keys:[],status:'new',retryAt:0};this.sfxSources.set(url,source);}
     if(!source.keys.includes(name))source.keys.push(name);
@@ -205,6 +232,7 @@ export class GameAudio {
         const decode=Promise.resolve(context.decodeAudioData(bytes));this.sfxDecodeJobs.add(decode);
         decode.then(()=>this.sfxDecodeJobs.delete(decode),()=>this.sfxDecodeJobs.delete(decode));
         const buffer=await lifetime.wait(decode);this.checkAudioLoad(generation,context,lifetime);
+        const lead=silentLead(buffer);if(lead)this.leads.set(buffer,lead);
         for(const key of source.keys){this.buffers.set(key,buffer);if(this.loopWanted.has(key))this.loop(key,{volume:this.loopWanted.get(key)});}source.status='loaded';
       }catch(error){
         lifetime.abort(error);
@@ -356,7 +384,8 @@ export class GameAudio {
       stop(){if(voice.cleaned)return;try{source.stop();}catch{}voice.cleanup();},
       cleanup:()=>{if(voice.cleaned)return;voice.cleaned=true;source.onended=null;source.disconnect();gain.disconnect();source.buffer=null;this.voices.delete(voice);}};
     source.onended=voice.cleanup;this.voices.add(voice);
-    try{source.start(when);}catch{voice.cleanup();this.failed++;return null;}
+    const lead=loop?0:this.leads.get(buffer)??0;
+    try{if(lead)source.start(when,lead);else source.start(when);}catch{voice.cleanup();this.failed++;return null;}
     this.played++;this.peakVoices=Math.max(this.peakVoices,this.voices.size);return voice;
   }
   // A recorded clip an edition owns (0.3: the prologue's narration). decodeClip fetches and decodes it without keeping

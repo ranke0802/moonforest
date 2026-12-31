@@ -254,6 +254,8 @@ const validCharacters = ['archer', 'warrior', 'warrior-v2', 'warrior-v3', 'warri
 const versionRoute=releaseRoute(location.href),releaseEnabled=versionRoute.enabled;
 // The dots of the talks sound in the game's own engine: one stream to the loudspeaker instead of two (text-blip.js; ?fast-dots=0).
 if(versionRoute.edition==='moonforest-0.4')lendSoundContext(()=>audio.context);
+// Which recording a sound plays (v03/sfx-source.js, one word each): asked for with the first touch, before an effect is fetched.
+if(versionRoute.edition==='moonforest-0.4')audio.recordings=()=>import('./v03/sfx-new.js').then(file=>file.recordings());
 // Load trace (0.3, v03/load-trace.js): the page's first script defines the mark; other pages have none.
 const loadMark=name=>globalThis.__moonforestLoadMark?.(name);
 loadMark('main:ready');
