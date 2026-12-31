@@ -219,6 +219,7 @@ export const CI_TEST_TIERS = Object.freeze({
   'ArcherPreview/tests/v04-stage-act3.test.js',
   'ArcherPreview/tests/v04-small-fixes-13.test.js',
   'ArcherPreview/tests/v04-stage-act4b.test.js',
+  'ArcherPreview/tests/v04-hall-king.test.js',
   'ArcherPreview/tests/v04-stage-after.test.js',
   'ArcherPreview/tests/v04-lady-mount.test.js',
   'ArcherPreview/tests/v04-joint-care.test.js',

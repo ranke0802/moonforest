@@ -26,7 +26,8 @@
 | 완료 | 번쩍임 차단 | `elena-domain.js:676` `flashShatterDom()`이 `reducedMotion()`을 확인함. 제출 글도 `and the flashes`로 갱신 | — |
 | 완료 | 영어 링크 미리보기 & GitHub README | 영어 우선 OG/미리보기 반영, 루트 `README.md` 0.4 웹 게임 소개 교체(`archer` 링크), Unity 글 `Docs/unity-prototype.md` 분리 | — |
 | 진행 중 | 제작기 영상 | 1차 편집본(`MoonForest-making-of-v13-cut1.mp4`, 7:41.9, 영·한 자막 + `.srt`) 완료: PC 녹화 68장면 반영, 폰 화면→PC 화면 교체, 엘레나 변신 31초 보존, 팔꿈치 8,926프레임·성우 안내·Gemini 엔드카드 반영 | 사용자 검수. 필요 시 미촬영 14개 컷 추가 촬영 및 신규 12줄 음성(`vn15.mp3`) 보강 |
-| 대기 | 마왕 뿔 / 추가 효과음 60개·영어 낭독 | 마왕 작은 드래곤 뿔 후보 A/B 선택 대기(#10). 나머지 60개 효과음·프롤로그 영어 낭독은 ElevenLabs 접근 대기(#14) | 사용자 승인/연동 시 반영 및 `NOTICE.txt`·제출 글 숫자 재동기화 |
+| 완료 | 마왕성 작은 드래곤 뿔 | 사용자 승인 후보 A(0.56배·뒤로 12°)·단일 패스 프레넬 림(`LORD_FS`) 반영 및 `v04-hall-king` 통과(#10) | 실기기(S23/아이폰) 육안 확인 |
+| 대기 | 추가 효과음 60개·영어 낭독 | 나머지 60개 효과음·프롤로그 영어 낭독은 ElevenLabs 접근 대기(#14) | 연동 또는 음원 제공 시 HTML 비교·반영 및 `NOTICE.txt`·제출 글 숫자 재동기화 |
 | 사용자 | 계정·양식·분류·Discord | 제출 사이트(`submit.chromaawards.com`) 미접속 | 가입 후 필수 칸·글자 제한·썸네일 크기·마감 날짜 확인, 분류 결정, Discord 질문(`05-discord-question-en.md`) |
 | 사용자 | 외부 시험 | 안내 글 갱신(`04-tester-guide-ko.md`) | `try` 또는 `preview` 주소 확인 후 발송(1/2 저녁까지 피드백 수집) |
 | 대기 | 심사 주소(`archer`) 배포 & 고정 | 현재 `try.moonforest.pages.dev`에 최신 0.4 반영 중. `archer` 미푸시 | **1/4**: 사용자 `"배포해"` 승인 후 `archer` 푸시, `moonforest.pages.dev` 확인 후 심사 종료까지 판 고정 |

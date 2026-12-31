@@ -1,7 +1,7 @@
 // The same sheet as in the next scene (act4b-shroud-shape.js: linen, her violet ribbon across), over him as Vivian has laid him beside her (chapter 2, c2-fall; act4b-held.js): his left hand lies outside it.
 // A sheet of linen was let down on his own skin, as he lies there in the pose `handOpen` (a cloth simulation, 12,000 corners, 2026-12-30); this is how it came to rest, with fewer corners, closer together where the lens is near.
 // His own frame, metres: [to his left, up, toward his feet] from the mark he lies on; the stone is 0. Rows from beyond his crown to beyond his toes, each from his right to his left.
-import {normalsOf} from './act4b-king-shape.js';
+function normalsOf(P,I){const N=new Float32Array(P.length);for(let i=0;i<I.length;i+=3){const a=I[i]*3,b=I[i+1]*3,c=I[i+2]*3,ux=P[b]-P[a],uy=P[b+1]-P[a+1],uz=P[b+2]-P[a+2],vx=P[c]-P[a],vy=P[c+1]-P[a+1],vz=P[c+2]-P[a+2],x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx;for(const k of [a,b,c]){N[k]+=x;N[k+1]+=y;N[k+2]+=z;}}for(let i=0;i<N.length;i+=3){const l=Math.hypot(N[i],N[i+1],N[i+2])||1;N[i]/=l;N[i+1]/=l;N[i+2]/=l;}return N;}
 export const SHEET=Object.freeze({rows:109,cols:48,ribbon:Object.freeze([31,34]),fine:.0004,light:.0125});
 // To his left, up, toward his feet (in `fine`), and how much light comes to a corner (in `light`): each number as its difference from what its neighbours before it say (left and above, less the one between), one sign for each.
 const SIGNS='#%&()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_abcdefghijklmnopqrstuvwxyz{|}',MOST=43;

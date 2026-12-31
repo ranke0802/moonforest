@@ -1,9 +1,11 @@
-// The hall of the one on the throne (chapter 2, c2-table; user 2026-12-30: the paintings go, the models tell it). A place of its own, far over the cave: a floor of black stone, stairs, broken pillars, no roof, and a
-// great pale moon behind the throne, so that he who sits there is only a dark shape before it (there is no model of him yet). Elena and Vivian are the game's own.
+// The hall of the one on the throne (chapter 2, c2-table; user 2026-12-30: the paintings go, the models tell it). A place of its own, far over the cave: a floor of black stone, stairs, what is left of a nave (columns,
+// arches, torn banners), no roof, and a great cold moon behind the throne, so that he who sits there is only a dark shape before it: taken from the author's own painting, the horns as long as his head is high (user, 18:11),
+// a thin light that follows his form, no face, a gleam of the eyes. Elena and Vivian are the game's own.
 //
-// Everything wears its own colours, no fog and no light of the map (act4b-hall-glsl.js): sky, stone, floor, figures (he, his throne, the shroud). The two women keep their paint under the moon's light (npc-look.js).
-// What moves is act4b-hall-fx.js. The lens is here too (look): the moon is hung behind him anew for every shot, as a stage hangs it.
-// Lifetime: made in prepare(), gone with close(). Draws: sky, stone, floor, figures, his hand, and what the moment needs (tear, ball, soft light): eight at most, in place of the hundreds of the cave.
+// Everything wears its own colours, no fog and no light of the map (act4b-hall-glsl.js): sky, stone, floor, banners, he and his throne, the cloth over him who lies behind her. The two women keep their paint under the
+// moon's light (npc-look.js). What moves is act4b-hall-fx.js. The lens is here too (look): the moon is hung behind him anew for every shot, as a stage hangs it.
+// Lifetime: made in prepare(), gone with close(). Draws: sky, stone, floor, cloth, banners, smoke, he (twice: his dark, and the same corners once more for the line round him), his arm, the brass and the glass of the hourglass,
+// and what the moment needs (crack, shadow, ball, soft light): eighteen at most, in place of the hundreds of the cave.
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
@@ -12,11 +14,10 @@ import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {Quaternion,Vector3,Vector4} from '@babylonjs/core/Maths/math.vector.js';
-import {hallShape,PILLARS,STAIRS,DECK,THRONE} from './act4b-hall-shape.js';
-import {KIND,kingShape} from './act4b-king-shape.js';
-import {kingBody} from './act4b-king-body.js';
+import {bannerShape,hallShape,PILLARS,STAIRS,DECK,THRONE} from './act4b-hall-shape.js';
+import {lordShape} from './act4b-lord-shape.js';
 import {shroudShape} from './act4b-shroud-shape.js';
-import {FIGURE_FS,FLOOR_FS,PLAIN_VS,SKY_FS,SKY_VS,STONE_FS} from './act4b-hall-glsl.js';
+import {BANNER_FS,BANNER_VS,FLOOR_FS,LORD_FS,PLAIN_VS,SHROUD_FS,SKY_FS,SKY_VS,SMOKE_FS,SMOKE_VS,STONE_FS} from './act4b-hall-glsl.js';
 import {createHallFx} from './act4b-hall-fx.js';
 
 const ease=v=>v<=0?0:v>=1?1:v*v*(3-2*v),span=(t,a,b)=>ease((t-a)/(b-a)),lerp=(a,b,k)=>a+(b-a)*k;
@@ -27,23 +28,23 @@ const MOONWARD=new Vector3(.05,.36,.93).normalize();
 const T=THRONE,SHOTS=Object.freeze({
  // Her knees on the stone, and up along the pillars to the sky where a roof should be.
  floor:{eye:[[1.32,.40,-1.62],[1.30,.46,-1.60]],aim:[[-.06,.30,.10],[5.4,8.0,8.6]],from:1.2,seconds:5.0,behind:[0,T.y+3,T.z],size:.128},
- wide:{eye:[[-.62,1.46,-9.0],[-.52,1.40,-8.3]],aim:[[-.10,1.86,6],[-.10,1.94,6]],seconds:14,fov:.76,behind:[0,T.y+2.62,T.z],size:.142},
+ wide:{eye:[[-.62,1.46,-9.0],[-.52,1.40,-8.3]],aim:[[-.10,2.22,6],[-.10,2.30,6]],seconds:14,fov:.76,behind:[0,T.y+2.62,T.z],size:.142},
  bow:{eye:[[1.32,.62,-1.95],[1.26,.60,-1.80]],aim:[[-.42,.58,.35],[-.42,.56,.35]],seconds:9,behind:[0,T.y+3,T.z],size:.128},
  vassal:{eye:[[-.50,.90,1.62],[-.52,.88,1.56]],aim:[[-1.10,.80,.12],[-1.10,.80,.12]],seconds:9,fov:.60,behind:[0,T.y+3,T.z],size:.128},
  her:{of:'e',eye:[[-.42,.00,1.52],[-.40,.00,1.44]],aim:[[-.02,-.075,0],[-.02,-.070,0]],seconds:9,fov:.44,behind:[0,T.y+3,T.z],size:.128},
  // He who lies behind her, her ribbon over him, and her back beyond.
  shroud:{eye:[[.72,.60,-3.72],[.66,.58,-3.58]],aim:[[.18,.44,-1.4],[.18,.44,-1.4]],seconds:9,behind:[0,T.y+3.2,T.z],size:.128},
- below:{eye:[[1.9,2.7,5.6],[1.6,2.95,6.3]],aim:[[0,T.y+1.95,T.z],[0,T.y+2.0,T.z]],seconds:12,behind:[-.25,T.y+2.3,T.z],size:.205},
+ below:{eye:[[1.9,2.7,5.6],[1.6,2.95,6.3]],aim:[[.05,T.y+1.62,T.z],[.05,T.y+1.68,T.z]],seconds:12,fov:.48,behind:[-.10,T.y+2.10,T.z],size:.172},
  // Over his shoulder, down to where she is.
- above:{eye:[[1.12,T.y+3.42,T.z+2.62],[1.05,T.y+3.35,T.z+2.40]],aim:[[-2.35,2.42,2.4],[-2.30,2.36,2.4]],seconds:12,fov:.54,behind:[0,T.y+60,T.z+160],size:.05},
- finger:{eye:[[-.55,T.y+1.02,T.z-3.75],[-.48,T.y+1.06,T.z-3.50]],aim:[[.40,T.y+2.02,T.z-.60],[.40,T.y+2.02,T.z-.60]],seconds:8,fov:.44,behind:[.62,T.y+2.02,T.z-.6],size:.178},
+ above:{eye:[[.75,T.y+4.25,T.z+2.20],[.70,T.y+4.12,T.z+2.02]],aim:[[-1.0,1.90,5.95],[-1.0,1.80,5.95]],seconds:12,fov:.54,behind:[0,T.y+60,T.z+160],size:.05},
+ finger:{eye:[[-.86,T.y+1.02,T.z-3.80],[-.78,T.y+1.06,T.z-3.55]],aim:[[.42,T.y+2.06,T.z-.60],[.42,T.y+2.06,T.z-.60]],seconds:8,fov:.46,behind:[.46,T.y+2.20,T.z-.6],size:.232},
  roll:{first:Object.freeze({shot:'finger',until:.80}),eye:[[1.12,.36,-1.36],[1.34,.40,-.66]],aim:[[.20,1.55,7],[.16,.15,.72]],from:.9,seconds:3.6,behind:[0,T.y+2.6,T.z],size:.128},
  // Nearer, and a little from below: she has raised it before her face and laughs in tears.
  smile:{of:'e',eye:[[-.20,-.175,.86],[-.155,-.165,.76]],aim:[[.005,-.072,.04],[.005,-.062,.04]],seconds:9,fov:.46,behind:[0,T.y+3,T.z],size:.128},
  hands:{of:'e',eye:[[-.22,-.20,1.04],[-.18,-.18,.96]],aim:[[0,-.14,.08],[0,-.14,.08]],seconds:10,behind:[0,T.y+3,T.z],size:.128},
 });
-// His paint: he himself, horns, cloth, train, throne: all of it the dark before the moon, a little of each other's colour. The last number: how much of the moon's rim it takes.
-const PAINT=Object.freeze({[KIND.body]:[.018,.014,.026,.45],[KIND.horn]:[.030,.026,.040,1],[KIND.cloth]:[.022,.012,.031,.62],[KIND.train]:[.017,.0085,.026,.95],[KIND.throne]:[.017,.015,.026,.34]});
+// Smoke at the foot of the throne: where each card stands (across, along), half its width, its height.
+const SMOKE=Object.freeze([[.6,T.z+1.7,4.6,1.55],[-.5,T.z-1.15,3.4,.92],[.9,T.z-1.62,2.9,.62]]);
 // Soft noise that repeats: 256 x 256, one number a point.
 function grainOf(scene){
  const n=256,data=new Uint8Array(n*n),sum=new Float32Array(n*n);
@@ -57,12 +58,12 @@ function grainOf(scene){
 const LAUGH=Object.freeze([[0,'cry'],[.45,'E'],[1.55,'pain'],[1.80,'E'],[2.75,'cry'],[3.05,'E'],[5.3,'pain'],[5.55,'E'],[8.2,'cry'],[8.5,'E']]),SOBS=Object.freeze([[.40,1.0],[1.70,1.3],[2.95,1.6],[5.45,1.4],[8.4,1.3]]);
 
 export default function make(stage){
- const made=[],own=[],lamps=new Map(),moon=new Vector3(0,.3,.95),home=new Vector3(),eyeAt=new Vector3(0,1,-9),how=new Vector4(.125,0,1,0),warm=new Vector4(0,0,0,0),who=new Array(12).fill(0),base=new Vector3(),hold=new Vector3(),wrists={left:new Vector3(),right:new Vector3()};
- let scene=null,root=null,sky=null,stone=null,floor=null,grain=null,fx=null,time=0,holds=false,raised=0,laughs=-1,based=null,hung=null;
+ const made=[],own=[],lamps=new Map(),moon=new Vector3(0,.3,.95),home=new Vector3(),eyeAt=new Vector3(0,1,-9),how=new Vector4(.125,0,1,0),line=new Vector4(0,0,1,0),deck=new Vector4(0,0,0,T.y),warm=new Vector4(0,0,0,0),who=new Array(12).fill(0),base=new Vector3(),hold=new Vector3(),wrists={left:new Vector3(),right:new Vector3()};
+ let scene=null,root=null,sky=null,stone=null,floor=null,grain=null,fx=null,seat=null,time=0,holds=false,raised=0,laughs=-1,based=null,hung=null;
  const keep=thing=>{made.push(thing);return thing;};
  function paint(name,vertexSource,fragmentSource,more=[],{blend=null}={}){
-  const material=keep(new ShaderMaterial('v04-hall-'+name,scene,{vertexSource,fragmentSource},{attributes:['position','normal','color'],uniforms:['world','viewProjection','eye','moon','how',...more],samplers:['grain'],needAlphaBlending:blend!==null}));
-  material.setTexture('grain',grain);material.setVector3('eye',eyeAt);material.setVector3('moon',moon);material.setVector4('how',how);material.backFaceCulling=false;if(blend!==null){material.alphaMode=blend;material.disableDepthWrite=true;}own.push(material);return material;
+  const material=keep(new ShaderMaterial('v04-hall-'+name,scene,{vertexSource,fragmentSource},{attributes:['position','normal','color'],uniforms:['world','viewProjection','eye','moon','how','line','deck',...more],samplers:['grain'],needAlphaBlending:blend!==null}));
+  material.setTexture('grain',grain);material.setVector3('eye',eyeAt);material.setVector3('moon',moon);material.setVector4('how',how);material.setVector4('line',line);material.setVector4('deck',deck);material.backFaceCulling=false;if(blend!==null){material.alphaMode=blend;material.disableDepthWrite=true;}own.push(material);return material;
  }
  function mesh(name,{positions,normals=null,colors=null,indices},material,{updatable=false}={}){
   const one=keep(new Mesh('v04-hall-'+name,scene)),data=new VertexData();data.positions=positions;data.normals=normals??new Float32Array(positions.length);data.colors=colors??new Float32Array(positions.length/3*4).fill(1);data.indices=indices;data.applyToMesh(one,updatable);
@@ -77,12 +78,15 @@ export default function make(stage){
   floor=mesh('floor',{positions:[-F,0,-F,F,0,-F,F,0,F,-F,0,F],normals:[0,1,0,0,1,0,0,1,0,0,1,0],indices:[0,1,2,0,2,3]},paint('floor',PLAIN_VS,FLOOR_FS(PILLARS.length),['home','pillar','who','warm','slope']));
   floor.material.setArray4('pillar',PILLARS.flatMap(([x,z,tall,r])=>[x,z,tall,r*1.05]));floor.material.setVector4('slope',new Vector4(STAIRS.from,DECK.y/(DECK.z-STAIRS.from),STAIRS.half[0],(STAIRS.half[0]-STAIRS.half[1])/(DECK.z-STAIRS.from)));
   floor.material.setVector3('home',home);floor.material.setArray4('who',who);for(const one of [floor,stone])one.material.setVector4('warm',warm);
-  // he, turned to them, as tall as he is; and who lies under the shroud
-  const king=kingShape(kingBody()),S=T.size,n=king.positions.length/3,cloth=shroudShape(),P=new Float32Array(n*3+cloth.positions.length),N=new Float32Array(P.length),C=new Float32Array(P.length/3*4),I=[...king.indices];
-  for(let i=0;i<n;i++){P[i*3]=-king.positions[i*3]*S;P[i*3+1]=T.y+king.positions[i*3+1]*S;P[i*3+2]=T.z-king.positions[i*3+2]*S;N[i*3]=-king.normals[i*3];N[i*3+1]=king.normals[i*3+1];N[i*3+2]=-king.normals[i*3+2];C.set(PAINT[king.kinds[i]],i*4);}
-  P.set(cloth.positions,n*3);N.set(cloth.normals,n*3);C.set(cloth.colors,n*4);for(const i of cloth.indices)I.push(n+i);
-  mesh('figures',{positions:P,normals:N,colors:C,indices:I},paint('figures',PLAIN_VS,FIGURE_FS));
-  fx=createHallFx({mesh,paint,home,sound:(name,options)=>stage.sound?.(name,options)});
+  // he who lies under the shroud
+  const cloth=shroudShape();mesh('figures',{positions:cloth.positions,normals:cloth.normals,colors:cloth.colors,indices:cloth.indices},paint('figures',PLAIN_VS,SHROUD_FS));
+  // he on the throne, turned to them, as tall as he is: single-pass dark form + Fresnel rim in LORD_FS (no duplicate 35k-tri -rim hull or rounder blowup)
+  seat=keep(new TransformNode('v04-hall-seat',scene));seat.parent=root;seat.position.set(0,T.y,T.z);seat.rotation.y=Math.PI;seat.scaling.setAll(T.size);
+  const lord=lordShape(),black=paint('lord',PLAIN_VS,LORD_FS,['glimA','glimB']);
+  const both=(name,shape,indices=shape.indices)=>{const one=mesh(name,{positions:shape.positions,normals:shape.normals,colors:shape.paint,indices},black);one.parent=seat;return [one];};
+  both('lord',lord.still);mesh('banners',bannerShape(),paint('banners',BANNER_VS,BANNER_FS));
+  {const P=[],C=[],I=[];SMOKE.forEach((row,i)=>{for(const [u,v] of [[-1,0],[1,0],[1,1],[-1,1]]){P.push(u,v,i);C.push(...row);}I.push(i*4,i*4+1,i*4+2,i*4,i*4+2,i*4+3);});const smoke=mesh('smoke',{positions:P,colors:C,indices:I},paint('smoke',SMOKE_VS,SMOKE_FS,[],{blend:Constants.ALPHA_PREMULTIPLIED}));smoke.alphaIndex=1;}
+  fx=createHallFx({mesh,paint,home,seat,lord,both,sound:(name,options)=>stage.sound?.(name,options)});
   await Promise.all(root.getChildMeshes(false).map(one=>one.material.forceCompilationAsync(one).catch(error=>console.warn('[MoonForest 0.4] the hall: '+one.name,error))));
  }
  // Turned a little after the pose stands, and turned back before the next one: what laughing in tears does to her shoulders, her breast and her head.
@@ -104,13 +108,14 @@ export default function make(stage){
  function light(){
   for(const role of ['e','v']){
    const one=stage.people.get(role);if(!one||lamps.has(role))continue;let node=one.body?.root??one.rig?.find?.('mixamorig:Hips');if(!node?.getChildMeshes)continue;while(node.parent)node=node.parent;
-   const list=[];for(const m of node.getChildMeshes(false))if(m.metadata?.npcLook){list.push(m);m.metadata.forgeToon=true;m.metadata.forgeLightDir=MOONWARD;m.metadata.forgeHearthGlow=-.12;}if(list.length)lamps.set(role,list);
+   // Soften cheek/jaw shade on face/head meshes (-0.44 cool violet fill vs -0.22 garments) so moonlight does not leave a harsh grey band across Elena's cheek.
+   const list=[];for(const m of node.getChildMeshes(false))if(m.metadata?.npcLook){list.push(m);m.metadata.forgeToon=true;m.metadata.forgeLightDir=MOONWARD;m.metadata.forgeHearthGlow=/-(face|head)/i.test(m.material?.name??m.name)?-.44:-.22;}if(list.length)lamps.set(role,list);
   }
  }
  function dark(){for(const list of lamps.values())for(const m of list)if(m.metadata){delete m.metadata.forgeToon;delete m.metadata.forgeLightDir;delete m.metadata.forgeHearthGlow;}lamps.clear();}
  return {
   prepare,
-  open(){const at=stage.spot([0,0,0]);home.set(at.x,at.y,at.z);if(!root)return;root.position.copyFrom(home);root.setEnabled(true);root.computeWorldMatrix(true);how.w=home.y;stone.material.setFloat('mid',home.x-.4);floor.material.setVector3('home',home);},
+  open(){const at=stage.spot([0,0,0]);home.set(at.x,at.y,at.z);if(!root)return;root.position.copyFrom(home);root.setEnabled(true);root.computeWorldMatrix(true);how.w=home.y;deck.y=home.y+T.y;stone.material.setFloat('mid',home.x-.4);floor.material.setVector3('home',home);},
   shot(){based=hung=null;},
   look(asked,age,eye,aim){
    let name=asked,t=age,s=SHOTS[name];if(!s)return false;if(s.first){if(age<s.first.until){name=s.first.shot;s=SHOTS[name];t=s.seconds;}else t=age-s.first.until;}const k=span(t,s.from??0,s.seconds);
@@ -133,9 +138,12 @@ export default function make(stage){
   draw(){
    if(!root)return;light();const e=stage.people.get('e'),v=stage.people.get('v');laugh(e);
    who[0]=e?e.x-home.x:0;who[1]=e?e.z-home.z:0;who[2]=1.05;who[3]=e?.34:0;who[4]=v?v.x-home.x:0;who[5]=v?v.z-home.z:0;who[6]=.95;who[7]=v?.36:0;who[8]=0;who[9]=T.z;who[10]=T.y+2.5;who[11]=1.5;/* and he, in the mirror of the floor */
-   fx?.bind(warm);floor.material.setArray4('who',who);floor.material.setVector4('warm',warm);stone.material.setVector4('warm',warm);for(let i=0;i<own.length;i++){const m=own[i];m.setVector3('eye',eyeAt);m.setVector3('moon',moon);m.setVector4('how',how);}
+   fx?.bind(warm);floor.material.setArray4('who',who);floor.material.setVector4('warm',warm);stone.material.setVector4('warm',warm);
+   // the rim's width: 5 mm as the lens sees it, at least a good point of the picture
+   {const camera=stage.api?.world?.camera??scene.activeCamera,engine=scene.getEngine(),high=engine.getRenderHeight()||720,wide=engine.getRenderWidth()||1280;line.set(.0046/Math.tan((camera?.fov??.65)/2),1.5/high,wide/high,.075);}
+   for(let i=0;i<own.length;i++){const m=own[i];m.setVector3('eye',eyeAt);m.setVector3('moon',moon);m.setVector4('how',how);m.setVector4('line',line);m.setVector4('deck',deck);}
   },
-  close(){straight();if(mouth!==null){mouth=null;stage.people.get('e')?.body?.record?.living?.say?.(null);}dark();for(let i=made.length-1;i>=0;i--)made[i].dispose();made.length=own.length=0;root=sky=stone=floor=grain=fx=null;},
+  close(){straight();if(mouth!==null){mouth=null;stage.people.get('e')?.body?.record?.living?.say?.(null);}dark();for(let i=made.length-1;i>=0;i--)made[i].dispose();made.length=own.length=0;root=sky=stone=floor=grain=fx=seat=null;},
   inspect:()=>({hall:!!root,meshes:root?.getChildMeshes(false).filter(m=>m.isEnabled()).length??0,...fx?.inspect()}),
  };
 }

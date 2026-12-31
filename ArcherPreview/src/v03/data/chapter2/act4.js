@@ -198,7 +198,7 @@ export const ACT4=Object.freeze({
   {cam:"vface",sound:"bargain",v:{at:[-4.43,1.88,78],look:"r"},r:{at:[1.42,-.62,-39],look:"v"}},
   ["",0,"비비앙은 다시 일어선 검사를 흘끗 보았다. 이상하게도 놀란 얼굴이 아니었다.","Vivian glanced at the swordswoman, who had got to her feet again. Strangely, she didn’t look surprised.","ヴィヴィアンは、また立ち上がった剣士をちらりと見た。不思議なことに、驚いた顔ではなかった。","薇薇安瞥了一眼又站起来的剑士。奇怪的是，她脸上并没有惊讶。","Vivian liếc nhìn người kiếm sĩ vừa đứng dậy lần nữa. Lạ thay, gương mặt cô ta không hề ngạc nhiên."],
  ],
- // The hall of the one on the throne. There is no model of him: he is a dark shape before the moon. Its lens and all that moves in it (act) are the play's: party/plays/act4b-hall.js.
+ // The hall of the one on the throne. He is a dark shape before the moon, taken from the author's own painting; no face of him is shown. Its lens and all that moves in it (act) are the play's: party/plays/act4b-hall.js.
  'c2-table':[
   {set:"hall",cam:"floor",e:{face:"sad"}},
   ["",0,"무릎에 닿은 돌바닥이 차가웠다. 고개를 들어 보니 천장 대신 밤하늘이 보였다.","The stone was cold under my knees. When I looked up, there was the night sky where the ceiling should have been.","膝に触れる石の床が冷たかった。顔を上げると、天井はなく、夜空が見えた。","膝下的石地很凉。抬起头，看见的不是屋顶，而是夜空。","Nền đá lạnh buốt dưới đầu gối. Ngẩng lên, tôi thấy bầu trời đêm chứ không phải trần nhà."],
