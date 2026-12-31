@@ -69,7 +69,7 @@ test('who smooths the edges: the canvas, but not on the iPhone and the iPad',()=
  const phone={userAgent:'Mozilla/5.0 (Linux; Android 14; SM-S911N) Chrome/140',platform:'Linux armv81',maxTouchPoints:5},iphone={userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)',platform:'iPhone',maxTouchPoints:5},ipad={userAgent:'Mozilla/5.0 (Macintosh)',platform:'MacIntel',maxTouchPoints:5},mac={...ipad,maxTouchPoints:0};
  for(const nav of [phone,iphone,ipad,mac])for(const straight of [false,true])assert.equal(canvasSmooths(false,{nav,straight}),true,'without the new look always');
  assert.deepEqual([phone,iphone,ipad,mac].map(nav=>canvasSmooths(true,{nav,straight:true})),[true,false,false,true]);assert.equal(canvasSmooths(true,{nav:phone,straight:false}),false,'the last pass smooths them');
- assert.deepEqual(['','?fast-last=1','?fast-last=0','?fast=0&fast-last=1'].map(straightWanted),[false,true,false,false],'a trial until the phones have shown it');
+ assert.deepEqual(['','?fast-last=1','?fast-last=0','?fast=0','?fast=0&fast-last=1','?fast-samples=1'].map(straightWanted),[true,true,false,false,false,false],'straight zero-pass finishing is default ON with explicit opt-outs');
  assert.ok(AGE.least>=2&&AGE.most<=15,'the small picture of the rays: not in every frame, and never older than a quarter of a second');
 });
 // The real scene, camera and passes of the engine, without a screen; the graphics chip is the one above.

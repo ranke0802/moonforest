@@ -56,8 +56,8 @@ export function finished(text){
 export const GROUNDS=Object.freeze(['dark','mid','bright','darkDone','midDone','brightDone']);   // in the order of the block
 const engines=new WeakMap();
 export const doneFor=engine=>engines.get(engine)??null;
-// A trial until the author's phones have shown it: ?fast-last=1 turns it on. (Reads the address itself: the lab's page has no fast-switch.js.)
-export const straightWanted=(search=globalThis.location?.search??'')=>{try{const said=new URLSearchParams(search);return said.get('fast')!=='0'&&said.get('fast-last')==='1';}catch{return false;}};
+// Default ON since 2027-01-01 (eliminates full-screen 4x MSAA offscreen FBO + resolve + 5-tap post-process pass while keeping pixel-matched colour grading, crispness, dither & outlines). Opt out: ?fast-last=0 or ?fast=0 (or ?fast-samples=1 without ?fast-last=1).
+export const straightWanted=(search=globalThis.location?.search??'')=>{try{const said=new URLSearchParams(search);if(said.get('fast')==='0'||said.get('fast-last')==='0')return false;if(said.get('fast-samples')==='1'&&said.get('fast-last')!=='1')return false;return true;}catch{return true;}};
 export function installDone(engine){
  const gl=engine?._gl;if(engines.has(engine))return engines.get(engine);
  if(!gl||engine.isWebGPU||!(engine.webGLVersion>1)||typeof gl.bindBufferRange!=='function'||!(gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS)>UNIT)||!(gl.getParameter(gl.MAX_UNIFORM_BUFFER_BINDINGS)>POINT))return null;
