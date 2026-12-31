@@ -49,7 +49,8 @@
 
 **처음 온 사람의 첫 10분** (영어로 9분 30초 플레이)
 - **`NOTICE.txt` 갱신 및 제출 초안 분리**: `ArcherPreview/public/NOTICE.txt`를 2026-12-31 기준으로 갱신(ElevenLabs 음악 8곡·효과음 37개, 스크립트 계산 효과음 5개 + 파수대 종, 0.4에 없는 Codex 대화 초상 문구 제거). 내부 심사·외부 시험 안내 메모는 공개 저장소에 두지 않고 로컬 전달 폴더로 분리했다.
-- **12-31 S23 실기 검수 수정 4건**:
+- **12-31 S23 실기 검수 수정 5건**:
+  - 설정 창 카메라 최소/최대 배율(`#camera-zoom-options`: `camera-min-enabled`, `camera-min-zoom`, `camera-max-enabled`, `camera-max-zoom`, `범위 적용`/`기본값`, `최대 확대에서 1인칭으로 전환`)을 개발자 칸 밖 `화면 · 카메라` 원래 자리에 복구하고, 배율 숫자 변경 시 즉시 적용·저장되도록 보강했다(`settings-tidy.js`, `camera-zoom.js`, `tests/v04-settings-tidy.test.js`).
   - 1장 편지 장면(`home-letter`): 리카 오른손을 삼점 파지(`PEN_GRIP`)로 잡고 깃펜을 `RightHand`에 직접 고정해 1~4컷 손등·손가락 관통을 제거했고, 5컷(`journal`)에서 책상 위에 자연스럽게 내려놓는다(`rika-new/scenes.js`, `plays/letter-night.js`, `tests/v04-home-letter.test.js`).
   - 제나 대사(`c2-bell-first` / `firstBell`) 및 전 대화 컷 카메라 좌우 튐 제거: 한 컷 안에서 카메라의 수평 쪽(`cutLock`)을 고정해 호흡·미세 흔들림으로 시점이 반대편으로 튀지 않게 했다(`stage-lens.js`, `stage-director.js`, `tests/v04-stage-camera-side.test.js`).
   - 2장 첫 장면(`c2-prologue`, `faces`) 비비앙·엘레나 얼굴 그림자·색 보정: 눈꺼풀/얼굴 시트(`lids.mesh`)까지 `forgeToon` 달빛 재질을 일괄 적용해 비비앙 얼굴의 푸른 톤·이마 경계와 엘레나 눈 얼룩을 없애고, 마왕성(`act4b-hall.js`) 얼굴 매칭 정규식도 함께 보강했다(`spring-film.js`, `plays/act4b-hall.js`, `tests/v04-spring-film.test.js`).

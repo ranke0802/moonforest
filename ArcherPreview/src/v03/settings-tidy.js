@@ -52,8 +52,9 @@ export function organizeDeveloperSettings({doc,dialog,host,t,liveFps=false,onLiv
   devBody.append(charSection);
  }
 
- // 3, 4 & 5. Display · Camera: keep player controls, rescue backpedal from #camera-follow-options,
- // and move remaster/time-of-day/plains-distance/character-style/zoom-numbers/head-follow into Developer.
+ // 3, 4 & 5. Display · Camera: keep player controls (including #camera-zoom-options
+ // with min/max zoom rows & first-person toggle) and rescue backpedal from #camera-follow-options;
+ // move remaster/time-of-day/plains-distance/character-style/head-follow into Developer.
  const displaySection=sectionOf(host,'.settings-display-options');
  const devDisplay=make('details','settings-section');devDisplay.id='v04-developer-display';devDisplay.open=false;
  const devDisplayBody=make('div','settings-section-body');
@@ -76,7 +77,6 @@ export function organizeDeveloperSettings({doc,dialog,host,t,liveFps=false,onLiv
    displaySection.querySelector('.v03-remaster-ink-row'),
    plainsBox,
    displaySection.querySelector('#open-character-style'),
-   displaySection.querySelector('#camera-zoom-options'),
    followBox,
   ])if(node)devDisplayBody.append(node);
  }
