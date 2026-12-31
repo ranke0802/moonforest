@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ArcRotateCamera,NullEngine,Scene,Vector3} from '@babylonjs/core';
 import {HINGES,bonesOf} from '../src/v03/joint-settle.js';
-import {createTouchBody,HANDS,HELD,STROKES,TOUCH,touchAt,touchAway,touchDeep,touchSeconds} from '../src/v03/pet-touch.js';
+import {createTouchBody,HANDS,HELD,STROKES,TOUCH,strokeAt,touchAt,touchAway,touchDeep,touchSeconds} from '../src/v03/pet-touch.js';
 import {flips,over} from './helpers/joint-angles.js';
 import {partyStage} from './helpers/party-stage.js';
 import {contact,jointsOf,petModel,rikaStanding,skinsOf} from './helpers/pet-stage.js';
@@ -27,8 +27,8 @@ async function over1(who,id,mode){
  const feet=body.legs.map(leg=>leg.toe.computeWorldMatrix(true)&&leg.toe.absolutePosition.clone()),out={bad:[],near:[],deep:0,body:0,feet:0,jump:0,wrist:0,wristSide:0,twist:0,aside:0,knee:0,when:''};let before=null;
  for(let i=0,t=0;t<=end+.1;t=++i*STEP){
   touchAt(way,mode,t,knees);const u=t-down,on=way.holds?Math.min(1,u*4):0;pet.state.press=mode==='pet'?on:0;pet.state.lean=mode==='pet'?on*.8:0;pet.state.bow=mode==='feed'?on*S.bow:0;pet.state.wag=on;pet.act(pet.state,STEP);
-  if(mode==='pet')pet.body.pointToRef(S.from[0]+(S.to[0]-S.from[0])*way.along,S.from[1]+(S.to[1]-S.from[1])*way.along,true,at);else pet.body.pointToRef(S.mouth[0],S.mouth[1],false,at);pet.body.pointToRef(S.from[0]-.06,S.from[1],true,look);
-  Object.assign(way,{at,look,slope:mode==='pet'?S.slope:HELD[0]+(HELD[1]-HELD[0])*deep,roll:mode==='pet'?0:1,deep,yaw:0});who.step(t<=end?way:null);
+  const on2=strokeAt({},id,way.along);if(mode==='pet')pet.body.pointToRef(on2.up,on2.ahead,true,at,on2.aside);else pet.body.pointToRef(S.mouth[0],S.mouth[1],false,at);pet.body.pointToRef(S.from[0]-.06,S.from[1],true,look);
+  Object.assign(way,{at,look,slope:mode==='pet'?on2.slope:HELD[0]+(HELD[1]-HELD[0])*deep,roll:mode==='pet'?0:1,deep,yaw:0});who.step(t<=end?way:null);
   const {angles,turns}=measure();for(const key in angles)if(typeof angles[key]==='number'&&!/twistAt|fingerSide/.test(key)&&over(key,angles[key],angles)>Math.max(.6,own[key]+.6))out.bad.push(`${key} ${angles[key].toFixed(0)} at ${t.toFixed(2)}`);
   if(before){const by=flips(before,turns);for(const joint in by)if(by[joint]>out.jump){out.jump=by[joint];out.when=joint+' at '+t.toFixed(2);}}before=turns;
   body.legs.forEach((leg,k)=>{out.feet=Math.max(out.feet,Math.hypot(leg.toe.absolutePosition.x-feet[k].x,leg.toe.absolutePosition.z-feet[k].z));out.knee=Math.max(out.knee,angles[k?'R.knee':'L.knee']);});

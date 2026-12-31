@@ -63,6 +63,7 @@ import {setupEffectReviewSettings} from './effect-review-settings.js';
 import './preparation-review-settings.css';
 import {createMapDeparture} from './map-departure.js';
 import {createMapTransition,carryPortalPose} from './map-transition.js';
+import {firstSight} from './v03/first-sight.js';
 import {captureVillagePlainsHandoff} from './village-plains-handoff.js';
 import {updatePlainsBoundaryAtmosphere} from './plains-boundary-atmosphere.js';
 import {travelWaypoint} from './map-waypoints.js';
@@ -2663,6 +2664,7 @@ try {
       if(handoff){actor.rotation.y=handoff.yaw;world.camera.alpha=handoff.alpha;if(handoff.pan&&input.panOffset)Object.assign(input.panOffset,handoff.pan);}
       if(context?.minimap)applyMinimapArrivalPose(actor,world.camera,input.panOffset,{destination,position:spawn,waypoint});
       else carryPortalPose(actor,world.camera,input.panOffset,{from:handoff?.from??sourceCharacter,to:destination,place:left});
+      if(world.v03?.firstSight?.(world.mapId)===true)firstSight(actor,world.camera,input.panOffset,{forwardYaw:config.forwardYaw||0});
       controller.cancelAttack();controller.staggerRemaining=0;controller.hitPose=null;
       animator.transition('idle',{clipTime:0,loop:true,blendDuration:.001});animator.update(.2);
       cameraPitch.follow(cameraFollow.focus(actor,playerHead).add(new Vector3(input.panOffset.x,input.panOffset.y,input.panOffset.z)),0,{snap:true});

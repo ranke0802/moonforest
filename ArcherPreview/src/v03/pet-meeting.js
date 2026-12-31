@@ -8,7 +8,7 @@ import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial.js';
 import {Color3} from '@babylonjs/core/Maths/math.color.js';
 import {HINGES,bonesOf} from './joint-settle.js';
 import {foodFor,PET_FOOD} from './pet-bond.js';
-import {createTouchBody,HANDS,HELD,STROKES,TOUCH,touchAt,touchAway,touchDeep,touchSeconds} from './pet-touch.js';
+import {createTouchBody,HANDS,HELD,STROKES,TOUCH,strokeAt,touchAt,touchAway,touchDeep,touchSeconds} from './pet-touch.js';
 import {itemName} from './town-items.js';
 import {language,t} from './i18n.js';
 
@@ -21,7 +21,7 @@ const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),NOTHING=Object.freeze({});
 // api: {getPlayer, battle, playerModel, getController, forwardYaw, move() → {x,y}, bag() → {id:count}, spend(id), weapon() → a mesh in her hand that has no sheath, or null}
 export function createPetMeeting({world,bonds,api,doc=globalThis.document,plates=null}){
  let pets=null,near=null,spot=null,ask=0,still=0,lastX=NaN,lastZ=NaN,run=null,melt=0,asked=false,food=null,bodies=new WeakMap(),treat=null,paint=null,disposed=false,laid=null,sheath=null,hidden=null;
- const at=new Vector3(),look=new Vector3(),normal=new Vector3(),held=new Vector3(),way={},before={x:0,z:0},spots={pet:{x:0,z:0,yaw:0,side:0},feed:{x:0,z:0,yaw:0,side:0}},ground=(x,z)=>world.terrain?.heightAt?.(x,z)??0;
+ const at=new Vector3(),look=new Vector3(),normal=new Vector3(),held=new Vector3(),way={},head={up:0,ahead:0,aside:0,slope:0},before={x:0,z:0},spots={pet:{x:0,z:0,yaw:0,side:0},feed:{x:0,z:0,yaw:0,side:0}},ground=(x,z)=>world.terrain?.heightAt?.(x,z)??0;
  const story=()=>world.v03?.story,party=()=>world.v03?.party,yawOf=actor=>actor.rotation.y-(api.forwardYaw?.()??0);
  // Rika in another body (rika-new/scenes.js), or null. She kneels to an animal, as Elena does: places and seconds are Elena's.
  const hers=()=>party()?.on?null:api.getPlayer?.()?.metadata?.rikaNew??null,who=()=>{const two=party();return two?.on?two.active:hers()?'elena':'rika';};
@@ -136,9 +136,9 @@ export function createPetMeeting({world,bonds,api,doc=globalThis.document,plates
    const one=run;if(one.body!==body||one.t<0){return;}
    const actor=api.getPlayer(),S=STROKES[one.p.config.id],fig=one.p.visual?.body,pet=one.mode==='pet',yaw=yawOf(actor);touchAt(way,one.mode,one.t,one.kneels);
    if(!fig)return;
-   if(pet)fig.pointToRef(S.from[0]+(S.to[0]-S.from[0])*way.along,S.from[1]+(S.to[1]-S.from[1])*way.along,true,at);else fig.pointToRef(S.mouth[0],S.mouth[1],false,at);
+   if(pet){strokeAt(head,one.p.config.id,way.along);fig.pointToRef(head.up,head.ahead,true,at,head.aside);}else fig.pointToRef(S.mouth[0],S.mouth[1],false,at);
    fig.pointToRef(S.from[0]-.06,S.from[1],true,look);const deep=touchDeep(one.p.config.id,one.mode);
-   way.at=at;way.look=look;way.slope=pet?S.slope:HELD[0]+(HELD[1]-HELD[0])*deep;way.roll=pet?0:1;way.deep=deep;way.yaw=yaw;body.apply(dt,way);
+   way.at=at;way.look=look;way.slope=pet?head.slope:HELD[0]+(HELD[1]-HELD[0])*deep;way.roll=pet?0:1;way.deep=deep;way.yaw=yaw;body.apply(dt,way);
    for(let i=0;i<kept.joints.length;i++)kept.was[i].copyFrom(kept.joints[i].rotationQuaternion);kept.wasHips.copyFrom(body.hips.position).subtractInPlace(kept.hips);if(root)kept.root.copyFrom(root.position).subtractInPlace(rootAt);
    if(!pet)hold(one,body,way);
   }else{

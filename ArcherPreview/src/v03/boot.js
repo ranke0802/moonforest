@@ -1555,6 +1555,8 @@ export function setupV03(api){
   refuseTravel(destination){if(state.screen==='play'&&!state.disposed)story.refuseTravel?.(destination);},
   // main.js (map portal): true when the story leads from here to another place than the portal's own; go(character) is the trip.
   leaveFor(destination,go){return state.screen==='play'&&!state.disposed&&story.leaveFor?.(destination,go)===true;},
+  // main.js (map trip): this is her first sight of the village (first-sight.js).
+  firstSight(map){return state.screen==='play'&&!state.disposed&&story.firstSight?.(map)===true;},
   // main.js (constrainPlayerPosition): people and monsters stop the warrior's step (story.js blockBodies).
   blockBodies(position,previous,radius,monsters=true){return state.screen==='play'&&!state.disposed?story.blockBodies(position,previous,radius,monsters):0;},
   // main.js (map-travel returnGate): going straight back to the map just left asks first

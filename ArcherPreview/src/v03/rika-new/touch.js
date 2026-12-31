@@ -5,7 +5,7 @@ import {createTouchBody} from '../pet-touch.js';
 import {createEyes} from '../eye-line.js';
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 
-export const HAND=Object.freeze({palm:Object.freeze([.075,0,.0245]),food:Object.freeze([.125,.010,.026]),kneel:true,bow:Object.freeze([.55,1.35]),aside:.20});
+export const HAND=Object.freeze({palm:Object.freeze([.075,0,.0275]),open:.1,food:Object.freeze([.125,.010,.026]),kneel:true,bow:Object.freeze([.55,1.35]),aside:.20});
 // rika: body.js (or the page's actor): {rig, root, height, record}; poser, hull: pose.js. The root is set anew every frame: the pose is laid on it in her own frame, nothing has to be put back (later). low: how far down she is now.
 export function createTouch({rika,poser:p,hull}){
  const {rig,root}=rika,bones=rig.joints,nodes=bones.map(joint=>joint.node),made=createTouchBody({id:'elena',own:HAND,root,nodes,bones,height:rika.height??1.64,eyes:rika.record?.living?.eyes??createEyes(nodes,'rika-new')});if(!made)return null;

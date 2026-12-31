@@ -1,6 +1,7 @@
 // Story runtime for 0.3: places the cast for the current map, runs
 // conversations, feeds quest events and coaches the first fight. It is driven
 // by boot.js from the game frame; it owns no timer or frame loop.
+import {seesFirst} from './first-sight.js';
 import {createGather} from './story-gather.js';
 import {cherryPlaces} from './cherry-layout.js';
 import {createCherryRoad} from './cherry-trees.js';
@@ -2507,6 +2508,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   travelBlocked,
   // The hero's own line in the dialogue window (not a toast); the road is disarmed by map-travel.
   leaveFor,
+  // main.js: she comes to the village for the first time (first-sight.js).
+  firstSight(map){return started&&!disposed&&!content.PARTY&&seesFirst(log,map);},
   refuseTravel(destination){const gate=roadGate(destination);if(gate&&!talking&&!dialogue.open)void sceneTalk(gate.line);},
   // combat-feel.js: a one-time tip by its when (TIPS), and the short banner line.
   tip(when){if(started)trigger(when);},
