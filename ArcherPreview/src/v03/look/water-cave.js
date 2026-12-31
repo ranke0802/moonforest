@@ -16,6 +16,7 @@ import {waterGround} from './water-ground.js';
 import {compiled} from './water-part.js';
 import {CAVE_NEW} from '../cave-new/switch.js';
 import {lakeSheet} from '../cave-new/lake.js';
+import {sees} from '../cave-new/light.js';
 
 const lin=c=>c.map(v=>Math.pow(v,2.2)),OLD=/^cave-(still-water|water-pool-\d|waterfall-\d)$/,NOT=/mist|godray|fog|outline|_Outline|look-water|prompt|marker|shadow|v03-weather/i;
 const CLEAR=lin([.34,.56,.53]),DEEP=lin([.085,.225,.275]);
@@ -32,9 +33,21 @@ export function createCaveWater(ctx){
  const mirror=keep(createWaterMirror({scene,engine,map,options,touch:ctx.touch,face:wet,still:true})),rings=new Float32Array(RINGS*4),foot=new Float32Array(8);feet.forEach((p,i)=>{foot[i*4]=p.x;foot[i*4+1]=p.y;foot[i*4+2]=p.z;});
  let shown=true,ringAt=0,ringCount=0,time=0,last=0,look=0,walked=0,lastX=1e9,lastZ=1e9;const sight={seen:Infinity,at:0,x:0,z:0,near:(x,z)=>{for(let i=0;i<CAVE_POOLS.length;i++){const p=CAVE_POOLS[i];if(Math.abs(p.height-sight.at)<.1&&((x-p.x)/(p.rx+3.5))**2+((z-p.z)/(p.rz+3.5))**2<1)return true;}return false;}};
  // The nearest water before the camera: its height is the mirror's.
+ // In the new cave, rooms separated by solid rock (entrance, laboratory) sit within 46 m of the lake in a straight line:
+ // check line-of-sight on a small spread of in-frustum lake points so closed rooms never run the mirror render pass.
+ const visible=[];let losX=1e9,losY=1e9,losZ=1e9,losFx=0,losFy=0,losFz=0,losOk=true;
  function find(cam){
-  const m=cam.getTransformationMatrix().m,e=cam.globalPosition,list=sheet.points;let best=1e9,at=0;
-  for(let i=0;i<list.length;i++){const r=list[i],dx=r.x-e.x,dy=r.y-e.y,dz=r.z-e.z,d=dx*dx+dy*dy+dz*dz;if(d>best||dy>-.2)continue;const w=r.x*m[3]+r.y*m[7]+r.z*m[11]+m[15],X=r.x*m[0]+r.y*m[4]+r.z*m[8]+m[12],Y=r.x*m[1]+r.y*m[5]+r.z*m[9]+m[13],k=(w+5)*1.1;if(w<-4||Math.abs(X)>k||Math.abs(Y)>k*1.2)continue;best=d;at=r.y;}
+  const m=cam.getTransformationMatrix().m,e=cam.globalPosition,list=sheet.points;let best=1e9,at=0;visible.length=0;
+  for(let i=0;i<list.length;i++){const r=list[i],dx=r.x-e.x,dy=r.y-e.y,dz=r.z-e.z,d=dx*dx+dy*dy+dz*dz;if(dy>-.2)continue;const w=r.x*m[3]+r.y*m[7]+r.z*m[11]+m[15],X=r.x*m[0]+r.y*m[4]+r.z*m[8]+m[12],Y=r.x*m[1]+r.y*m[5]+r.z*m[9]+m[13],k=(w+5)*1.1;if(w<-4||Math.abs(X)>k||Math.abs(Y)>k*1.2)continue;if(d<best){best=d;at=r.y;}if(CAVE_NEW&&d<2116)visible.push(r);}
+  if(CAVE_NEW&&best<2116){
+   const moved=(e.x-losX)**2+(e.y-losY)**2+(e.z-losZ)**2>.16||Math.abs(m[2]-losFx)+Math.abs(m[6]-losFy)+Math.abs(m[10]-losFz)>.08;
+   if(moved){
+    losX=e.x;losY=e.y;losZ=e.z;losFx=m[2];losFy=m[6];losFz=m[10];losOk=false;
+    const step=Math.max(1,Math.floor(visible.length/6));
+    for(let i=0;i<visible.length;i+=step){const r=visible[i];if(sees(e.x,e.y,e.z,r.x,r.y+.4,r.z)>0){losOk=true;break;}}
+   }
+   if(!losOk)best=1e9;
+  }
   sight.seen=best<1e9?Math.sqrt(best):Infinity;sight.at=at;
  }
  // What the lake can show: the rock, roof and lights of the hall near this pool. Asked once a second (rock is brought in and taken away while one walks).

@@ -6,16 +6,20 @@ import {VESSELS,CAGE} from './things.js';
 import {wallGrowths} from './gems.js';
 let clear=null;
 /** Metres a body's middle has to the edge of the floor (pillars, furniture and doors are obstacles of the navigation, places.js). */
+export const clearanceGrid=()=>clear??=distances(k=>fields().floor[k]>=0);
+export function adoptClearance(grid){if(clear||!(grid instanceof Float32Array)||grid.length!==N*N)return false;clear=grid;return true;}
 export function floorClearance(x,z){
- clear??=distances(k=>fields().floor[k]>=0);
+ const grid=clearanceGrid();
  const u=(x-MIN)/STEP,v=(z-MIN)/STEP;if(u<0||v<0||u>=N-1||v>=N-1)return -100;
- const i=u|0,j=v|0,a=u-i,b=v-j,k=j*N+i;return (clear[k]*(1-a)+clear[k+1]*a)*(1-b)+(clear[k+N]*(1-a)+clear[k+N+1]*a)*b-.02;
+ const i=u|0,j=v|0,a=u-i,b=v-j,k=j*N+i;return (grid[k]*(1-a)+grid[k+1]*a)*(1-b)+(grid[k+N]*(1-a)+grid[k+N+1]*a)*b-.02;
 }
 let witch=null;
+export const witchClearanceGrid=()=>witch??=distances(k=>{const g=fields();if(g.floor[k]>=-.6)return true;const i=k%N,j=(k-i)/N,X=i*STEP+MIN,Z=j*STEP+MIN;if(Math.hypot(X-29,Z+30)>18.5)return true;return PILLARS.some(p=>p.room==='hall'&&Math.hypot(X-p.x,Z-p.z)<p.r+.9)||Math.hypot(X-29,Z+39.5)<3.6||Math.hypot(X-37.7,Z+38.6)<1.9;});
+export function adoptWitchClearance(grid){if(witch||!(grid instanceof Float32Array)||grid.length!==N*N)return false;witch=grid;return true;}
 /** The same for the great witch of the second half (her cloak and arms reach further than her body, and she fights in the hall only): the free circle of the plan, and what her hem may not touch. */
 export function witchClearance(x,z){
- witch??=distances(k=>{const g=fields();if(g.floor[k]>=-.6)return true;const i=k%N,j=(k-i)/N,X=i*STEP+MIN,Z=j*STEP+MIN;if(Math.hypot(X-29,Z+30)>18.5)return true;return PILLARS.some(p=>p.room==='hall'&&Math.hypot(X-p.x,Z-p.z)<p.r+.9)||Math.hypot(X-29,Z+39.5)<3.6||Math.hypot(X-37.7,Z+38.6)<1.9;});
- const u=(x-MIN)/STEP,v=(z-MIN)/STEP;if(!(u>=0&&v>=0&&u<N-1&&v<N-1))return -STEP;const i=u|0,j=v|0,a=u-i,b=v-j,k=j*N+i,d=(witch[k]*(1-a)+witch[k+1]*a)*(1-b)+(witch[k+N]*(1-a)+witch[k+N+1]*a)*b;return d-.35;
+ const grid=witchClearanceGrid();
+ const u=(x-MIN)/STEP,v=(z-MIN)/STEP;if(!(u>=0&&v>=0&&u<N-1&&v<N-1))return -STEP;const i=u|0,j=v|0,a=u-i,b=v-j,k=j*N+i,d=(grid[k]*(1-a)+grid[k+1]*a)*(1-b)+(grid[k+N]*(1-a)+grid[k+N+1]*a)*b;return d-.35;
 }
 // ----- the lens. The last column asked is kept: a ray goes through each of them more than once.
 const memo=new Map(),KEEP=4096;

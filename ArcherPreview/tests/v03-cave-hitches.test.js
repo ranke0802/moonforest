@@ -200,7 +200,7 @@ test('cave arrival: every camp kind, cave beasts included, is shader-prepared be
   assert.deepEqual(spawned.filter(row=>row.builds),[]);
   const inPlay=f.builds.filter(build=>!build.covered);
   assert.deepEqual(inPlay,[],'no program is built after the cover lifts');
-  assert.deepEqual(f.beasts.libraries.map(library=>library.id),['gray-wolf','guardian-bear'],'each beast model was loaded once, behind the cover, and held for the visit');
+  assert.deepEqual(f.beasts.libraries.map(library=>library.id),CAVE_NEW?['guardian-bear','gray-wolf']:['gray-wolf','guardian-bear'],'each beast model was loaded once, behind the cover, and held for the visit');
   assert.ok(f.beasts.libraries.every(library=>!library.disposed));
   t.diagnostic(`programs built behind the cover: ${behind}; after it: ${inPlay.length}`);
   // The visit releases what it held.

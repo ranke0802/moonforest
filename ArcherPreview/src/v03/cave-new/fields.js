@@ -7,9 +7,11 @@ import {ROOMS,WAYS,AIR,LAKE,BROOK} from './plan.js';
 export const N=321,STEP=.5,MIN=-80;
 const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
 const long=(a,b)=>Math.sqrt(a*a+b*b);
-const ellipse=(s,x,z)=>{const dx=x-s.x,dz=z-s.z,k=long(dx/s.rx,dz/s.rz),m=long(dx,dz);return m<1e-6?-Math.min(s.rx,s.rz):m*(1-1/k);};
+const ellipse=(s,x,z)=>{const dx=x-s.x,dz=z-s.z,k=long(dx*s.irx,dz*s.irz),m=long(dx,dz);return m<1e-6?-s.minr:m*(1-1/k);};
 export const SEGMENTS=WAYS.flatMap(way=>way.line.slice(1).map((b,i)=>({way:way.id,a:way.line[i],b})));
-const SHAPES=[...ROOMS.map(r=>({id:r.id,room:r,h:r.h,roof:r.roof,big:r.rx})),...SEGMENTS.map(s=>({id:s.way,a:s.a,b:s.b,dx:s.b[0]-s.a[0],dz:s.b[1]-s.a[1],l2:(s.b[0]-s.a[0])**2+(s.b[1]-s.a[1])**2,big:4}))];
+const SHAPES=[...ROOMS.map(r=>({id:r.id,room:{...r,irx:1/r.rx,irz:1/r.rz,minr:Math.min(r.rx,r.rz)},h:r.h,roof:r.roof,big:r.rx})),...SEGMENTS.map(s=>({id:s.way,a:s.a,b:s.b,dx:s.b[0]-s.a[0],dz:s.b[1]-s.a[1],il2:1/((s.b[0]-s.a[0])**2+(s.b[1]-s.a[1])**2),big:4}))];
+const AIR_FAST=AIR.map(r=>({...r,irx:1/r.rx,irz:1/r.rz,minr:Math.min(r.rx,r.rz)}));
+const LAKE_FAST=LAKE.shapes.map(([cx,cz,rx,rz])=>({cx,cz,irx:1/rx,irz:1/rz,minr:Math.min(rx,rz)}));
 // Rough edges, quieter where a told picture or a bench needs a sure place.
 const rough=(x,z)=>.42*Math.sin(x*.61+Math.sin(z*.23)*1.4)+.30*Math.cos(z*.79+x*.17)+.16*Math.sin(x*1.7+z*1.3);
 const calm=(x,z)=>.35+.65*smooth(17,21,long(x-29,z+30));
@@ -20,17 +22,17 @@ export function placeAt(x,z,out={}){
  for(let i=0;i<SHAPES.length;i++){
   const s=SHAPES[i];let e;
   if(s.room){e=ellipse(s.room,x,z);levels[i]=s.h;vaults[i]=s.roof;plain[i]=e;if(s.room.cut!==undefined)e=Math.max(e,z-s.room.cut);}
-  else{const {a,b}=s,t=Math.max(0,Math.min(1,((x-a[0])*s.dx+(z-a[1])*s.dz)/s.l2));e=long(x-a[0]-s.dx*t,z-a[1]-s.dz*t)-(a[3]+(b[3]-a[3])*t);levels[i]=a[2]+(b[2]-a[2])*t;vaults[i]=a[4]+(b[4]-a[4])*t;plain[i]=e;}
+  else{const {a,b}=s,raw=((x-a[0])*s.dx+(z-a[1])*s.dz)*s.il2,t=raw<0?0:raw>1?1:raw;e=long(x-a[0]-s.dx*t,z-a[1]-s.dz*t)-(a[3]+(b[3]-a[3])*t);levels[i]=a[2]+(b[2]-a[2])*t;vaults[i]=a[4]+(b[4]-a[4])*t;plain[i]=e;}
   dist[i]=e;if(e<d){d=e;best=i;}if(plain[i]<flat)flat=plain[i];
  }
- let h=0,w=0;for(let i=0;i<SHAPES.length;i++){const q=(dist[i]-d)/1.1;if(q>14)continue;const k=Math.exp(-q);h+=levels[i]*k;w+=k;}
+ let h=0,w=0;for(let i=0;i<SHAPES.length;i++){const q=(dist[i]-d)*(1/1.1);if(q>14)continue;const k=Math.exp(-q);h+=levels[i]*k;w+=k;}
  const edge=rough(x,z)*calm(x,z),floor=d+edge;let air=floor-.9,over=flat;const wide=rough(x*.7,z*.7)*1.6;
- for(let i=0;i<AIR.length;i++){const e=ellipse(AIR[i],x,z);airs[i]=e;if(e+wide<air)air=e+wide;if(e<over)over=e;}
+ for(let i=0;i<AIR_FAST.length;i++){const e=ellipse(AIR_FAST[i],x,z);airs[i]=e;if(e+wide<air)air=e+wide;if(e<over)over=e;}
  // Halls: the vault comes down toward their walls. Where a low way enters a high room the roof rises over a few metres.
- let r=0,v=0;const vault=(e,y,big)=>{const q=(e-over)/1.6;if(q>14)return;const k=Math.exp(-q)*(big>5?1.6:1);r+=(y-(big>9?Math.max(0,(e+6)/6)*3.2:0))*k;v+=k;};
- for(let i=0;i<SHAPES.length;i++)vault(plain[i],vaults[i],SHAPES[i].big);for(let i=0;i<AIR.length;i++)vault(airs[i],AIR[i].roof,AIR[i].rx);
+ let r=0,v=0;const vault=(e,y,big)=>{const q=(e-over)*(1/1.6);if(q>14)return;const k=Math.exp(-q)*(big>5?1.6:1);r+=(y-(big>9?Math.max(0,(e+6)*(1/6))*3.2:0))*k;v+=k;};
+ for(let i=0;i<SHAPES.length;i++)vault(plain[i],vaults[i],SHAPES[i].big);for(let i=0;i<AIR_FAST.length;i++)vault(airs[i],AIR_FAST[i].roof,AIR_FAST[i].rx);
  out.floor=floor;out.height=h/w;out.at=SHAPES[best].id;out.air=air;out.roof=r/v+.35*Math.sin(x*.4)*Math.cos(z*.33);
- let lake=Infinity;for(const [cx,cz,rx,rz] of LAKE.shapes){const dx=x-cx,dz=z-cz,k=long(dx/rx,dz/rz),m=long(dx,dz),e=m<1e-6?-Math.min(rx,rz):m*(1-1/k);if(e<lake)lake=e;}
+ let lake=Infinity;for(let i=0;i<LAKE_FAST.length;i++){const L=LAKE_FAST[i],dx=x-L.cx,dz=z-L.cz,k=long(dx*L.irx,dz*L.irz),m=long(dx,dz),e=m<1e-6?-L.minr:m*(1-1/k);if(e<lake)lake=e;}
  out.lake=lake+rough(x*.8,z*.8);
  return out;
 }

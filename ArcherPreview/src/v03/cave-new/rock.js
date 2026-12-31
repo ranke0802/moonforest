@@ -44,6 +44,9 @@ function depths(){
  for(let j=2;j<N-2;j++)for(let i=2;i<N-2;i++){let s=0;for(let v=-2;v<=2;v++)for(let u=-2;u<=2;u++)s+=deep[(j+v)*N+i+u];mid[j*N+i]=s/25;}
  return extra={back:mid};
 }
+/** Wall-thickness grid already computed in the worker, handed over so the main thread never recomputes it on first camera frame. */
+export const backDepths=()=>depths().back;
+export function adoptDepths(back){if(extra||!(back instanceof Float32Array)||back.length!==N*N)return false;extra={back};return true;}
 /** The ground one stands on, with the bed of the brook in it. */
 export function groundAt(x,z,height=at(fields().height,x,z)){
  if(x>-49&&x<-17&&z>7&&z<34){const b=brookAt(x,z);if(b&&b.d<2.6){const level=Math.min(b.level,height-.07),bed=level-.22;return height+(Math.min(bed,height)-height)*(1-smooth(.75,2.1,b.d+.25*Math.sin(x*1.3)*Math.cos(z*1.1)));}}
@@ -52,6 +55,8 @@ export function groundAt(x,z,height=at(fields().height,x,z)){
 export const brookLevel=(x,z,height)=>{const b=brookAt(x,z);return b?Math.min(b.level,height-.07):null;};
 // ----- one upright line of the field, and a point of it
 const FRAME_WIDE=2.6;// how far the stone beside a door reaches
+const STEP_BOX=STEPS.reduce((b,s)=>[Math.min(b[0],s[0]-s[2]*2.4),Math.max(b[1],s[0]+s[2]*2.4),Math.min(b[2],s[1]-s[3]*2.4),Math.max(b[3],s[1]+s[3]*2.4)],[1e9,-1e9,1e9,-1e9]);
+const FRAME_TRIG=FRAMES.map(f=>({f,C:Math.cos(f.yaw),S:Math.sin(f.yaw)}));
 /** plain: only what a lens or a body asks for (rockAt with plain), without the relief's own numbers. */
 export function columnAt(x,z,c={},plain=false){
  const g=fields();c.x=x;c.z=z;c.air=at(g.air,x,z);c.floor=at(g.floor,x,z);c.height=at(g.height,x,z);c.roof=at(g.roof,x,z);c.low=at(g.low,x,z);c.lake=at(g.lake,x,z);c.back=at(depths().back,x,z);c.thin=1-smooth(.35,.95,c.back);if(plain)c.back=0;
@@ -59,10 +64,10 @@ export function columnAt(x,z,c={},plain=false){
  c.sag=c.rise=0;
  // the roof sags in broad bosses where nobody walks under it, or where it is very high
  {const high=clamp((c.roof-c.foot-10)/12,0,1);if(high>0)c.sag=high*2.6*smooth(.48,.86,noise(x*.17,7.3,z*.17));if(!plain)c.rise=1.7*noise(x*.23+9,2.2,z*.23)+.5*noise(x*.7,4.1,z*.7);}
- c.pillars=0;if(plain)for(const p of PILLARS){const d=(x-p.x)**2+(z-p.z)**2;if(d<49)(c.near??=[])[c.pillars++]={p,d:Math.sqrt(d)};}
- c.step=null;for(const s of STEPS){const dx=Math.abs(x-s[0])/s[2],dz=Math.abs(z-s[1])/s[3];if(dx<2.4&&dz<2.4){const k=Math.sqrt(Math.sqrt(dx**4+dz**4));if(!c.step||k<c.step.k)c.step={s,k};}}
- c.frame=null;for(const f of FRAMES){const dx=x-f.x,dz=z-f.z,C=Math.cos(f.yaw),S=Math.sin(f.yaw),u=dx*C-dz*S,v=dx*S+dz*C;if(Math.abs(v)<4.5&&Math.abs(u)<9)c.frame={f,u,v};}
- c.hole=1e3;for(const h of HOLES)c.hole=Math.min(c.hole,Math.sqrt((x-h.x)**2+(z-h.z)**2)-h.r);
+ c.pillars=0;if(plain)for(let i=0;i<PILLARS.length;i++){const p=PILLARS[i],dx=x-p.x,dz=z-p.z,d=dx*dx+dz*dz;if(d<49)(c.near??=[])[c.pillars++]={p,d:Math.sqrt(d)};}
+ c.step=null;if(x>STEP_BOX[0]&&x<STEP_BOX[1]&&z>STEP_BOX[2]&&z<STEP_BOX[3])for(let i=0;i<STEPS.length;i++){const s=STEPS[i],dx=Math.abs(x-s[0])/s[2],dz=Math.abs(z-s[1])/s[3];if(dx<2.4&&dz<2.4){const dx2=dx*dx,dz2=dz*dz,k=Math.sqrt(Math.sqrt(dx2*dx2+dz2*dz2));if(!c.step||k<c.step.k)c.step={s,k};}}
+ c.frame=null;for(let i=0;i<FRAME_TRIG.length;i++){const ft=FRAME_TRIG[i],f=ft.f,dx=x-f.x,dz=z-f.z;if(dx>10.5||dx<-10.5||dz>10.5||dz<-10.5)continue;const u=dx*ft.C-dz*ft.S,v=dx*ft.S+dz*ft.C;if(Math.abs(v)<4.5&&Math.abs(u)<9)c.frame={f,u,v};}
+ c.hole=1e3;for(let i=0;i<HOLES.length;i++){const h=HOLES[i],dx=x-h.x,dz=z-h.z,e=Math.sqrt(dx*dx+dz*dz)-h.r;if(e<c.hole)c.hole=e;}
  return c;
 }
 /** Metres to stone (about): positive in the open, negative in the rock. plain: without the relief, which only ever makes more room; ways: but with the two passages to the open. */
@@ -142,7 +147,12 @@ export function* layNets(box,cell,line,T=ROCK.tile){
 /** Grows the rock of the cave. */
 export function* growRock({cell=ROCK.cell}={}){
  const c={},g=fields();depths();
- return yield* layNets(ROCK,cell,(x,z,out,ny,y0,step)=>{if(at(g.air,x,z)>ROCK.most+1.6&&!(z>45&&x>34&&x<52)&&!(x>53&&z>-32&&z<-4)){out.fill(-1);return;}columnAt(x,z,c);for(let j=0;j<ny;j++)out[j]=rockAt(c,y0+j*step);});
+ return yield* layNets(ROCK,cell,(x,z,out,ny,y0,step)=>{
+  if(at(g.air,x,z)>ROCK.most+1.6&&!(z>45&&x>34&&x<52)&&!(x>53&&z>-32&&z<-4)){out.fill(-1);return;}
+  columnAt(x,z,c);
+  const inOutlet=z>45||x>53,yLow=Math.min(c.ground,c.low)-2.2,yHigh=c.hole<3.5?1e9:c.roof-c.sag+c.rise+2.8;
+  for(let j=0;j<ny;j++){const y=y0+j*step;out[j]=!inOutlet&&(y<yLow||y>yHigh)?-2:rockAt(c,y);}
+ });
 }
 /** The stones that close the dawn gap: each a skin of its own, so that each can fall. {x,y,z: its middle, b: half its height, foot: the floor under it, ...skin} */
 export function* growPlug(){

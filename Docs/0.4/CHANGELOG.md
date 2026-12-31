@@ -52,6 +52,11 @@
 - 바위와 돌이 칼에 반응한다(불꽃, 돌 조각, 소리, 칼이 튕김). 빛의 사슬도 바위에 걸린다(`cave-new/struck.js`).
 - 바닥의 빛이 비탈에서 끊기던 것과 나무뿌리가 뒤집혀 그려지던 것을 고쳤다. 제단의 이정표를 계단 위로 옮겼다(엘레나가 이정표로 온 사람을 알아채지 않게).
 - 폰에서 `?preview=cave`를 열면 1분 동안 스스로 재고 숫자 두 줄을 보여 준다(`cave-ride.js`). S23에서 다섯 방 평균 19.6ms, 1초에 46장(상한 45)이다.
+- **새 동굴 시험 2건 복구 및 로딩·멈춤 개선**:
+  - `v03-return-gate.test.js`가 새/구 동굴의 실제 입구 좌표(`MAP_PORTALS['witch-cave']`, `CAVE_SPAWN`)로 되돌아가기 확인을 검사하도록 고치고, `v03-cave-hitches.test.js`의 야수 모델 로드 순서를 새 동굴 가까운 캠프 순(`guardian-bear`→`gray-wolf`)으로 맞췄다.
+  - `prepareNewCave()` 워커를 `startup-resources.js` 진입 즉시 시작해 다운로드와 병렬화하고, 워커에서 계산한 `depths().back`·`floorClearance`·`witchClearance` 그리드를 메인 스레드로 zero-copy 인계해 첫 프레임 동기 재계산 멈춤을 없앴다(`cave-new/ready.js`, `rock.js`, `walls.js`).
+  - 광원 2D 공간 격자·존 2D 보간 테이블·Y축 조기 스킵으로 동굴 생성(`growCave`) 시간을 줄이고(`light.js`, `skin.js`, `rock.js`, `fields.js`), `cave-rock.webp` 언팩 슬라이스·`cave-new-rock` 패스당 1회 바인딩·64타일 앞→뒤 정렬을 적용했다(`view.js`).
+  - 새 동굴에서 돌벽에 가린 방(입구·실험실)은 호수 거울 패스를 건너뛰고 모바일 거울 MSAA를 1로 내려 프레임 스파이크를 줄였다(`look/water-cave.js`, `water-mirror.js`).
 
 **제작기 영상**: 촬영 도구가 시험용 빌드 옆에 놓인다(`ArcherPreview/scripts/film/`). 공개 사이트에는 들어가지 않는다.
 

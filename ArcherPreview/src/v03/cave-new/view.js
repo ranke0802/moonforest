@@ -16,6 +16,7 @@ import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
 import {groundArt,gather,releaseGroundArt} from '../look/ground-art.js';
+import {turn} from '../look/turns.js';
 import {lookOn} from '../look/options.js';
 import {LOOK_FILES} from '../look/files.js';
 import {STONE_PAINT_GLSL,TINT_SCALE,TONES} from './paint.js';
@@ -42,11 +43,20 @@ function picturesOf(scene){
 }
 const ROCK=new URL('./files/cave-rock.webp',import.meta.url).href; // (beside the cave's own code: nobody fetches it who does not enter)
 // Four grey quarters put together to one picture of tone, openness and slope, as ground-art.js does it for the grounds.
+// Sliced across micro-tasks/macro-tasks so unpacking cave-rock.webp never stalls a live frame on mobile.
 function askForRock(scene){
  const p=picturesOf(scene),doc=globalThis.document;if(p.rock||p.asked||!p.real||!doc?.createElement)return;p.asked=true;const n=512;
  (async()=>{
   const image=new (doc.defaultView??globalThis).Image(),own=globalThis.__lookBytes?.('cave-rock.webp'),url=own?URL.createObjectURL(new Blob([own])):null;image.decoding='async';image.src=url??ROCK;try{await image.decode();}finally{if(url)URL.revokeObjectURL(url);}
-  if(scene.isDisposed)return;const canvas=doc.createElement('canvas');canvas.width=canvas.height=2*n;const pen=canvas.getContext('2d',{willReadFrequently:true});pen.drawImage(image,0,0);const all=gather(pen.getImageData(0,0,2*n,2*n).data,n,new Uint8Array(n*n*4));canvas.width=canvas.height=0;
+  if(scene.isDisposed)return;await turn();if(scene.isDisposed)return;
+  const canvas=doc.createElement('canvas');canvas.width=canvas.height=2*n;const pen=canvas.getContext('2d',{willReadFrequently:true});pen.drawImage(image,0,0);const pixels=pen.getImageData(0,0,2*n,2*n).data;canvas.width=canvas.height=0;
+  if(scene.isDisposed)return;await turn();if(scene.isDisposed)return;
+  const all=new Uint8Array(n*n*4),w=2*n,q0=0,q1=n,q2=w*n,q3=w*n+n;
+  for(let row0=0;row0<n;row0+=128){
+   const row1=Math.min(n,row0+128);
+   for(let r=row0;r<row1;r++)for(let c=0;c<n;c++){const k=(r*n+c)*4,s=r*w+c;all[k]=pixels[(s+q0)*4];all[k+1]=pixels[(s+q1)*4];all[k+2]=pixels[(s+q2)*4];all[k+3]=pixels[(s+q3)*4];}
+   if(row1<n){await turn();if(scene.isDisposed)return;}
+  }
   const t=RawTexture.CreateRGBATexture(all,n,n,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);t.name='cave-rock';t.wrapU=t.wrapV=Texture.WRAP_ADDRESSMODE;t.anisotropicFilteringLevel=4;t.gammaSpace=false;p.rock=t;
  })().catch(error=>console.warn('[MoonForest 0.4] the stone of the cave did not come',error));
 }
@@ -109,7 +119,9 @@ export function createRockMaterial(scene,world){
  const material=new ShaderMaterial('cave-new-rock',scene,{vertexSource:ROCK_VERTEX,fragmentSource:ROCK_FRAGMENT},{attributes:['position','normal','caveLight','caveKind','caveTint','caveWay'],uniforms:['world','viewProjection','eye','caveLamp','caveArt','caveTime'],samplers:['caveStoneArt','caveRockArt']}),lamp=[0,0,0,0],now={},own=picturesOf(scene);
  // (the material itself holds the two single texels only, which nobody takes away: so it is ready as soon as its program is, whatever the pictures do)
  if(own.real){material.setTexture('caveStoneArt',own.layer);material.setTexture('caveRockArt',own.grey);}material.setFloat('caveArt',0);
- material.onBindObservable.add(()=>{const e=material.getEffect();if(!e)return;picturesNow(scene,now);const l=lampOf(world,lamp),c=(world.camera??scene.activeCamera).globalPosition;e.setVector3('eye',c);e.setFloat4('caveLamp',l[0],l[1],l[2],l[3]);e.setFloat('caveTime',beat.t);e.setFloat('caveArt',now.whole);if(own.real)e.setTexture('caveStoneArt',now.layers);e.setTexture('caveRockArt',now.rock);});
+ // Bind per-pass uniforms and textures once per (renderId, pass) rather than once for each of the 64 rock submeshes.
+ let lastRid=-1,lastPass=-1,lastEffect=null;
+ material.onBindObservable.add(()=>{const e=material.getEffect();if(!e)return;const pass=scene._mirroredCameraPosition?1:0,rid=scene.getRenderId?.()??-1;if(rid>=0&&rid===lastRid&&pass===lastPass&&e===lastEffect)return;lastRid=rid;lastPass=pass;lastEffect=e;picturesNow(scene,now);const l=lampOf(world,lamp),c=scene._mirroredCameraPosition??(world.camera??scene.activeCamera).globalPosition;e.setVector3('eye',c);e.setFloat4('caveLamp',l[0],l[1],l[2],l[3]);e.setFloat('caveTime',beat.t);e.setFloat('caveArt',now.whole);if(own.real)e.setTexture('caveStoneArt',now.layers);e.setTexture('caveRockArt',now.rock);});
  return material;
 }
 function rockMesh(scene,world,rock,material){
@@ -213,10 +225,22 @@ export function installNewCave(world,{style,water,paint,glows=[],supports=null,f
  const scene=world.scene;enterPictures(scene);world.caveRock=struckRock;const material=createRockMaterial(scene,world),gemsMaterial=createGemMaterial(scene,world);const open=outside(scene);let mesh=null,stones=null,things=null,gone=false,hidden=false;const doors=new Map();
  scene.clearColor=new Color4(.012,.020,.050,1);
  const meshes=()=>[mesh,stones,open.mesh].filter(m=>m&&!m.isDisposed()),still=()=>{for(const id of ['dawn',...BARS.map(b=>b.id)])for(const [m,seen] of things?.seen(id)??[])m.setEnabled(seen&&!hidden);};
+ let tileMeta=[],sortX=1e9,sortY=1e9,sortZ=1e9;
+ function sortTiles(eye){
+  if(!mesh||mesh.isDisposed()||!tileMeta.length||!eye)return;
+  const dx=eye.x-sortX,dy=eye.y-sortY,dz=eye.z-sortZ;if(dx*dx+dy*dy+dz*dz<3.24)return;
+  sortX=eye.x;sortY=eye.y;sortZ=eye.z;
+  for(let i=0;i<tileMeta.length;i++){const t=tileMeta[i],tx=t.x-sortX,ty=t.y-sortY,tz=t.z-sortZ;t.d=tx*tx+ty*ty+tz*tz;}
+  tileMeta.sort((a,b)=>a.d-b.d);
+  const list=mesh.subMeshes;for(let i=0;i<tileMeta.length;i++)list[i]=tileMeta[i].sub;
+ }
  const dress=made=>{
-  if(gone||mesh)return;mesh=rockMesh(scene,world,made.rock,material);stones=gemMesh(scene,'cave-new-stones',made.stones??stonesGeometry(),gemsMaterial);stones.freezeWorldMatrix();for(const m of meshes())m.setEnabled(!hidden);
+  if(gone||mesh)return;mesh=rockMesh(scene,world,made.rock,material);
+  tileMeta=mesh.subMeshes.map(sub=>{const c=sub.getBoundingInfo().boundingBox.centerWorld;return {sub,x:c.x,y:c.y,z:c.z,d:0};});sortX=1e9;
+  stones=gemMesh(scene,'cave-new-stones',made.stones??stonesGeometry(),gemsMaterial);stones.freezeWorldMatrix();for(const m of meshes())m.setEnabled(!hidden);
   things=shutThings(scene,world,material,gemsMaterial,made);for(const [id,k] of doors)things.pose(id,k);still();
   if(world.ground?.metadata?.caveNewGround&&!world.ground.isDisposed()&&world.ground.getTotalVertices()===made.floor.positions.length/3)wear(world.ground,made.floor);
+  sortTiles(world.camera?.globalPosition);
  };
  const ready=newCave()?(dress(newCave()),Promise.resolve(true)):prepareNewCave().then(made=>{dress(made);return !gone;});ready.catch(error=>console.error('[MoonForest 0.4] the new cave could not be grown',error));
  let clock=0;const right=Vector3.Right(),up=Vector3.Up();
@@ -226,8 +250,8 @@ export function installNewCave(world,{style,water,paint,glows=[],supports=null,f
   shut:{set(id,k){k=Math.max(0,Math.min(1,k));if(doors.get(id)===k)return;doors.set(id,k);if(things){things.pose(id,k);for(const [m,seen] of things.seen(id))m.setEnabled(seen&&!hidden);}},get:id=>doors.get(id)??0},
   setDomainHidden(next){next=next===true;if(next===hidden)return;hidden=next;water.setEnabled(!next);for(const m of meshes())m.setEnabled(!next);still();for(const g of glows)g.setEnabled(!next);if(supports?.mesh&&!supports.mesh.isDisposed?.())supports.mesh.setEnabled(!next);},
   activateLaboratoryGeometry:()=>false,
-  tick(time){if(hidden)return;clock=beat.t=time;gemsMaterial.setFloat('time',clock);open.material.setFloat('time',clock);water.tick(time);const m=world.camera.getWorldMatrix().m;right.set(m[0],m[1],m[2]);up.set(m[4],m[5],m[6]);facing(right,up);},
+  tick(time){if(hidden)return;clock=beat.t=time;gemsMaterial.setFloat('time',clock);open.material.setFloat('time',clock);water.tick(time);const m=world.camera.getWorldMatrix().m;right.set(m[0],m[1],m[2]);up.set(m[4],m[5],m[6]);facing(right,up);sortTiles(world.camera.globalPosition);},
   inspect:()=>({...style.inspect(),paintedLight:paint.inspect(),newCave:inspectNewCave(),domainHidden:hidden}),
-  dispose(){if(gone)return;gone=true;if(world.caveRock===struckRock)world.caveRock=null;mesh?.dispose();stones?.dispose();things?.dispose();open.mesh.dispose();open.material.dispose();material.dispose();gemsMaterial.dispose();for(const g of glows)g.dispose();supports?.dispose?.();style.dispose();water.dispose();paint.dispose();if(!lookOn())releaseGroundArt(scene);/* (with the look off nobody else would) */},
+  dispose(){if(gone)return;gone=true;tileMeta=[];if(world.caveRock===struckRock)world.caveRock=null;mesh?.dispose();stones?.dispose();things?.dispose();open.mesh.dispose();open.material.dispose();material.dispose();gemsMaterial.dispose();for(const g of glows)g.dispose();supports?.dispose?.();style.dispose();water.dispose();paint.dispose();if(!lookOn())releaseGroundArt(scene);/* (with the look off nobody else would) */},
  };
 }
