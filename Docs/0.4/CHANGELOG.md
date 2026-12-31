@@ -24,6 +24,9 @@
   - 타이틀에서 요아힘은 플레이어 본인이므로 쓰이지 않는 동료용 숨은 검객(`makeFencer`, `warrior-v3-mobile2k.json` 43요청·~8.6MB)과 검술 기록표(`getStrokes`) 로드를 건너뛰고 실제 2장 플레이 진입 시에만 준비한다(`v03/party/party.js`).
   - 타이틀 로고 중 게임 본체 전송이 끝나는 시점에 두 사람 GLB 프리페치를 시작하고(`watchBootPairFetch`), 받은 바이트를 `takeCastBuffer`로 `loadOwnedModel`에 1회 직접 넘겨 중복 다운로드를 막는다(`v03/boot.js`, `cast-direct.js`, `owned-model.js`). 월드가 준비되면 로고가 걷히기 전부터 두 사람 준비를 미리 시작한다.
   - 로딩 막이 내려가도 타이틀 검은 막이 남아 있는 동안 셰이더 대기열(`program-queue`)이 `held=true`로 잠겨 있던 버그를 풀고(`main.js`), 칼집의 빈 모델→도색 모델 이중 로드를 2장 시작에서 제거했다(`main.js`). 칼 셰이더 워밍업에서 불필요한 인스턴스 변형과 비활성 그림자 변형을 줄이고(`sword-programs.js`), 6초 조기 막 해제 시 두 사람이 아직 준비 중이면 백그라운드 다운로드를 성급히 열지 않도록 보정했다(`boot.js`, `boot-attract.js`).
+- **서 있을 때 땅 3분할 재사용(S23 `able !== true` 대응)**:
+  - `prove()`의 텍스처-FBO 동시 바인딩(피드백) 제거(전용 `readBox` 출력 FBO + blit 전 텍스처 언바인드), 비동기 PBO `readPixels`·`fenceSync` 완료 전 임시 FBO/텍스처 조기 삭제 제거(`dropTrial`), `DEPTH24_STENCIL8` 깊이 텍스처의 이방성 필터(`anisotropicFilteringLevel = 1`)·`TEXTURE_COMPARE_MODE = NONE` 명시, `STENCIL_BUFFER_BIT` 초기화, `clientWaitSync`에 `SYNC_FLUSH_COMMANDS_BIT` 적용(`look/kept-land.js`).
+  - 통합 MSAA 깊이 `blitFramebuffer`나 직후 `invalidateFramebuffer`를 거부하는 모바일 드라이버를 위해 5가지 `handOver` 방식(`one` → `split` → `both` → `keep` → `f32`)을 단일 PBO 배치로 동시 시험해 우선순위로 자동 선택하도록 보강하고, 비균등 3분할 너비(예: S23 `583px`)에서도 모든 띠 텍스처 폭을 `piece.many`와 일치(`most`)시켜 MSAA resolve가 항상 전체 크기를 덮게 했다(`look/kept-land.js`, `look/kept-walk.js`, `look/game.js`). `fast-cards`는 꺼진 상태를 유지한다.
 
 **2장**
 - 마지막 장면의 흰 천이 엉뚱한 돌 위에 남아 있던 것을 누운 사람 위로 옮겼다. 모든 장면을 앞 장면에서 넘어온 상태로 열어 보는 시험을 만들었다(`tests/v04-stage-after.test.js`).

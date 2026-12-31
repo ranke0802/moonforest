@@ -59,7 +59,7 @@ export const keptWay=(word=said())=>word==='0'?0:word==='1'?1:3;
 export const walkWanted=(word=said())=>word==='2';
 // LOOK_AS_IT_IS: whoever puts something at the end of every program (colour, noise: sky-done.js) leaves this one alone: the kept picture has it already.
 const VERTEX='precision highp float;attribute vec2 position;void main(){gl_Position=vec4(position,0.,1.);}';
-const FRAGMENT='#define LOOK_AS_IT_IS\nprecision highp float;precision highp int;uniform highp sampler2D landColour;uniform highp sampler2D landDepth;uniform highp float landAt;void main(){ivec2 p=ivec2(gl_FragCoord.xy)-ivec2(int(landAt),0);gl_FragColor=texelFetch(landColour,p,0);gl_FragDepth=texelFetch(landDepth,p,0).r;}';
+const FRAGMENT='#define LOOK_AS_IT_IS\nprecision highp float;precision highp int;uniform highp sampler2D landColour;uniform highp sampler2D landDepth;uniform highp float landAt;void main(){ivec2 p=ivec2(gl_FragCoord.xy)-ivec2(int(landAt+.5),0);gl_FragColor=texelFetch(landColour,p,0);gl_FragDepth=texelFetch(landDepth,p,0).r;}';
 const UP={x:0,y:1,z:0},LISTS=['_opaqueSubMeshes','_alphaTestSubMeshes','_transparentSubMeshes','_depthOnlySubMeshes'],CLEAR=2,CORNERS=[-1,-1,1,-1,-1,1,1,1];
 // What is told of a piece of the land: who, which paint, how much of it is seen, its instances (crowd()), how many thin ones and how often they were sent.
 const WORDS=6;
@@ -94,7 +94,15 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
  // since: pictures since the land was drawn; at: when that was, on the wall; laid: goes up with every picture of the land, and while there is none with every picture. tiles: the strips it is cut into now; piece: what they are drawn in.
  // gap: told seconds since the land, or a strip of it, was drawn; beat: told seconds of a picture, and drift: points the lens goes in one, both evened out.
  let disposed=false,valid=false,calm=0,since=0,at=0,laid=0,tiles=[],piece=null,gap=0,beat=1/60,drift=0,walk=null,aside=false,told=0,hurried=0,number=0,said=-1,rows=new Float64Array(WORDS*160),pieces=-1,scale=0;
- let width=0,height=0,colour=null,depth=null,box=null,own=null,renderer=null,wrapper=null,able=proof?null:true,asked=null;
+ let width=0,height=0,colour=null,depth=null,box=null,own=null,ownPiece=null,renderer=null,wrapper=null,able=proof?null:true,asked=null,why=proof?'waiting':'skipped';
+ const WAYS=[
+  {name:'one',depth:gl.DEPTH24_STENCIL8,split:false,stencil:false,keep:false},
+  {name:'split',depth:gl.DEPTH24_STENCIL8,split:true,stencil:false,keep:false},
+  {name:'both',depth:gl.DEPTH24_STENCIL8,split:true,stencil:true,keep:false},
+  {name:'keep',depth:gl.DEPTH24_STENCIL8,split:true,stencil:false,keep:true},
+  {name:'f32',depth:gl.DEPTH32F_STENCIL8,split:true,stencil:false,keep:true},
+ ];
+ let way=WAYS[0];
  const letGo=[gl.COLOR_ATTACHMENT0,gl.DEPTH_STENCIL_ATTACHMENT],letGoCanvas=[gl.COLOR,gl.DEPTH,gl.STENCIL],chosen=LISTS.map(()=>new SmartArray(64));
 
  // ---- the lens
@@ -186,28 +194,46 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
  function empty(){for(const mine of land){for(let i=0;i<mine.length;i++)mine.data[i]=null;mine.length=0;}}
 
  // ---- the pictures
+ function dropPiece(p){if(!p)return;gl.deleteFramebuffer(p.many);gl.deleteRenderbuffer(p.colour);gl.deleteRenderbuffer(p.depth);}
  function free(){
-  colour?.dispose();depth?.dispose();if(box)gl.deleteFramebuffer(box);own?.dispose();colour=depth=box=own=null;width=height=0;uncut();end();
+  colour?.dispose();depth?.dispose();if(box)gl.deleteFramebuffer(box);own?.dispose();dropPiece(ownPiece);colour=depth=box=own=ownPiece=null;width=height=0;uncut();end();
  }
- function uncut(){for(const t of tiles){t.colour.dispose();t.depth.dispose();gl.deleteFramebuffer(t.box);t.crops?.dispose();}tiles=[];if(piece){gl.deleteFramebuffer(piece.many);gl.deleteRenderbuffer(piece.colour);gl.deleteRenderbuffer(piece.depth);piece=null;}}
+ function uncut(){for(const t of tiles){t.colour.dispose();t.depth.dispose();gl.deleteFramebuffer(t.box);t.crops?.dispose();}tiles=[];dropPiece(piece);piece=null;}
  function picture(internal,name,w,h){
-  const made=engine.wrapWebGLTexture(gl.createTexture(),false,Constants.TEXTURE_NEAREST_SAMPLINGMODE,w,h);engine._bindTextureDirectly(gl.TEXTURE_2D,made,true);gl.texStorage2D(gl.TEXTURE_2D,1,internal,w,h);engine._bindTextureDirectly(gl.TEXTURE_2D,null);
-  const t=new ThinTexture(made);t.name=name;t.wrapU=t.wrapV=Constants.TEXTURE_CLAMP_ADDRESSMODE;return t;
+  const made=engine.wrapWebGLTexture(gl.createTexture(),false,Constants.TEXTURE_NEAREST_SAMPLINGMODE,w,h);engine._bindTextureDirectly(gl.TEXTURE_2D,made,true);gl.texStorage2D(gl.TEXTURE_2D,1,internal,w,h);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  if(internal===gl.DEPTH24_STENCIL8||internal===gl.DEPTH32F_STENCIL8)gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.NONE);
+  engine._bindTextureDirectly(gl.TEXTURE_2D,null);
+  const t=new ThinTexture(made);t.name=name;t.wrapU=t.wrapV=Constants.TEXTURE_CLAMP_ADDRESSMODE;t.anisotropicFilteringLevel=1;return t;
  }
  /** Colour and depth of one size, and the frame that holds both. */
- function pair(w,h,name){
-  const colour=picture(gl.RGBA8,name+'-colour',w,h),depth=picture(gl.DEPTH24_STENCIL8,name+'-depth',w,h),box=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,box);
+ function pair(w,h,name,depthForm=way.depth){
+  const colour=picture(gl.RGBA8,name+'-colour',w,h),depth=picture(depthForm,name+'-depth',w,h),box=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,box);
   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,raw(colour),0);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_STENCIL_ATTACHMENT,gl.TEXTURE_2D,raw(depth),0);gl.bindFramebuffer(gl.FRAMEBUFFER,engine._currentFramebuffer);return {colour,depth,box};
+ }
+ function readBox(w,h){
+  const colour=picture(gl.RGBA8,'trial-out',w,h),box=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,box);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,raw(colour),0);gl.bindFramebuffer(gl.FRAMEBUFFER,engine._currentFramebuffer);return {colour,box};
  }
  const sampled=(w,h,label)=>{const t=engine.createRenderTargetTexture({width:w,height:h},{generateMipMaps:false,generateDepthBuffer:true,generateStencilBuffer:true,type:Constants.TEXTURETYPE_UNSIGNED_BYTE,format:Constants.TEXTUREFORMAT_RGBA,samplingMode:Constants.TEXTURE_NEAREST_SAMPLINGMODE,label});engine.updateRenderTargetTextureSampleCount(t,Math.min(S.samples,engine.getCaps().maxMSAASamples||1));return t;};
  const samplesOf=target=>target._MSAAFramebuffer??target._framebuffer;
  // from: the picture that lends its samples, or null (the game draws straight into the canvas): then one is made.
  function make(from,w,h){
-  if(width===w&&height===h&&(own===null)===(from!==null))return;const known=pieces;free();pieces=known;width=w;height=h;if(from===null)own=sampled(w,h,'kept land');({colour,depth,box}=pair(w,h,'land'));
+  const lend=from!==null&&way.depth===gl.DEPTH24_STENCIL8;
+  if(width===w&&height===h&&(own===null&&ownPiece===null)===lend)return;const known=pieces;free();pieces=known;width=w;height=h;
+  if(!lend){if(way.depth===gl.DEPTH24_STENCIL8)own=sampled(w,h,'kept land');else ownPiece=sampledPiece(w,h,Math.min(S.samples,engine.getCaps().maxMSAASamples||1),way.depth);}
+  ({colour,depth,box}=pair(w,h,'land',way.depth));
  }
  function wipe(){engine.setColorWrite(true);engine.setDepthWrite(true);engine.clear(scene.clearColor,true,true,true);}
- // Colour and depth are handed over in one step, and the samples are let go: a phone, which draws in small tiles of its own memory, never writes them out.
- function handOver(many,to,w,h){gl.bindFramebuffer(gl.READ_FRAMEBUFFER,many);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,to);gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT,gl.NEAREST);gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER,letGo);gl.bindFramebuffer(gl.FRAMEBUFFER,many);}
+ // Colour and depth are handed over, and the samples are let go (unless this chip needs them kept): a phone, which draws in small tiles of its own memory, never writes them out.
+ function handOver(many,to,w,h,how=way){
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER,many);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,to);
+  if(how.split){
+   gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+   gl.blitFramebuffer(0,0,w,h,0,0,w,h,how.stencil?gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT:gl.DEPTH_BUFFER_BIT,gl.NEAREST);
+  }else gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT,gl.NEAREST);
+  if(!how.keep)gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER,letGo);gl.bindFramebuffer(gl.FRAMEBUFFER,many);
+ }
  // Not drawn: for the choice of the next picture it is as if it had been (Mesh.render takes this mark off).
  const passed=part=>{drawnBy(part)._internalAbstractMeshDataInfo._isActive=false;};
  // These lists drawn in the place of the group's own, and nothing else of what is drawn with a group.
@@ -220,27 +246,30 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
  function drawLand(group,target){
   // (the engine would resolve the picture it leaves; there is nothing in it yet)
   if(own){engine._currentRenderTarget=null;engine.bindFramebuffer(own);engine.setViewport(camera.viewport);wipe();opened();}
-  render(group,land);handOver(samplesOf(own??target),box,width,height);
+  else if(ownPiece){gl.bindFramebuffer(gl.FRAMEBUFFER,ownPiece.many);engine.setViewport(camera.viewport);wipe();opened();}
+  render(group,land);handOver(ownPiece?ownPiece.many:samplesOf(own??target),box,width,height);
   // Back to what was bound before, whatever that is.
-  if(own){engine._currentRenderTarget=null;if(target)engine.bindFramebuffer(target);else engine._bindUnboundFramebuffer(null);engine.setViewport(camera.viewport);}
+  if(own||ownPiece){engine._currentRenderTarget=null;if(target)engine.bindFramebuffer(target);else engine._bindUnboundFramebuffer(null);engine.setViewport(camera.viewport);}
   // The main picture begins anew: nothing of what lay in it has to be fetched back.
-  wipe();if(own)opened();
+  wipe();if(own||ownPiece)opened();
  }
 
  // ---- strips
  /** A target with samples of its own; the engine is not told of it: whoever asks it for size and samples of the picture (outlines, leaves) gets those of the whole one. */
- function sampledPiece(w,h,samples){
+ function sampledPiece(w,h,samples,depthForm=way.depth){
   const colour=gl.createRenderbuffer(),depth=gl.createRenderbuffer(),many=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,many);
-  for(const [buffer,form,at] of [[colour,gl.RGBA8,gl.COLOR_ATTACHMENT0],[depth,gl.DEPTH24_STENCIL8,gl.DEPTH_STENCIL_ATTACHMENT]]){gl.bindRenderbuffer(gl.RENDERBUFFER,buffer);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,samples,form,w,h);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,at,gl.RENDERBUFFER,buffer);}
-  gl.bindRenderbuffer(gl.RENDERBUFFER,null);gl.bindFramebuffer(gl.FRAMEBUFFER,engine._currentFramebuffer);return {many,colour,depth,samples};
+  for(const [buffer,form,at] of [[colour,gl.RGBA8,gl.COLOR_ATTACHMENT0],[depth,depthForm,gl.DEPTH_STENCIL_ATTACHMENT]]){gl.bindRenderbuffer(gl.RENDERBUFFER,buffer);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,samples,form,w,h);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,at,gl.RENDERBUFFER,buffer);}
+  gl.bindRenderbuffer(gl.RENDERBUFFER,null);gl.bindFramebuffer(gl.FRAMEBUFFER,engine._currentFramebuffer);return {many,colour,depth,samples,depthForm};
  }
  // n strips of a picture w by h. (Their borders at every fourth point: what is thinned out in a pattern of four by four, leaves and stones, keeps it.)
+ // Every strip's texture has width `most` (matching piece.many) so MSAA blitFramebuffer always covers the full attachment bounds on tile/Vulkan chips.
  function cutInto(n,w,h,samples){
-  if(tiles.length===n&&width===w&&height===h&&piece.samples===samples)return;uncut();width=w;height=h;let from=0,most=0;
-  for(let i=0;i<n;i++){const to=i===n-1?w:Math.round(w*(i+1)/n/4)*4,wide=to-from;const t={x:from,w:wide,age:0,told:0,good:false,then:new Matrix(),lists:LISTS.map(()=>new SmartArray(64)),crops:crop?new Crops(engine):null,...noteless(),...pair(wide,h,'land')};tiles.push(t);
+  if(tiles.length===n&&width===w&&height===h&&piece.samples===samples&&piece.depthForm===way.depth)return;uncut();width=w;height=h;let from=0,most=0;const spans=[];
+  for(let i=0;i<n;i++){const to=i===n-1?w:Math.round(w*(i+1)/n/4)*4,wide=to-from;spans.push([from,wide]);if(wide>most)most=wide;from=to;}
+  for(const [x,wide] of spans){const t={x,w:wide,texW:most,age:0,told:0,good:false,then:new Matrix(),lists:LISTS.map(()=>new SmartArray(64)),crops:crop?new Crops(engine):null,...noteless(),...pair(most,h,'land',way.depth)};tiles.push(t);
    // Carried, a dot lies between those of the kept picture. (Put down as it is, it is fetched dot by dot, whatever stands here.)
-   if(walk)engine.updateTextureSamplingMode(Constants.TEXTURE_BILINEAR_SAMPLINGMODE,t.colour.getInternalTexture());if(wide>most)most=wide;from=to;}
-  piece=sampledPiece(most,h,samples);
+   if(walk)engine.updateTextureSamplingMode(Constants.TEXTURE_BILINEAR_SAMPLINGMODE,t.colour.getInternalTexture());}
+  piece=sampledPiece(most,h,samples,way.depth);
  }
  // Thirds, or halves when a third would grow too old for what moves (and thirds again only when that is well over: another cut makes other pictures).
  const finest=()=>touch&&strips>1?S.finer:S.most,cut=()=>{const two=tiles.length===2;return gust()>S.gust*(two?.78:1)||beat>S.slow*(two?.88:1)||drift*2>finest()*(two?.7:.9)?2:3;};
@@ -260,7 +289,7 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
  // One strip into its own picture. The whole picture's viewport is moved so that this strip of it comes to lie in the target.
  function drawTile(group,t){
   // (the picture has been wiped and nothing else: said to be worthless, else a chip that draws in tiles puts all of that away and fetches it again)
-  gl.invalidateFramebuffer(gl.FRAMEBUFFER,engine._currentFramebuffer?letGo:letGoCanvas);gl.bindFramebuffer(gl.FRAMEBUFFER,piece.many);engine._viewport(-t.x,0,width,height);wipe();pick(t.x,t.x+t.w,t.lists,t.crops);strip.from=t.x/width;strip.to=(t.x+t.w)/width;strip.crops=t.crops;try{render(group,t.lists);}finally{strip.from=0;strip.to=1;strip.crops=null;for(const list of t.lists)letGoOf(list);}handOver(piece.many,t.box,t.w,height);
+  gl.invalidateFramebuffer(gl.FRAMEBUFFER,engine._currentFramebuffer?letGo:letGoCanvas);gl.bindFramebuffer(gl.FRAMEBUFFER,piece.many);engine._viewport(-t.x,0,width,height);wipe();pick(t.x,t.x+t.w,t.lists,t.crops);strip.from=t.x/width;strip.to=(t.x+t.w)/width;strip.crops=t.crops;try{render(group,t.lists);}finally{strip.from=0;strip.to=1;strip.crops=null;for(const list of t.lists)letGoOf(list);}handOver(piece.many,t.box,t.texW,height);
   gl.bindFramebuffer(gl.FRAMEBUFFER,engine._currentFramebuffer);engine.setViewport(camera.viewport);wipe();note(t);t.then.copyFrom(scene.getTransformMatrix());t.age=0;t.told=told;t.good=true;counts.strip++;
  }
  function drawStrips(group,target,anew){
@@ -288,33 +317,67 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
 
  // ---- can this chip do it?
  // Sixteen by sixteen points, with samples, by the very same steps: a near green strip and a far red one beside it, each drawn in a target of its own, handed over and put down; then a blue at a middle distance over all of it, handed over by the
- // picture itself. Green and blue must be seen, nothing else. The answer is fetched when the chip has it. Between two pictures only (update(), mapChanged()).
- const TRIAL=16;
+ // picture itself. Green and blue must be seen, nothing else. All handOver ways (WAYS) are packed into one PBO and checked in order so chips that reject combined MSAA depth blit or immediate invalidate still pass without waiting extra rounds.
+ // Trial resources stay alive until the fence signals (avoiding ANGLE/Vulkan readback-before-delete hazards), then are freed together. Between two pictures only (update(), mapChanged()).
+ const TRIAL=16,SLOT=TRIAL*TRIAL*4;
+ const drainErr=()=>{let last=0;if(typeof gl.getError==='function')for(let k=0;k<8;k++){const e=gl.getError()|0;if(!e)break;last=e;}return last;};
+ function dropHold(hold){
+  if(!hold)return;
+  for(const {colour,depth,box} of hold.pairs){colour?.dispose();depth?.dispose();if(box)gl.deleteFramebuffer(box);}
+  for(const p of hold.pieces)dropPiece(p);
+  for(const t of hold.targets)t.dispose();
+ }
+ function dropTrial(){
+  if(!asked)return;const {bytes,sync,hold}=asked;asked=null;
+  if(bytes)gl.deleteBuffer(bytes);if(sync)gl.deleteSync?.(sync);dropHold(hold);
+ }
  function prove(){
   if(asked===null){
-   if(typeof gl.fenceSync!=='function'||typeof gl.getBufferSubData!=='function'){able=false;return;}if(!wrapper.effect.isReady())return;
-   const n=TRIAL,half=n/2,target=sampled(n,n,'kept land, trial'),many=samplesOf(target),bytes=gl.createBuffer();let own=null;const made=[];
-   const fill=(r,g,b,z)=>{gl.clearColor(r,g,b,1);gl.clearDepth(z);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);};
+   if(typeof gl.fenceSync!=='function'||typeof gl.getBufferSubData!=='function'){able=false;why='no-sync';return;}if(!wrapper.effect.isReady())return;
+   const n=TRIAL,half=n/2,msaa=Math.min(S.samples,engine.getCaps().maxMSAASamples||1),bytes=gl.createBuffer();
+   const hold={pairs:[],pieces:[],targets:[]},errs=new Array(WAYS.length).fill(0);
+   const fill=(r,g,b,z)=>{gl.clearColor(r,g,b,1);gl.clearDepth(z);gl.clearStencil?.(0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);};
+   const unbind=()=>{gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0+1);gl.bindTexture(gl.TEXTURE_2D,null);};
+   let queued=false;
    try{
-    engine.bindFramebuffer(target,0,n,n,true);own=sampledPiece(half,n,target.samples??1);const near=pair(half,n,'trial'),far=pair(half,n,'trial'),over=pair(n,n,'trial');made.push(near,far,over);
-    engine.setColorWrite(true);engine.setDepthWrite(true);engine.applyStates();gl.colorMask(true,true,true,true);gl.depthMask(true);gl.disable(gl.SCISSOR_TEST);
-    gl.bindFramebuffer(gl.FRAMEBUFFER,own.many);fill(0,1,0,.2);handOver(own.many,near.box,half,n);fill(1,0,0,.8);handOver(own.many,far.box,half,n);
-    gl.bindFramebuffer(gl.FRAMEBUFFER,many);fill(0,0,1,.5);handOver(many,over.box,n,n);fill(0,0,0,1);
-    putDown(near.colour,near.depth,Constants.ALWAYS,{x:0,w:half,h:n});putDown(far.colour,far.depth,Constants.ALWAYS,{x:half,w:half,h:n});engine._viewport(0,0,n,n);putDown(over.colour,over.depth,Constants.LESS);
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,many);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,over.box);gl.blitFramebuffer(0,0,n,n,0,0,n,n,gl.COLOR_BUFFER_BIT,gl.NEAREST);
-    gl.bindFramebuffer(gl.FRAMEBUFFER,over.box);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,bytes);gl.bufferData(gl.PIXEL_PACK_BUFFER,n*n*4,gl.STREAM_READ);gl.readPixels(0,0,n,n,gl.RGBA,gl.UNSIGNED_BYTE,0);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
-    asked={bytes,sync:gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0),tries:0};gl.flush();
+    engine.wipeCaches(true);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER,bytes);gl.bufferData(gl.PIXEL_PACK_BUFFER,WAYS.length*SLOT,gl.STREAM_READ);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
+    for(let i=0;i<WAYS.length;i++){
+     const how=WAYS[i];drainErr();
+     let dst=null,dstPiece=null,many=null;
+     if(how.depth===gl.DEPTH24_STENCIL8){dst=sampled(n,n,'kept land, trial');hold.targets.push(dst);many=samplesOf(dst);engine.bindFramebuffer(dst,0,n,n,true);}
+     else{dstPiece=sampledPiece(n,n,msaa,how.depth);hold.pieces.push(dstPiece);many=dstPiece.many;engine._currentRenderTarget=null;engine._currentFramebuffer=many;gl.bindFramebuffer(gl.FRAMEBUFFER,many);engine._viewport(0,0,n,n);}
+     const own=sampledPiece(half,n,dst?dst.samples??msaa:msaa,how.depth),near=pair(half,n,'trial',how.depth),far=pair(half,n,'trial',how.depth),over=pair(n,n,'trial',how.depth),out=readBox(n,n);
+     hold.pieces.push(own);hold.pairs.push(near,far,over,out);
+     engine.setColorWrite(true);engine.setDepthWrite(true);engine.applyStates();
+     gl.colorMask(true,true,true,true);gl.depthMask(true);gl.disable(gl.SCISSOR_TEST);gl.disable(gl.STENCIL_TEST);gl.disable(gl.BLEND);gl.depthRange?.(0,1);
+     gl.bindFramebuffer(gl.FRAMEBUFFER,own.many);fill(0,1,0,.2);handOver(own.many,near.box,half,n,how);fill(1,0,0,.8);handOver(own.many,far.box,half,n,how);
+     gl.bindFramebuffer(gl.FRAMEBUFFER,many);fill(0,0,1,.5);handOver(many,over.box,n,n,how);fill(0,0,0,1);
+     putDown(near.colour,near.depth,Constants.ALWAYS,{x:0,w:half,h:n});putDown(far.colour,far.depth,Constants.ALWAYS,{x:half,w:half,h:n});engine._viewport(0,0,n,n);putDown(over.colour,over.depth,Constants.LESS);
+     unbind();
+     gl.bindFramebuffer(gl.READ_FRAMEBUFFER,many);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,out.box);gl.blitFramebuffer(0,0,n,n,0,0,n,n,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+     gl.bindFramebuffer(gl.FRAMEBUFFER,out.box);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,bytes);gl.readPixels(0,0,n,n,gl.RGBA,gl.UNSIGNED_BYTE,i*SLOT);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
+     errs[i]=drainErr();
+    }
+    asked={bytes,sync:gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0),tries:0,hold,errs};gl.flush();queued=true;
    }finally{
-    engine._currentRenderTarget=null;engine._bindUnboundFramebuffer(null);for(const {colour,depth,box} of made){colour.dispose();depth.dispose();gl.deleteFramebuffer(box);}
-    if(own){gl.deleteFramebuffer(own.many);gl.deleteRenderbuffer(own.colour);gl.deleteRenderbuffer(own.depth);}target.dispose();gl.clearDepth(1);engine.wipeCaches(true);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);engine._currentRenderTarget=null;engine._bindUnboundFramebuffer(null);
+    if(!queued){gl.deleteBuffer(bytes);dropHold(hold);}
+    gl.clearDepth(1);gl.clearStencil?.(0);engine.wipeCaches(true);
    }
    return;
   }
-  const {bytes,sync}=asked,state=gl.clientWaitSync(sync,0,0);if(state!==0x911A&&state!==0x911C){/* (ALREADY_SIGNALED, CONDITION_SATISFIED) */if(++asked.tries>600)able=false;return;}
-  const got=new Uint8Array(TRIAL*TRIAL*4);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,bytes);gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,got);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);gl.deleteBuffer(bytes);gl.deleteSync?.(sync);asked=null;able=proven(got);
-  if(!able)console.warn('[MoonForest look] this graphics chip does not hand depth over: the land is drawn in every picture');
+  const {bytes,sync,errs}=asked,state=gl.clientWaitSync(sync,gl.SYNC_FLUSH_COMMANDS_BIT??1,0);if(state!==0x911A&&state!==0x911C){/* (ALREADY_SIGNALED, CONDITION_SATISFIED) */if(++asked.tries>600){dropTrial();able=false;why='timeout';}return;}
+  const got=new Uint8Array(WAYS.length*SLOT);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,bytes);gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,got);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);dropTrial();
+  let picked=null;const notes=[];
+  for(let i=0;i<WAYS.length;i++){
+   const slice=got.subarray(i*SLOT,(i+1)*SLOT);
+   if(!errs[i]&&proven(slice,TRIAL)){picked=WAYS[i];break;}
+   const l=slice,r=slice.subarray((TRIAL/2)*4);notes.push(`${WAYS[i].name}:${errs[i]?'err0x'+errs[i].toString(16):`L(${l[0]},${l[1]},${l[2]})R(${r[0]},${r[1]},${r[2]})`}`);
+  }
+  if(picked){way=picked;able=true;why=picked.name;}else{able=false;why=notes.join(' ');console.warn('[MoonForest look] this graphics chip does not hand depth over: the land is drawn in every picture',why);}
  }
- function trial(){if(!wrapper||disposed||able!==null||engine._contextWasLost)return;try{prove();}catch(error){able=false;asked=null;engine.wipeCaches(true);console.warn('[MoonForest look] kept land: no trial',error);}}
+ function trial(){if(!wrapper||disposed||able!==null||engine._contextWasLost)return;try{prove();}catch(error){dropTrial();able=false;why='throw:'+(error?.message??error);engine.wipeCaches(true);console.warn('[MoonForest look] kept land: no trial',error);}}
  function prepare(){
   renderer??=new EffectRenderer(engine);wrapper??=new EffectWrapper({engine,name:'keptLand',vertexShader:VERTEX,fragmentShader:FRAGMENT,attributeNames:['position'],uniformNames:['landAt'],samplerNames:['landColour','landDepth']});
  }
@@ -355,7 +418,7 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
  }
  if(on||!refused())prepare();
  const goOn=yes=>{if(yes===(walk!==null))return;if(yes){prepare();walk=createWalk({scene,engine,camera,renderer});}else{walk.dispose();walk=null;}free();};if(walking)goOn(true);
- const drawing=scene.onBeforeDrawPhaseObservable.add(draw),lost=engine.onContextLostObservable.add(()=>{free();asked=null;if(proof&&able!==false)able=null;});
+ const drawing=scene.onBeforeDrawPhaseObservable.add(draw),lost=engine.onContextLostObservable.add(()=>{free();dropTrial();if(proof&&able!==false){able=null;why='waiting';}});
  return {
   counts,
   /** 1: the whole land in every third picture; 3: a strip of it in every one. */
@@ -371,10 +434,12 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
   get resting(){return valid;},get pictures(){return {colour,depth,tiles};},
   /** Whether this chip can do it: null: not known yet. */
   get able(){return able;},
+  /** Which handOver way passed prove(), and why if it did not. */
+  get way(){return way.name;},get why(){return why;},
   /** For a comparison: what is drawn meanwhile is drawn as ever, and nothing is let go. */
   asEver(work){aside=true;try{return work();}finally{aside=false;}},
   update(dt){if(dt>0){gap+=dt;for(let i=0;i<tiles.length;i++)tiles[i].age+=dt;beat+=(Math.min(dt,.1)-beat)*.1;}trial();},
   mapChanged(){free();trial();},
-  dispose(){if(disposed)return;disposed=true;scene.onBeforeDrawPhaseObservable.remove(drawing);engine.onContextLostObservable.remove(lost);free();walk?.dispose();walk=null;wrapper?.dispose();renderer?.dispose();wrapper=renderer=null;},
+  dispose(){if(disposed)return;disposed=true;scene.onBeforeDrawPhaseObservable.remove(drawing);engine.onContextLostObservable.remove(lost);dropTrial();free();walk?.dispose();walk=null;wrapper?.dispose();renderer?.dispose();wrapper=renderer=null;},
  };
 }

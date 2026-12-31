@@ -291,6 +291,49 @@ test('strips: another map, another size, another number of samples, a lost pictu
  kept.strips=1;draw();rest();
 });
 
+test('prove falls back to split/keep/f32 handOver ways when combined blit fails, keeps trial targets alive until fence signals, and matches uneven strip widths to piece bounds',async()=>{
+ const fresh=await createYard({scenery:4,people:2,frames:10});
+ const calls=fresh.ledger.calls,made=kind=>(calls['create'+kind]??0)-(calls['delete'+kind]??0),all=()=>['Texture','Framebuffer','Renderbuffer','Buffer'].map(made);
+ const good=new Uint8Array(16*16*4);for(let i=0;i<256;i++){good[i*4+(i%16<8?1:2)]=255;good[i*4+3]=255;}
+ const gl=fresh.engine._gl,warn=console.warn;console.warn=()=>{};
+ let answer=new Uint8Array(5*1024),done=false;
+ gl.getBufferSubData=(_,__,to)=>to.set(answer);gl.clientWaitSync=()=>done?0x911A:0x911B;
+ await new Promise(r=>setTimeout(r,30));for(let i=0;i<3;i++)fresh.draw();
+ try{
+  // Slot 1 ('split') passes while slot 0 ('one') is blank: chip picks split handOver and frees all trial resources only after fence signals
+  answer=new Uint8Array(5*1024);answer.set(good,1024);
+  const before=all();
+  const s=createKept({scene:fresh.scene,engine:fresh.engine,camera:fresh.camera,on:true,ground:()=>0,strips:3,crop:false});
+  const afterCreate=all();
+  await new Promise(r=>setTimeout(r,30));
+  s.update(1/60);assert.equal(s.able,null);
+  assert.ok(made('Framebuffer')>afterCreate[1],'trial framebuffers stay alive while PBO readback is in flight');
+  done=true;s.update(1/60);
+  assert.equal(s.able,true);assert.equal(s.way,'split');assert.equal(s.why,'split');
+  assert.deepEqual(all(),afterCreate,'all trial resources freed once fence signals');
+  // Running in split mode on an uneven S23-like width (583): all strip textures match piece.many width (196), depth anisotropy is 1, and handOver splits colour/depth blits
+  fresh.engine._framebufferDimensionsObject={framebufferWidth:583,framebufferHeight:360};
+  for(let i=0;i<KEPT.calm+4;i++){s.update(1/60);fresh.draw();}
+  assert.equal(s.resting,true);
+  assert.deepEqual(s.pictures.tiles.map(t=>[t.x,t.w,t.texW]),[[0,196,196],[196,192,196],[388,195,196]]);
+  for(const t of s.pictures.tiles)assert.equal(t.depth.anisotropicFilteringLevel,1);
+  s.update(1/60);
+  const blits=fresh.ledger.record(fresh.draw).filter(e=>e.kind==='blitFramebuffer');
+  assert.equal(blits.length,2,'split way separates colour and depth blits');
+  assert.ok(blits.every(b=>/"0,0,196,360\b/.test(JSON.stringify(b))),'every blit covers full 196x360 attachment bounds');
+  fresh.engine._framebufferDimensionsObject=null;s.dispose();
+  assert.deepEqual(all(),before,'no leaks after split strips dispose');
+  // Slot 4 ('f32') passes: uses DEPTH32F_STENCIL8 and keeps running
+  answer=new Uint8Array(5*1024);answer.set(good,4*1024);
+  const f=createKept({scene:fresh.scene,engine:fresh.engine,camera:fresh.camera,on:true,ground:()=>0,strips:3,crop:false});
+  await new Promise(r=>setTimeout(r,30));f.update(1/60);f.update(1/60);
+  assert.equal(f.able,true);assert.equal(f.way,'f32');
+  for(let i=0;i<KEPT.calm+4;i++){f.update(1/60);fresh.draw();}
+  assert.equal(f.resting,true);f.dispose();
+  assert.deepEqual(all(),before,'no leaks after f32 dispose');
+ }finally{console.warn=warn;fresh.engine._framebufferDimensionsObject=null;fresh.scene.dispose();fresh.engine.dispose();}
+});
+
 test('a lost picture, another size, another map: made anew; thrown away, nothing is left behind',async()=>{
  kept.on=true;rest();const first=kept.pictures.colour;await yard.lose();rest();assert.notEqual(kept.pictures.colour,first);assert.equal(usual().some(e=>/DEAD/.test(JSON.stringify(e))),false,'nothing of before the loss is used');
  const before=kept.pictures.colour;kept.mapChanged();assert.equal(kept.pictures.colour,null);assert.equal(kept.resting,false);rest();assert.notEqual(kept.pictures.colour,before);
