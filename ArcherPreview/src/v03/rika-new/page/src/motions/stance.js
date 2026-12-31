@@ -30,7 +30,7 @@ export const TURN=Object.freeze({
  // in a thrust, until `till` (s), she stands as the borrowed movement has her: the elbows' laid ways (grasp-table.js) were made for that chest, and with the right shoulder brought ahead the left elbow went 7 cm into her side
  thrust:{k:22,till:.34},
  vomTag:1,               // ONE NUMBER: 1 = vom Tag with the hilt at her right shoulder, 0 = up over her head (the author has not chosen yet; rig.vomTag asks for it while the page runs)
- tagBlade:1,             // ONE NUMBER: 1 = "from the roof": the blade stands up and back, the point above and behind her head (30 Dec); 0 = as it was from 22 Dec on: it hangs down behind her back (the feint from there begins behind her back either way; rig.tagBlade while the page runs)
+ tagBlade:0,             // ONE NUMBER: 1 = "from the roof": the blade stands up and back, the point above and behind her head (30 Dec); 0 = as it was from 22 Dec on: it hangs down behind her back (the feint from there begins behind her back either way; rig.tagBlade while the page runs)
  across:[34,43],         // an upper arm across the chest: from the first on it is held back, softly, and never passes the second (degrees past straight ahead)
  k:12,                   // how fast she goes from one guard's turn to the next (1/s; no corner)
  share:[.30,.36,.34]});  // of the turn: low back, middle back, under the ribs
