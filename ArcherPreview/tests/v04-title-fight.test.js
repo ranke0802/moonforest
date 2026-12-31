@@ -130,3 +130,69 @@ test('in the wolf’s jaws he presses himself free, throws it back and gets up',
  // And nobody is held there for ever, whatever happens.
  did.length=0;g.controller.captured=true;for(let i=0;i<60*6;i++)g.attract.driveAttract(1/60);assert.equal(did[0],'let go');g.attract.stopAttract();
 });
+
+test('title pair skips hidden ally fencer and strokes, and loads them once chapter 2 play begins',async()=>{
+ const {createParty}=await import('../src/v03/party/party.js'),{parseHTML}=await import('linkedom'),{document:doc}=parseHTML('<html><head></head><body><div id="app"></div></body></html>'),line={add(){return this;},remove(){}};
+ const actor={position:{x:0,y:0,z:0,set(x,y,z){Object.assign(this,{x,y,z});}},rotation:{y:0},metadata:{},isEnabled:()=>true,getChildMeshes:()=>[],computeWorldMatrix(){},absoluteScaling:{x:1}},made=[];
+ let fencerCalls=0,strokeCalls=0,programOpts=null;
+ const api={world:{scene:{isDisposed:false,onBeforeRenderObservable:line},terrain:{heightAt:()=>0},navigation:{segmentClear:()=>true,constrain(){},findFree:p=>p},v03:{}},battle:{encounters:[],combat:{hp:5},playerHp:5,playerMaxHp:5,playerAlive:true},getPlayer:()=>actor,getController:()=>({state:'idle',stamina:100,maxStamina:100}),playerModel:()=>null,forwardYaw:()=>0};
+ const party=createParty({api,doc,root:doc.getElementById('app'),
+  strokes:async()=>{strokeCalls++;return null;},
+  sword:()=>null,
+  fencer:async()=>{fencerCalls++;return null;},
+  programs:async(_meshes,opts)=>{programOpts=opts;return 0;},
+  magic:()=>({update(){},ring(){},pass(){},charge(){},drop(){},reset(){},dispose(){},inspect:()=>null}),
+  bodies:({id})=>{const b={id,ready:false,place:{x:0,y:0,z:0},yaw:0,load:async()=>{b.ready=true;},show(){},play(){},stroke(){},at(){},follow(){},pose(){},attach(){},joint:()=>null,dispose(){b.gone=true;}};made.push(b);return b;}});
+ party.set({members:['joachim','elena'],active:'joachim',swap:false,title:true});
+ await party.prepare();
+ assert.equal(fencerCalls,0,'title does not load hidden ally fencer');
+ assert.equal(strokeCalls,0,'title does not load ally stroke table');
+ assert.equal(programOpts?.currentShadowOnly,true,'title sword warmup targets active shadow mode only');
+ // Transitioning into playable chapter 2 keeps the bodies and now builds the ally blade once.
+ party.set({members:['elena','joachim']});
+ await party.prepare();
+ assert.equal(fencerCalls,1,'chapter 2 play builds ally fencer once');
+ assert.equal(strokeCalls,1,'chapter 2 play loads ally strokes once');
+ assert.equal(programOpts?.currentShadowOnly,false,'chapter 2 play warms both shadow modes');
+ assert.ok(made.every(body=>!body.gone),'existing bodies stay intact');
+ party.dispose();
+});
+
+test('fetchCast hands off prefetched GLB bytes once via takeCastBuffer',async()=>{
+ const {fetchCast,takeCastBuffer,castSpec,newHeads,newArms}=await import('../src/v03/cast-direct.js');
+ const seen=[];
+ const bytes=new Uint8Array([1,2,3,4]).buffer;
+ fetchCast(['joachim'],{get:async url=>{seen.push(typeof url==='string'?url:url.href);return {ok:true,async arrayBuffer(){return bytes;}};}});
+ const spec=castSpec('joachim'),head2=newHeads()?spec?.head2:null,bodyUrl=(newArms()?head2?.sleeves:null)??head2?.url??spec?.url;
+ assert.ok(seen.includes(bodyUrl.href),'body GLB requested');
+ const handed=takeCastBuffer(bodyUrl);
+ assert.ok(handed,'prefetch promise is claimable');
+ assert.equal(await handed,bytes,'same ArrayBuffer handed off');
+ assert.equal(takeCastBuffer(bodyUrl),null,'one-shot hand-off releases entry');
+});
+
+test('prepareSwordPrograms skips unnecessary instanced variants and honors currentShadowOnly',async()=>{
+ const {prepareSwordPrograms}=await import('../src/v03/sword-programs.js');
+ const seen=[];
+ const scene={isDisposed:false,_shadowsEnabled:true,getEngine:()=>({createRenderPassId:()=>7,releaseRenderPassId(){}})};
+ const sub={_removeDrawWrapper(){}};
+ const mesh={getTotalVertices:()=>12,material:{disableLighting:false},receiveShadows:true,isDisposed:()=>false,subMeshes:[sub],getScene:()=>scene};
+ const job={pause:async()=>{},nextFrame:async()=>{},checkpoint(){}};
+ await prepareSwordPrograms([mesh],{job,currentShadowOnly:true,ahead:true,read:(_m,_s,{instances})=>{seen.push({shadows:scene._shadowsEnabled,instances});return {ready:true,effect:{id:seen.length}};},keep:()=>true});
+ assert.deepEqual(seen,[{shadows:true,instances:false}],'title warms only current shadow non-instanced variant');
+ seen.length=0;
+ await prepareSwordPrograms([mesh],{job,currentShadowOnly:false,ahead:false,read:(_m,_s,{instances})=>{seen.push({shadows:scene._shadowsEnabled,instances});return {ready:true,effect:{id:seen.length}};},keep:()=>true});
+ assert.deepEqual(seen.map(row=>row.instances),[false,false],'no instanced variants');
+ assert.deepEqual(seen.map(row=>row.shadows).sort(),[false,true],'both shadow modes when full warmup requested');
+});
+
+test('boot starts pair prefetch behind the logo and keeps startEnded deferred during early curtain timeout',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const boot=readFileSync(new URL('../src/v03/boot.js',import.meta.url),'utf8');
+ const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ assert.match(boot,/watchBootPairFetch\(\)/,'boot observes loading phase before splash ends');
+ assert.match(boot,/state\.pairPrimed=true;fetchPair\(\);party\.set\(\{members:\['joachim','elena'\],active:'joachim',swap:false,title:true\}\);void party\.prepare\(\);/,'boot primes pair behind logo once world is ready');
+ assert.match(boot,/if\(!on\)\{uncoverTitle\(\);if\(state\.pair\|\|!state\.summoning\)twoStand\(\);\}/,'early curtain timeout does not unleash startEnded while pair is still summoning');
+ assert.match(main,/releaseLoadCover\?\.\(\);if\(preparationCovered\(\)\)programQueueFor\(engine\)\?\.flush\(\);/,'program queue flushes when title cover remains active after load cover lifts');
+ assert.match(main,/bare:!!bare&&world\.v03\?\.heroAway!==true/,'chapter 2 start skips bare scabbard double-load');
+});

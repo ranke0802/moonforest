@@ -106,9 +106,34 @@ export const DIRECT_CAST=Object.freeze({
 });
 // Who somebody is today: the Fallen Saint in her robe, or as she was (fallen-elena.js).
 export const castSpec=id=>{const spec=DIRECT_CAST[id];if(spec?.resident&&!newResidents())return spec.before;return spec?.robe&&newFallen()?spec.robe:spec;};
-// The files of these people into the browser's own store, behind everything else that is loading: nothing is read or built yet.
+// One-shot hand-off of prefetched cast GLB buffers: taken once by loadOwnedModel (owned-model.js) so a pair started behind the logo is never downloaded twice; unclaimed entries expire so nothing is retained.
+const PREFETCH_TTL_MS=30000;
+const prefetchedCast=new Map();
+export function takeCastBuffer(url){
+ const key=typeof url==='string'?url:url?.href;if(!key)return null;
+ const entry=prefetchedCast.get(key);if(!entry)return null;
+ prefetchedCast.delete(key);if(entry.timer)clearTimeout(entry.timer);
+ return entry.promise;
+}
+// The files of these people into the browser's own store, behind everything else that is loading: GLB bytes are handed directly to loadOwnedModel once so the browser does not issue a duplicate transfer.
 export function fetchCast(ids,{get=globalThis.fetch}={}){
- for(const id of ids){const spec=castSpec(id),head2=newHeads()?spec?.head2:null;for(const url of [bodyOf(head2)??spec?.url,head2?.faces?.url??spec?.faces?.url])if(url)try{void Promise.resolve(get(url,{priority:'low'})).then(response=>response?.arrayBuffer?.()).catch(()=>{});}catch{/* they come when they are needed */}}
+ for(const id of ids){
+  const spec=castSpec(id),head2=newHeads()?spec?.head2:null;
+  const bodyUrl=bodyOf(head2)??spec?.url,faceUrl=head2?.faces?.url??spec?.faces?.url;
+  if(bodyUrl){
+   const key=typeof bodyUrl==='string'?bodyUrl:bodyUrl.href;
+   if(key&&!prefetchedCast.has(key)){
+    try{
+     const entry={promise:null,timer:null};
+     entry.promise=Promise.resolve(get(bodyUrl,{priority:'low'})).then(response=>response?.ok?response.arrayBuffer():null).catch(()=>null).then(buf=>{if(!buf&&prefetchedCast.get(key)===entry){prefetchedCast.delete(key);if(entry.timer)clearTimeout(entry.timer);}return buf;});
+     entry.timer=setTimeout(()=>{if(prefetchedCast.get(key)===entry)prefetchedCast.delete(key);},PREFETCH_TTL_MS);
+     entry.timer.unref?.();
+     prefetchedCast.set(key,entry);
+    }catch{/* they come when they are needed */}
+   }
+  }
+  if(faceUrl)try{void Promise.resolve(get(faceUrl,{priority:'low'})).then(response=>response?.arrayBuffer?.()).catch(()=>{});}catch{/* they come when they are needed */}
+ }
 }
 const IDLE='Idle_Stand';
 const initialize=()=>Promise.all([initializeVillageMeshopt(),initializeVillageKtx2()]);

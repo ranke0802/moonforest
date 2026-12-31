@@ -1533,7 +1533,7 @@ async function loadCharacter() {
       warriorScabbard=world.warriorScabbard=createWarriorScabbard({
         scene:world.scene,actor,nodes:container.transformNodes,sword:swordNode,shield:shieldNode,
         lighting:world.lighting,shadows:world.shadows,
-        initialMode:world.v03?.playing&&!(boss?.combatCount>0)?'noncombat':'combat',bare:!!bare,
+        initialMode:world.v03?.playing&&!(boss?.combatCount>0)?'noncombat':'combat',bare:!!bare&&world.v03?.heroAway!==true,
       });
     }
     if(isV2()&&world.gameplayV03&&actor.metadata?.jumpLift){
@@ -1642,7 +1642,7 @@ async function loadCharacter() {
     heroShade?.dispose();heroShade=null;heroNet?.dispose(true);heroNet=null;if (container) container.dispose(); container = null;
     bodyAhead?.then(late=>late?.dispose(),()=>{}); // read in for a load that has failed since
     updateButtons();
-  } finally { world.firstPicture=false;noteFirstFiles();releaseLoadCover?.();loadingAsset = false; $('#character-select').disabled = false;if(ready){world.storyboardEvents?.emit('map-enter',{mapId:world.mapId});if(!world.storyboardOpening&&!world.storyboardGameStarted){world.storyboardGameStarted=true;world.storyboardEvents?.emit('game-start',{mapId:world.mapId});}mapTransition?.recover();reconcilePlayback();world.developmentCinema?.notifyReady();world.developmentEditor?.notifyReady?.();world.authoringNavigation?.notifyReady();} }
+  } finally { world.firstPicture=false;noteFirstFiles();releaseLoadCover?.();if(preparationCovered())programQueueFor(engine)?.flush();loadingAsset = false; $('#character-select').disabled = false;if(ready){world.storyboardEvents?.emit('map-enter',{mapId:world.mapId});if(!world.storyboardOpening&&!world.storyboardGameStarted){world.storyboardGameStarted=true;world.storyboardEvents?.emit('game-start',{mapId:world.mapId});}mapTransition?.recover();reconcilePlayback();world.developmentCinema?.notifyReady();world.developmentEditor?.notifyReady?.();world.authoringNavigation?.notifyReady();} }
 }
 
 async function retryLoading(){

@@ -695,7 +695,7 @@ export function setupV03(api){
   api,battle,input,actions,pilot,pilotInput,state,
   titleFoe:TITLE_FOE,titleFoeFadeSeconds:TITLE_FOE_FADE_SECONDS,
   titleCamera:TITLE_CAMERA,titleLookAhead:TITLE_LOOK_AHEAD,
-  swordPilot,lines:attackLines,party,wait,missing:()=>api.getState?.()?.missing??0,pair:()=>chapterOneTold(),curtain:on=>{state.curtained=on;title.setCurtain(on);if(!on){uncoverTitle();twoStand();}},
+  swordPilot,lines:attackLines,party,wait,missing:()=>api.getState?.()?.missing??0,pair:()=>chapterOneTold(),curtain:on=>{state.curtained=on;title.setCurtain(on);if(!on){uncoverTitle();if(state.pair||!state.summoning)twoStand();}},
  });
  // Where the two stand on the title they are its picture: the start is over when they are there, not when the menu stands over the black (main.js startEnded: the rest of the map, what stands behind the lens and the next screens' files come then). Until
  // 2026-12-30 all of that was asked for in the moment in which the two were.
@@ -1220,9 +1220,21 @@ export function setupV03(api){
  }
  // The loading card's progress (#loading-progress width, #loading-bytes
  // "1.2 / 5.4 MB") mirrored onto the title veil while the card is up.
- let downloadWatch=null,glideTimer=0,pairAsked=false;
+ let downloadWatch=null,pairFetchWatch=null,glideTimer=0,pairAsked=false;
  // The title's two bodies (13 MB): asked for as soon as the game's own files are here, eight seconds before the menu on his phone, and not after it.
- function fetchPair(){if(pairAsked||appleTouch||!chapterOneTold())return;pairAsked=true;fetchCast(['joachim','apprentice-elena']);}
+ function fetchPair(){if(pairAsked||appleTouch||!chapterOneTold())return;pairAsked=true;pairFetchWatch?.disconnect();pairFetchWatch=null;fetchCast(['joachim','apprentice-elena']);}
+ // Before the logo hands over to the title, watch #loading-bytes so the two bodies start transferring as soon as the game's own transfer finishes.
+ function watchBootPairFetch(){
+  if(pairAsked||appleTouch||!chapterOneTold()||pairFetchWatch)return;
+  const bytes=doc.getElementById('loading-bytes'),Watch=view?.MutationObserver;
+  const sync=()=>{
+   if(pairAsked||state.disposed){pairFetchWatch?.disconnect();pairFetchWatch=null;return;}
+   const phase=bytes?.dataset?.phase;
+   if(phase==='scene'||phase==='model'||(!html.dataset.loading&&!!bytes))fetchPair();
+  };
+  if(Watch){pairFetchWatch=new Watch(sync);if(bytes)pairFetchWatch.observe(bytes,{attributes:true,attributeFilter:['data-phase']});pairFetchWatch.observe(html,{attributes:true,attributeFilter:['data-loading']});}
+  sync();
+ }
  // Beside the percent: the megabytes while downloading, then what is being drawn (user, 2026-11-20).
  // Fed every frame while the title is black: one input object reused, the
  // stage's words looked up only when the stage changes (no per-frame strings).
@@ -1321,6 +1333,7 @@ export function setupV03(api){
  }else{
   // Logo -> title: the loading card under the black title stays black (v03.css).
   html.dataset.v03Veil='1';
+  watchBootPairFetch();
   if(splash?.done)splash.done.then(()=>{splash.remove?.();showTitle();});else showTitle();
  }
  // A loading/frame failure owns the screen: its retry UI must be reachable.
@@ -1653,7 +1666,11 @@ export function setupV03(api){
    // 0.3's own effects (level-up, forge, horse) are fetched once the loading cover clears (after title reveal, or immediately in opening/resume/play).
    if(!state.soundsAdded&&s.ready&&!html.dataset.loading&&!(state.screen==='title'&&!state.revealed)){state.soundsAdded=true;try{api.addSounds?.(V03_SOUNDS);}catch(error){console.warn('[MoonForest 0.4] sounds unavailable',error);}}
    // The world stands and the logo is still going: whether it is quiet is seen from here on, and the menu follows the logo at once. (Until 2026-12-30 that was counted only when the logo had gone.)
-   if(state.screen==='boot'&&s.ready)state.quietTime=!(s.pending>0)?state.quietTime+dt:0;
+   if(state.screen==='boot'&&s.ready){
+    state.quietTime=!(s.pending>0)?state.quietTime+dt:0;
+    // Start building Joachim and Elena behind the fading logo instead of waiting for splash.done + title reveal.
+    if(chapterOneTold()&&!state.pairPrimed){state.pairPrimed=true;fetchPair();party.set({members:['joachim','elena'],active:'joachim',swap:false,title:true});void party.prepare();if(swordPilot)void Promise.resolve(api.longsword?.()).catch(()=>{});}
+   }
    if(state.screen==='title'){
     if(s.ready&&!state.sceneShown){state.sceneShown=true;api.dressAgain?.();state.worldReadyAt=performance.now();input.setSuspended(true);loadTrace.mark('title:world-ready');api.titleProbe?.('start');state.pairTitle=chapterOneTold();fetchPair();funnel.mark('map_ready');}
     if(state.sceneShown&&!state.revealed){
@@ -1764,6 +1781,6 @@ export function setupV03(api){
    foes:()=>(battle.encounters??[]).map(foe=>({kind:foe.summonKind??foe.kind,active:!!foe.active,hp:Math.round(foe.brain?.hp??0),x:+(foe.actor?.position.x??0).toFixed(1),z:+(foe.actor?.position.z??0).toFixed(1)})),
   },
   inspect:()=>({story:story.inspect(),combat:combatTarget.inspect(),feel:combatFeel.inspect(),chain:lightChain?.inspect()??null,duel:duel?.inspect()??null,funnel:funnel.inspect(),screen:state.screen,attract:state.attract,slot:save.slot,intent:save.intent,playSeconds:Math.floor(state.playSeconds),worldStarted:state.worldStarted}),
-  dispose(){if(state.disposed)return;state.disposed=true;unwatchStorageError?.();stage2.dispose();militia.dispose();trainees.dispose();party.dispose();delete html.dataset.v03ParryCounter;uncoverTitle();threatEdge?.dispose();threatEdge=null;if(battle?.combat){battle.combat.isParryRiposte=null;if(battle.combat.onJustGuard===handleJustGuard)battle.combat.onJustGuard=null;if(battle.combat.onSwordParry===handleSwordParry)battle.combat.onSwordParry=null;if(battle.combat.onSwordBlock===handleSwordBlock)battle.combat.onSwordBlock=null;}duel?.dispose();duel=null;cavePreview?.dispose();cavePreview=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;foresight?.dispose();foresight=null;bossSkillVfx?.dispose();bossSkillVfx=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();clearCape();liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
+  dispose(){if(state.disposed)return;state.disposed=true;unwatchStorageError?.();stage2.dispose();militia.dispose();trainees.dispose();party.dispose();delete html.dataset.v03ParryCounter;uncoverTitle();threatEdge?.dispose();threatEdge=null;if(battle?.combat){battle.combat.isParryRiposte=null;if(battle.combat.onJustGuard===handleJustGuard)battle.combat.onJustGuard=null;if(battle.combat.onSwordParry===handleSwordParry)battle.combat.onSwordParry=null;if(battle.combat.onSwordBlock===handleSwordBlock)battle.combat.onSwordBlock=null;}duel?.dispose();duel=null;cavePreview?.dispose();cavePreview=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;foresight?.dispose();foresight=null;bossSkillVfx?.dispose();bossSkillVfx=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();clearCape();liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();downloadWatch?.disconnect();pairFetchWatch?.disconnect();pairFetchWatch=null;view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
  };
 }

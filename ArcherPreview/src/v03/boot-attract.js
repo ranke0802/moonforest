@@ -115,7 +115,7 @@ export function createTitleAttractController({
   showHero(false);
   try {
    party.set({members: ['joachim', 'elena'], active: 'joachim', swap: false, title: true});
-   for (let i = 0; i < 3 && !party.ready && state.screen === 'title'; i++) await Promise.race([Promise.resolve(party.prepare()).catch(() => {}).then(() => party.ready ? null : wait(1500)), wait(20000)]);
+   for (let i = 0; i < 3 && !party.ready && state.screen === 'title'; i++) await Promise.race([Promise.resolve(party.prepare()).catch(() => {}).then(() => party.ready ? null : wait(400)), wait(20000)]);
   } catch (error) { console.warn('[MoonForest 0.4] title pair unavailable', error); }
   if (state.screen !== 'title') return false;
   if (party.ready) return true;
