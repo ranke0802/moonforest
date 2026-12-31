@@ -1,13 +1,13 @@
 MoonForest 0.4
-As of 30 December 2026.
+As of 31 December 2026.
 
 AI tools used to make this game
 One developer chose, directed and reviewed the results.
 - ChatGPT (OpenAI) and Gemini (Google): 2D art, concept art and story pictures.
 - Meshy (https://www.meshy.ai): 3D models made from pictures, above all village buildings and props, and the skeletons and basic motions of some characters.
 - Tripo (https://www.tripo3d.ai): 3D models of characters, monsters and villagers, among them the head and the body of Rika, the hero, and new heads for some of the villagers.
-- ElevenLabs (https://elevenlabs.io): the eight music tracks, 25 of the sound effects, and the Japanese narration of the prologue.
-- Claude (Anthropic) and Codex (OpenAI): program code and model-processing scripts. Codex also made two dialogue portraits.
+- ElevenLabs (https://elevenlabs.io): the eight music tracks, 37 of the sound effects, and the Japanese narration of the prologue.
+- Claude (Anthropic) and Codex (OpenAI): program code and model-processing scripts.
 - The land of this version (ground, grass, rocks, flowers, trees, water, snow and light) is made by that code, written with Claude: its shapes and its pictures are computed, and nothing in it was taken from elsewhere.
 - Gemini (Google): part of the program code, December 2026.
 Generated models and pictures were edited, reduced, re-rigged or repainted for the game.
@@ -15,7 +15,7 @@ Product names belong to their owners. None of them endorses this game.
 
 Sound
 - Music: only the eight tracks named above.
-- Twelve sound effects (level-up, the forge, the start and the blow of the horse's charge) were computed by the project's own script, written with Claude (Anthropic). No recording and no sound service was used for them.
+- Five sound effects (level-up, and the forge's great and good strikes and results) were computed by the project's own script, written with Claude (Anthropic). No recording and no sound service was used for them.
 - The watchtower bell of chapter 2 was computed from sine tones by the project's own script.
 - The other sounds are recordings. They are credited in AUDIO_CREDITS.txt and, for the horse, in v03/horse-audio-r1/AUDIO_CREDITS.txt.
 - The orchestral music by Scott Buckley (CC BY 4.0) credited in AUDIO_CREDITS.txt is that of earlier versions. Of it, only short excerpts of "The Summoning" are left in this one, in four cues.
