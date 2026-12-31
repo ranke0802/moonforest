@@ -162,51 +162,76 @@ export function outlineMaterial(scene,exterior=false,more=null) {
   material.setFloat('hitFlash', 0);
   material.setFloat('firstPersonNear', 0);
   material.setFloat('caveFogActive', 0);
+  // Per-frame invariant & consecutive-bind cache: avoids repeated DOM layout reads (canvasCss) and
+  // redundant cave-fog / skeleton matrix uploads across consecutive outline draws on the same material,
+  // while always invoking effect uniform setters so Babylon's native _valueCache and mock effects stay exact.
+  const effectCache=new WeakMap();
+  let frameId=-1,fCssW=0,fCssH=0,fHw=1,fUserDelta=0,fMetresCss=0,fFloorCss=0,fProj14=0,fProj15=0;
+  let fullRebind=true;
+  const origMustRebind=material._mustRebind?.bind(material);
+  if(origMustRebind)material._mustRebind=function(s,e,v){const r=origMustRebind(s,e,v);fullRebind=r;return r;};
   material.onBindObservable.add(quietly(mesh => {
     const effect = readyShaderEffect(material._activeEffect??material.getEffect());
     if(!effect)return;
-    effect.setFloat('firstPersonNear',firstPersonCoverage(mesh));more?.bind(effect,mesh,scene);
-    bindCaveFogMaterial(scene,material,effect);
-    // ShaderMaterial caches bone bindings with the shared material. Consecutive
-    // silhouettes must bind their own rig even when the material/effect is unchanged.
-    BindBonesParameters(mesh, effect);
+    const engine=scene.getEngine(),curFrame=engine?.frameId??-1,renderId=scene.getRenderId();
+    const pipe=effect._pipelineContext??null;
+    const fresh=fullRebind||curFrame<=0||!pipe;
+    fullRebind=true;
+    let c=effectCache.get(effect);
+    if(!c){c={pipe,fogFrame:-1,fogRender:-1,skel:null,skelRender:-1};effectCache.set(effect,c);}
+    else if(c.pipe!==pipe){c.pipe=pipe;c.fogFrame=-1;c.skel=null;}
+    if(fresh||curFrame!==frameId){
+      frameId=curFrame;
+      const css=canvasCss(engine);fCssW=css.width;fCssH=css.height;
+      if(hero){
+        fHw=engine?.getHardwareScalingLevel?.()||1;
+        const playerWidth=scene.metadata?.characterStyleSettings?.player?.outlineWidth??CHARACTER_STYLE_DEFAULTS.player.outlineWidth;
+        fUserDelta=playerWidth-CHARACTER_STYLE_DEFAULTS.player.outlineWidth;
+        const heightNorm=Math.max(fCssH,720)/Math.max(fCssH,240);
+        fMetresCss=INK_FADE.hullMetres*.75*heightNorm*fHw;
+        fFloorCss=Math.max(INK_FADE.hullFloor,1.10)*fHw;
+      }
+      if(exterior===true||painted){const p=scene.getProjectionMatrix().m;fProj14=p[14];fProj15=p[15];}
+    }
+
+    effect.setFloat('firstPersonNear',firstPersonCoverage(mesh));
+    more?.bind(effect,mesh,scene);
+    if(fresh||c.fogFrame!==curFrame||c.fogRender!==renderId){bindCaveFogMaterial(scene,material,effect);c.fogFrame=curFrame;c.fogRender=renderId;}
+    // ShaderMaterial caches bone bindings with the shared material. Consecutive silhouettes bind their
+    // own rig unless the same skeleton was already bound on this effect in this render pass.
+    const skel=mesh.skeleton??null;
+    if(fresh||!skel||c.skel!==skel||c.skelRender!==renderId){BindBonesParameters(mesh, effect);c.skel=skel;c.skelRender=renderId;}
     // The unfrozen ShaderMaterial already binds each mesh's morph influences
     // and texture immediately before this observer, including cached draws.
-    const group=mesh.metadata.characterStyleGroup,style=characterStyleFor(mesh);
-    const pixelOutline=mesh.metadata.outlinePixels!==undefined;
+    const meta=mesh.metadata,group=meta.characterStyleGroup,style=characterStyleFor(mesh);
+    const pixelOutline=meta.outlinePixels!==undefined;
     const boss=group==='boss'||group==='mourning';
-    const weapon=mesh.metadata.weaponOutline===true&&group==='player'&&!mesh.metadata.forgeOutline;
-    effect?.setFloat('outlineWidth',pixelOutline?0:mesh.metadata.outlineWidth*(boss?style.outlineWidth/.5:1));
+    const weapon=meta.weaponOutline===true&&group==='player'&&!meta.forgeOutline;
+    effect?.setFloat('outlineWidth', pixelOutline?0:meta.outlineWidth*(boss?style.outlineWidth/.5:1));
     const cssPixels=weapon
-      ? Math.max(0, (mesh.metadata.outlinePixels ?? 0.04) + style.outlineWidth)
-      : (group==='player'||(boss&&pixelOutline)?style.outlineWidth:mesh.metadata.outlinePixels??0);
-    const css=canvasCss(scene.getEngine());
+      ? Math.max(0, (meta.outlinePixels ?? 0.04) + style.outlineWidth)
+      : (group==='player'||(boss&&pixelOutline)?style.outlineWidth:meta.outlinePixels??0);
+    const aura=auraStrength(mesh);
     // hero: a share of her line (1), not a width of its own.
-    effect?.setFloat('outlinePixels',(hero?1:exteriorInkPixels(mesh,cssPixels))*(1+AURA.line*auraStrength(mesh)));
+    effect?.setFloat('outlinePixels',(hero?1:exteriorInkPixels(mesh,cssPixels))*(1+AURA.line*aura));
     // heroLineAdd: css pixels more than hers (Elena's turn, v03/elena-turn-ink.js).
     // Elena's reference line (PERSON_LOOK.outlinePixels = 0.6): scale in render pixels normalized to a
     // 720p+ reference viewport so S23, iPhone and PC draw consistent outlines at dialogue and walking
     // distances without vHeroThin crushing mobile outlines or thermal DPR scaling fading them out.
     if(hero){
-      const hw=scene.getEngine().getHardwareScalingLevel?.()||1;
-      const playerWidth=scene.metadata?.characterStyleSettings?.player?.outlineWidth??CHARACTER_STYLE_DEFAULTS.player.outlineWidth;
-      const userDelta=playerWidth-CHARACTER_STYLE_DEFAULTS.player.outlineWidth;
-      const elenaShare=mesh.metadata.outlinePixels>0?mesh.metadata.outlinePixels/.6:1;
-      const baseCss=Math.max(0,(.95*elenaShare+userDelta)*hw+(mesh.metadata.heroLineAdd??0));
-      const heightNorm=Math.max(css.height,720)/Math.max(css.height,240);
-      const metresCss=INK_FADE.hullMetres*.75*heightNorm*hw;
-      const floorCss=Math.max(INK_FADE.hullFloor,1.10)*hw;
-      effect.setFloat3('heroLine',baseCss,metresCss,floorCss);
+      const elenaShare=meta.outlinePixels>0?meta.outlinePixels/.6:1;
+      const baseCss=Math.max(0,(.95*elenaShare+fUserDelta)*fHw+(meta.heroLineAdd??0));
+      effect.setFloat3('heroLine',baseCss,fMetresCss,fFloorCss);
       // heroLineMost: css pixels her line never passes, however near the picture is (none has one now); Elena's turn draws its own.
-      effect.setFloat('heroMost',mesh.metadata.heroLineAdd===undefined?mesh.metadata.heroLineMost??1e3:1e3);
+      effect.setFloat('heroMost',meta.heroLineAdd===undefined?meta.heroLineMost??1e3:1e3);
     }
-    effect?.setFloat2('outlineViewport',css.width,css.height);
-    effect?.setFloat('outlineOpacity', mesh.visibility*inkStrength());
+    effect?.setFloat2('outlineViewport',fCssW,fCssH);
+    effect?.setFloat('outlineOpacity',mesh.visibility*inkStrength());
     // The shared hull binds the current mesh's ink, including NPC and ground-loot colours.
     // A blessed one's ink turns to gold (character-aura.js): the same line, no other draw.
-    const aura=auraStrength(mesh),ink=mesh.metadata.outlineTint ?? inkColor;
-    effect?.setColor3?.('outlineColor', aura>0?auraInk(auraLine,ink,aura,auraPhase(mesh)):ink);
-    const source = mesh.parent;
+    const ink=meta.outlineTint ?? inkColor;
+    effect?.setColor3?.('outlineColor',aura>0?auraInk(auraLine,ink,aura,auraPhase(mesh)):ink);
+    const source = mesh.parent ?? mesh._masterMesh?.parent;
     // This witch's pale body supplies the damage flash. Whitening its outline
     // at the same time erases the contrast exactly when the attack connects.
     const caveWitch=group==='mourning'&&scene.metadata?.caveFogRuntime?.world?.edition==='moonforest-0.4';
@@ -215,14 +240,15 @@ export function outlineMaterial(scene,exterior=false,more=null) {
       // limb. Opaque skin already writes depth: reject the hand's own surface
       // with a small gap, while the farther limb still receives its silhouette.
       // The translucent death fade and non-cave appearances retain stencil.
-      const projection=scene.getProjectionMatrix().m;
       const opaque=caveWitch&&mesh.visibility===1&&source?.visibility===1&&source.material?.alpha===1
-        &&!source.material.disableDepthWrite&&!source.material.needAlphaBlendingForMesh(source)&&projection[15]===0;
+        &&!source.material.disableDepthWrite&&!source.material.needAlphaBlendingForMesh(source)&&fProj15===0;
       material.stencil.func=material.stencil.backFunc=opaque?Constants.ALWAYS:Constants.NOTEQUAL;
-      effect.setFloat2('mourningDepthBias',opaque ? .035 : 0,-projection[14]);
+      effect.setFloat2('mourningDepthBias',opaque?.035:0,-fProj14);
     }
-    if(painted){const projection=scene.getProjectionMatrix().m;effect.setFloat2('mourningDepthBias',projection[15]===0?mesh.metadata.inkGap??PAINTED_INK_GAP:0,-projection[14]);}
-    effect?.setFloat('hitFlash', !caveWitch&&source&&(source.renderOverlay||source.metadata?.elenaInlineFlash) ? Math.max(0,source.overlayAlpha) : 0); // below zero: her veins (elena-style.js), not a flash
+    if(painted){
+      effect.setFloat2('mourningDepthBias',fProj15===0?meta.inkGap??PAINTED_INK_GAP:0,-fProj14);
+    }
+    effect?.setFloat('hitFlash',!caveWitch&&source&&(source.renderOverlay||source.metadata?.elenaInlineFlash)?Math.max(0,source.overlayAlpha):0); // below zero: her veins (elena-style.js), not a flash
   }));
   cache.set(kind, material);
   return material;

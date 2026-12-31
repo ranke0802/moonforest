@@ -278,7 +278,7 @@ export class ActiveMeshBoard{
     if(joint.frozen){if(marked)mesh.computeWorldMatrix();}
     else{const above=joint.parent;if(!marked&&joint.quiet&&(above===null||above.node._childUpdateId===joint.above&&above.holds(round)))mesh._currentRenderId=id;else mesh.computeWorldMatrix();}
     let drawn=mesh;
-    if(row.levels.length!==0){drawn=selector(mesh,camera);if(drawn===undefined||drawn===null)continue;if(drawn!==mesh&&drawn._billboardMode!==0)drawn.computeWorldMatrix();}
+    if(row.levels.length!==0||mesh.metadata?.oneInk!==undefined){drawn=selector(mesh,camera);if(drawn===undefined||drawn===null)continue;if(drawn!==mesh&&drawn._billboardMode!==0)drawn.computeWorldMatrix();}
     // The list of its instances starts anew; without any there is none.
     const sourced=row.instances.length!==0;if(sourced||row.sourced){row.sourced=sourced;mesh._preActivate();}
     if(!(info._visibility>0)||(info._layerMask&mask)===0||!(data._inheritVisibility?mesh.isVisible:data._isVisible)||!mesh.alwaysSelectAsActiveMesh&&!sees(mesh,planes,round))continue;

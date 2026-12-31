@@ -56,6 +56,8 @@ function selectLod(mesh,camera){
   mesh._currentLOD=lod;return lod;
  }
  if(mesh.getLOD===Mesh.prototype.getLOD){
+  const oneInk=mesh.metadata?.oneInk;
+  if(oneInk!==undefined&&camera&&!camera.isShadowLodCamera){const body=oneInk.standFor(mesh,camera);if(body!==undefined)return body;}
   const levels=mesh._internalMeshDataInfo?._LODLevels;
   if(!levels||levels.length===0)return mesh;
   if(!camera)return mesh.getLOD(camera);
