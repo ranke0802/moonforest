@@ -4,6 +4,21 @@
 주소: `moonforest-0.4.html`(0.3은 `moonforest-0.3.html`). 저장은 `moonforest-0.4` 공간을 쓰고, 0.3 기록은 처음 한 번만 복사한다(0.3 기록은 그대로).
 공용 `src`의 0.4 동작은 `src/v03/edition.js` 분기 뒤에 둔다.
 
+## 2027-01-01: 기본 해상도 125%→100% 정책 및 무손실 전면 가속
+
+- **기본 해상도 125% 시작·자동 100% 하한 및 무손실 자동 가드(`render-policy.js`, `render-scale-settings.js`, `v03/thermal-guard.js`, `adaptive-performance.js`, `main.js`, `v03/look/game.js`)**:
+  - 기본 3D 렌더 해상도를 `125%`로 올리고, 모바일 자동 발열 관리(`auto0`~`auto2d`)의 숨은 DPR 캡(`1.52/1.40/1.37`)을 제거해 최초 `125%`에서 발열 시 최대 `100%`까지만 단계적으로 낮추고 그 아래로는 자동 하향하지 않게 했다(수동 `75%/85%`·`저발열(cool)` 선택은 유지).
+  - `thermal-guard.js`의 `gpuBound` 판정에 `avgWork < 10.5 ms` 조건을 복구해 CPU 병목 기기(S23)가 GPU-fill 분기(`auto1fill`)로 오분류되던 버그를 고쳤다.
+  - `ADAPTIVE_LEVELS`, `THERMAL_PROFILES.auto*`, `look.power()`에서 시야 거리·세부 컬링·풀·꽃가루·그림자·4× MSAA·외곽선을 자동으로 낮추던 화질 하향 경로를 제거했다.
+- **직접 출력 파이프라인(`v03/look/sky-done.js`) 기본 활성화**:
+  - 4× MSAA 오프스크린 FBO·리졸브·`look-rays`·`look-final` 5-탭 전체화면 패스를 생략하고 각 셰이더 끝에서 동일한 시간대 색보정·선명화·디더링을 직접 완료하는 `straightWanted`를 기본 ON으로 전환했다(옵트아웃 `?fast-last=0`).
+- **스킨드 외곽선 통합·UV 심 용접(`v03/one-ink.js`) 및 외곽선 바인딩 캐시(`character-outlines.js`)**:
+  - 같은 골격·변환·외곽선 스타일을 공유하는 다중 파트 외곽선(리카 `3→1` `ARM_INK` 통합 포함, 마을 NPC·스토리 인물 `2→1`)을 하나의 인터리브 정점 버퍼와 1회 드로콜로 통합하고, 외곽선이 사용하지 않는 UV 심 중복 정점을 비트 동일하게 용접해 정점 셰이더 스키닝 부하를 줄였다. `far`/`distant` LOD도 동일 정점 버퍼를 공유하며 가시성·스타일·LOD 변경 시 즉시 개별 폴백한다(`tests/v04-one-ink.test.js`, 끄기 `?fast-oneink=0`).
+  - `outlineMaterial.onBindObservable`에 프레임 불변값(`canvasCss` 1회 계산)·연속 동일 재질의 동굴 안개/동일 골격 매트릭스 바인딩 캐시를 추가해 연속 외곽선 드로콜의 중복 CPU/바인딩 비용을 제거했다.
+- **첫 로딩 셰이더 캐시 복구(`scripts/start-programs/page.mjs`, `program-lists.js`) 및 `?bench` CPU 세분화(`v03/bench.js`)**:
+  - `start-programs` 터치 프로파일을 실제 S23 Chrome WebGL2 사양(`MAX_TEXTURE_SIZE: 8192`, `s3tc`/`bptc`/`astc`/`etc`)에 맞추고, 이미 충분한 히트가 증명된 목록이 국소 6셰이더 불일치로 남은 사전 컴파일 목록 전체를 `stale` 폐기하지 않도록 내성을 보강했다.
+  - `?bench`에 `scene.render()` 내부 단계별 CPU 시간(`beforeObsMs`, `animMs`, `evalMs`, `drawAndPostMs`, `afterObsMs`)과 `lookStraight`/`oneInk` 진단을 추가했다(일반 플레이 오버헤드 0).
+
 ## 2027-01-01: 기본 외곽선 복구 및 화면 품질 유지 원칙 고정
 
 - **캐릭터 외곽선 기본값 복구(`character-outlines.js`, `character-style.js`, `quality-restore-settings.js`, `tests/v04-default-outlines-all-cast.test.js`)**:

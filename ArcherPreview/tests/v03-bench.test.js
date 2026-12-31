@@ -47,6 +47,8 @@ test('toggle sweep isolates MSAA, sharpen, shadows and outlines and restores eve
  });
  const result=await bench.run();
  assert.equal(result.version,2);
+ assert.ok('beforeObsMs' in result.orbit.cpuMedian&&'animMs' in result.orbit.cpuMedian&&'evalMs' in result.orbit.cpuMedian&&'drawAndPostMs' in result.orbit.cpuMedian,'bench records scene.render() CPU sub-buckets');
+ assert.ok(result.pipeline&&'lookStraight' in result.pipeline&&'oneInk' in result.pipeline,'bench records straight pipeline and oneInk counters');
  assert.deepEqual(states,[true,false]);
  assert.deepEqual(result.toggles.map(row=>row.name),['baseline','msaa2','msaa1','sharpenOff','shadowsOff','outlinesOff']);
  assert.equal(sharpen.samples,4,'MSAA samples restored');

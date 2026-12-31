@@ -1,6 +1,7 @@
 import {SceneInstrumentation} from '@babylonjs/core';
 import {t} from './i18n.js';
 import {disabledComparisonFeatures} from '../performance-comparison.js';
+import {oneInkCounts} from './one-ink.js';
 
 // ?bench — one fixed, input-free measurement on the phone (structure plan,
 // phase 0). The camera turns once around the player, then the render
@@ -52,15 +53,34 @@ export function createBench({doc,getWorld,info=()=>({}),travel=null,isReady=()=>
   panel.append(row,pre);
  }
  async function phase(scene,seconds,each){
-  const intervals=[],cpu={sceneMs:[],activeMeshesMs:[],drawSubmissionMs:[],renderTargetsMs:[],drawCalls:[],triangles:[]};
+  const intervals=[],cpu={sceneMs:[],activeMeshesMs:[],drawSubmissionMs:[],renderTargetsMs:[],drawCalls:[],triangles:[],beforeObsMs:[],animMs:[],evalMs:[],drawAndPostMs:[],afterObsMs:[]};
   const inst=new SceneInstrumentation(scene);inst.captureFrameTime=inst.captureActiveMeshesEvaluationTime=inst.captureRenderTime=inst.captureRenderTargetsRenderTime=true;
+  // Sub-bucket scene.render() CPU breakdown while ?bench is actively sampling (zero overhead in normal play).
+  const cur={beforeObs:0,anim:0,eval:0,drawAndPost:0,afterObs:0},hooks=[];
+  const wrap=(obj,key,bucket)=>{
+   const fn=obj?.[key];if(typeof fn!=='function')return;
+   const had=Object.hasOwn(obj,key);
+   obj[key]=function(...a){const s=performance.now();const r=fn.apply(this,a);cur[bucket]+=performance.now()-s;return r;};
+   hooks.push(()=>{if(had)obj[key]=fn;else delete obj[key];});
+  };
+  wrap(scene.onBeforeRenderObservable,'notifyObservers','beforeObs');
+  wrap(scene,'_animate','anim');
+  wrap(scene,'_evaluateActiveMeshes','eval');
+  wrap(scene,'_renderForCamera','drawAndPost');
+  wrap(scene.onAfterRenderObservable,'notifyObservers','afterObs');
   let last=performance.now(),elapsed=0;
   const observer=scene.onAfterRenderObservable.add(()=>{
    const now=performance.now(),dt=now-last;last=now;elapsed+=dt;intervals.push(dt);each?.(dt,elapsed);
    cpu.sceneMs.push(inst.frameTimeCounter.current);cpu.activeMeshesMs.push(inst.activeMeshesEvaluationTimeCounter.current);cpu.drawSubmissionMs.push(inst.renderTimeCounter.current);
    cpu.renderTargetsMs.push(inst.renderTargetsRenderTimeCounter.current);cpu.drawCalls.push(inst.drawCallsCounter.current);cpu.triangles.push(Math.floor((scene.getActiveIndices?.()??0)/3));
+   cpu.beforeObsMs.push(cur.beforeObs);cpu.animMs.push(cur.anim);cpu.evalMs.push(cur.eval);cpu.drawAndPostMs.push(cur.drawAndPost);cpu.afterObsMs.push(cur.afterObs);
+   cur.beforeObs=cur.anim=cur.eval=cur.drawAndPost=cur.afterObs=0;
   });
-  try{await wait(seconds*1000);}finally{scene.onAfterRenderObservable.remove(observer);inst.dispose();}
+  try{await wait(seconds*1000);}finally{
+   scene.onAfterRenderObservable.remove(observer);
+   for(const undo of hooks)undo();
+   inst.dispose();
+  }
   intervals.shift();
   return {...summarize(intervals),cpuMedian:Object.fromEntries(Object.entries(cpu).map(([k,v])=>[k,median(v)])),cpuP95:{sceneMs:pct(cpu.sceneMs,.95)}};
  }
@@ -162,6 +182,7 @@ export function createBench({doc,getWorld,info=()=>({}),travel=null,isReady=()=>
    const toggles=await toggleSweep(world,scene,camera);if(disposed)return null;
    const result={version:2,at:new Date().toISOString(),map:world.mapId,...info(),disabledFeatures:disabledComparisonFeatures(doc.defaultView?.location?.search),
     device:{ua:doc.defaultView?.navigator?.userAgent,dpr:doc.defaultView?.devicePixelRatio,hardwareScaling:baseLevel,render:[engine.getRenderWidth(),engine.getRenderHeight()]},
+    pipeline:{lookStraight:!!world.look?.final?.straight,oneInk:{...oneInkCounts}},
     scene:{meshes:scene.meshes.length,materials:scene.materials.length,textures:scene.textures.length,animationGroups:scene.animationGroups.length,skeletons:scene.skeletons.length},
     jsHeapMB:mem(),orbit,sweep,limit:verdict(sweep),toggles,toggleSummary:summarizeToggles(toggles)};
    show(t('bench.done'),result);return result;
