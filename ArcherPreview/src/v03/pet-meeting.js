@@ -171,8 +171,8 @@ export function createPetMeeting({world,bonds,api,doc=globalThis.document,plates
   if(!treat)return;const on=firm>.35&&one.left>0&&one.t<=TOUCH.feed.down+TOUCH.feed.hold+.6;if(treat.isEnabled(false)!==on){treat.setEnabled(on);if(on)paint.emissiveColor=Color3.FromHexString(TINT[one.item]??MEAT);}
   if(!on)return;body.palmAt(held,normal,body.spec.food);treat.position.copyFrom(held);treat.rotation.y=one.yaw;treat.scaling.set(one.left,.7*one.left,1.35*one.left);
  }
- // For a body of chapter 2 (party.js act).
- const act={who:null,get at(){return run?run.t:-1;},draw(dt,body){const own=run?.body??laid?.of;if(own)lay(dt,own,body);},after(){}};
+ // For a body of chapter 2 (party.js act). Suppress chest/shoulder breath & idle gestures while petting/feeding so body.live() never pushes the IK-placed palm into or off the animal's head.
+ const act={who:null,get at(){return run?run.t:-1;},draw(dt,body){const own=run?.body??laid?.of;if(own){if(run)body.record?.living?.set({look:false,breath:0,still:false});lay(dt,own,body);}},after(){}};
 
  // ----- the buttons -----
  function words(){
