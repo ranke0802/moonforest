@@ -40,6 +40,12 @@ export function exteriorInkPixels(mesh,cssPixels){
     const base=Math.max(cssPixels*1.25,0.42*scale);
     return cssPixels<=0.45?Math.min(base,0.68*scale):base;
   }
+  if(inkScreenFadeEnabled()&&mesh.metadata?.characterStyleGroup==='boss'&&cssPixels>0){
+    // 0.4 enemy silhouettes (wolf, goblin, ghoul, zombie) match Elena's reference render-pixel floor
+    // so mobile/HiDPI scaling never shrinks enemy outlines below a readable pixel.
+    const scale=mesh.getScene()?.getEngine?.()?.getHardwareScalingLevel?.()||1;
+    return Math.max(cssPixels,1.10*scale);
+  }
   if(mesh.metadata?.characterStyleGroup!=='mourning'||cssPixels<.5)return cssPixels;
   const scene=mesh.getScene();
   if(scene.metadata?.caveFogRuntime?.world?.edition!=='moonforest-0.4')return cssPixels;

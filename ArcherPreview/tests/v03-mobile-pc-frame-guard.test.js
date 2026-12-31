@@ -217,7 +217,7 @@ test('Phase 2A: qualityRestoreConfigFor relaxes 0.3 mobile defaults while keepin
   assert.equal(ctrl.hasSaved,false);
   assert.deepEqual(ctrl.value,QUALITY_RESTORE_V03_MOBILE_DEFAULTS);
   const inputs=host.nodes.filter(n=>n.tag==='label').map(l=>l.children[0]);
-  assert.deepEqual(inputs.map(i=>i.checked),[false,false,false]);
+  assert.deepEqual(inputs.map(i=>i.checked),[false,false,true]);
   inputs[0].checked=true;inputs[0].fire('change');
   assert.equal(ctrl.hasSaved,true);
   assert.equal(ctrl.value.steadyShadows,true);

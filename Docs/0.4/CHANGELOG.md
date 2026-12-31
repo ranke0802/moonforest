@@ -4,6 +4,14 @@
 주소: `moonforest-0.4.html`(0.3은 `moonforest-0.3.html`). 저장은 `moonforest-0.4` 공간을 쓰고, 0.3 기록은 처음 한 번만 복사한다(0.3 기록은 그대로).
 공용 `src`의 0.4 동작은 `src/v03/edition.js` 분기 뒤에 둔다.
 
+## 2027-01-01: 기본 외곽선 복구 및 화면 품질 유지 원칙 고정
+
+- **캐릭터 외곽선 기본값 복구(`character-outlines.js`, `character-style.js`, `quality-restore-settings.js`, `tests/v04-default-outlines-all-cast.test.js`)**:
+  - 빈 저장으로 시작해도 PC·S23·아이폰, 1장·2장, 보행·대화·컷씬에서 모든 인물군(리카·엘레나·요아힘·비비앙·마을 사람·적) 외곽선이 엘레나 기준 굵기로 항상 켜져 나오게 복구했다.
+  - `QUALITY_RESTORE_V03_MOBILE_DEFAULTS.farOutlines`를 `true`로 되돌리고 새 리카(`moonforestPlayerFlash`)를 32m 생략 대상에서 제외해 모바일·저성능 PC 가드·자동 화질 단계에서 외곽선이 꺼지지 않게 했다.
+  - `HERO_LINE` 셰이더 바인딩을 720p 이상 기준 렌더 픽셀 폭(`1.10 render px` 하한)으로 정규화하고 적 `boss` 외곽선에도 `1.10 render px` 하한을 적용해 S23의 낮은 CSS 높이(`384px`) 및 열관리 DPR 축소(`1.52 → 1.40`)로 외곽선이 흐려지거나 사라지던 문제를 제거했다. 얼굴 내부선은 끈 상태를 유지한다.
+- **최적화 시 화면 품질 유지 원칙 기록(`AGENTS.md`, `CLAUDE.md`)**: 외곽선·잎·풀·그림자·해상도·모델·질감·표정·천 움직임을 빼거나 줄여 속도를 얻지 않고 같은 화면을 더 싸게 그리는 방식만 허용하도록 명문화했다.
+
 ## 2026-12-31: 새벽, 저녁 하늘과 처음 온 사람
 
 **하늘** (2장의 저녁 장면이 한낮처럼 보이던 것)

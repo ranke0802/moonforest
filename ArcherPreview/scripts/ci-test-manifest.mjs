@@ -76,6 +76,7 @@ export const CI_TEST_TIERS = Object.freeze({
   'ArcherPreview/tests/v04-look-wade.test.js',
   'ArcherPreview/tests/v04-look-wet.test.js',
   'ArcherPreview/tests/v04-ink-tone.test.js',
+  'ArcherPreview/tests/v04-default-outlines-all-cast.test.js',
   'ArcherPreview/tests/v04-look-tree-asking.test.js',
   'ArcherPreview/tests/v04-stage-lens.test.js',
   'ArcherPreview/tests/v04-stage-camera-side.test.js',
