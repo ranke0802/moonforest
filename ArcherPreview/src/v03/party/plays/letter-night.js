@@ -28,6 +28,12 @@ export const LETTER_PROPS=Object.freeze({
  journalOpen:Object.freeze({left:.16,fwd:-.03,w:.36,d:.24}),
  penRest:Object.freeze({left:-.19,fwd:.10}),
 });
+// Quill transform in Rika's RightHand-local space for the tripod pen grip (scenes.js PEN_GRIP):
+// shaft passes cleanly between thumb & index pads over middle finger and purlicue web with zero hand intersection.
+export const PEN_GRIP_LOCAL=Object.freeze({
+ pos:Object.freeze([-.06081,.10899,.03749]),
+ dir:Object.freeze([.95261,-.26621,.14723]),
+});
 
 export default function make(stage,set){
  const scene=stage.scene,own=[];
@@ -337,6 +343,8 @@ export default function make(stage,set){
   pen.rotationQuaternion??=new Quaternion();
   if(journalNow>.5){
    // Resting cleanly on the desk beside the inkwell & folded letter (well clear of the open journal)
+   if(pen.parent)pen.parent=null;
+   pen.scaling.setAll(1);
    const PR=LETTER_PROPS.penRest,p=deskAt(PR.left,PR.fwd,.009);
    pen.position.set(p[0],p[1],p[2]);
    const pEnd=deskAt(PR.left-.16,PR.fwd+.12,.014);
@@ -346,39 +354,21 @@ export default function make(stage,set){
   }
   const rn=rikaHandle();
   const rHand=rn?.joint?.('RightHand')??stage.api.world?.newRika?.rika?.rig?.joint?.('RightHand')?.node;
-  const rIdx=rn?.joint?.('RightHandIndex1')??stage.api.world?.newRika?.rika?.rig?.joint?.('RightHandIndex1')?.node;
-  const rThm=rn?.joint?.('RightHandThumb2')??rn?.joint?.('RightHandThumb1')??stage.api.world?.newRika?.rika?.rig?.joint?.('RightHandThumb2')?.node;
   if(rHand){
-   rHand.computeWorldMatrix(true);
-   handV.copyFrom(rHand.getAbsolutePosition());
-   if(rIdx&&rThm){
-    rIdx.computeWorldMatrix(true);rThm.computeWorldMatrix(true);
-    idxV.copyFrom(rIdx.getAbsolutePosition());thmV.copyFrom(rThm.getAbsolutePosition());
-    // Pinch point between thumb and index knuckle/base
-    pinchPos.set((idxV.x+thmV.x)*.5,(idxV.y+thmV.y)*.5,(idxV.z+thmV.z)*.5);
-   }else{
-    // Fallback offset forward from wrist toward fingertips
-    pinchPos.set(handV.x+Math.sin(rikaYaw)*.065,handV.y-.012,handV.z+Math.cos(rikaYaw)*.065);
+   // Attach quill directly to RightHand so it moves rigidly with her tripod grip across every writing frame
+   if(pen.parent!==rHand){
+    pen.parent=rHand;
+    pen.position.set(PEN_GRIP_LOCAL.pos[0],PEN_GRIP_LOCAL.pos[1],PEN_GRIP_LOCAL.pos[2]);
+    penDir.set(PEN_GRIP_LOCAL.dir[0],PEN_GRIP_LOCAL.dir[1],PEN_GRIP_LOCAL.dir[2]).normalize();
+    Quaternion.FromUnitVectorsToRef(Vector3.UpReadOnly,penDir,pen.rotationQuaternion);
    }
-   // Nib touches the letter paper right at her thumb/index fingertips, with a gentle writing motion
-   const swayL=Math.sin(time*3.2)*.008,swayF=Math.cos(time*2.1)*.005;
-   const deskDirF_x=Math.sin(rikaYaw),deskDirF_z=Math.cos(rikaYaw);
-   const deskDirR_x=Math.cos(rikaYaw),deskDirR_z=-Math.sin(rikaYaw);
-   const paperY=set.y+LETTER_LAYOUT.floor+LETTER_LAYOUT.table+.005;
-   tipPos.set(
-    pinchPos.x+deskDirF_x*(.052+swayF)-deskDirR_x*(.008-swayL),
-    paperY,
-    pinchPos.z+deskDirF_z*(.052+swayF)-deskDirR_z*(.008-swayL),
-   );
-   // Quill rises from the nib cleanly through her finger pinch and outward to her right (never crossing her chin/collar in Cut 3)
-   penDir.set(
-    pinchPos.x-tipPos.x-deskDirF_x*.010+deskDirR_x*.052,
-    Math.max(.064,pinchPos.y-tipPos.y+.042),
-    pinchPos.z-tipPos.z-deskDirF_z*.010+deskDirR_z*.052,
-   ).normalize();
-   pen.position.copyFrom(tipPos);
-   Quaternion.FromUnitVectorsToRef(Vector3.UpReadOnly,penDir,pen.rotationQuaternion);
+   rHand.computeWorldMatrix(true);
+   const m=rHand.getWorldMatrix().m;
+   const s=Math.hypot(m[0],m[1],m[2])||1;
+   pen.scaling.setAll(1/s);
   }else{
+   if(pen.parent)pen.parent=null;
+   pen.scaling.setAll(1);
    const w=deskAt(-.04,-.02,.005);
    pen.position.set(w[0],w[1],w[2]);
    penDir.set(-.35,.82,-.45).normalize();
@@ -402,7 +392,7 @@ export default function make(stage,set){
    syncJournalState(false);
    placePlayerInRoom();
    const rn=rikaHandle();
-   if(rn?.told)rn.told('write',1,glanceNow,journalNow,rikaWorld[1]);
+   if(rn?.told)rn.told('write',1,glanceNow,journalNow,rikaWorld[1],time);
   },
   shot(name){
    if(name==='milona'){glanceTarget=1;journalTarget=0;}
@@ -431,7 +421,7 @@ export default function make(stage,set){
    syncJournalState(journalNow>.45);
    placePlayerInRoom();
    const rn=rikaHandle();
-   if(rn?.told)rn.told('write',1,glanceNow,journalNow,rikaWorld[1]);
+   if(rn?.told)rn.told('write',1,glanceNow,journalNow,rikaWorld[1],time);
    // Once seated pose is applied on the opening beat, snap the fur cape open behind both arms so neither sleeve is ever swallowed.
    if(!capeRested&&time>.04){
     capeRested=true;
@@ -460,6 +450,7 @@ export default function make(stage,set){
   },
   close(){
    opened=false;
+   if(penMesh?.mesh)penMesh.mesh.parent=null;
    restorePlayer();
    for(const one of own.splice(0))one.dispose();
    shellMesh=roomMesh=letterOpen=letterFolded=journalClosed=journalOpen=penMesh=moonWindow=moonFloor=glow=null;

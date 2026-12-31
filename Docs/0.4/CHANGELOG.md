@@ -49,6 +49,11 @@
 
 **처음 온 사람의 첫 10분** (영어로 9분 30초 플레이)
 - **`NOTICE.txt` 갱신 및 제출 초안 분리**: `ArcherPreview/public/NOTICE.txt`를 2026-12-31 기준으로 갱신(ElevenLabs 음악 8곡·효과음 37개, 스크립트 계산 효과음 5개 + 파수대 종, 0.4에 없는 Codex 대화 초상 문구 제거). 내부 심사·외부 시험 안내 메모는 공개 저장소에 두지 않고 로컬 전달 폴더로 분리했다.
+- **12-31 S23 실기 검수 수정 4건**:
+  - 1장 편지 장면(`home-letter`): 리카 오른손을 삼점 파지(`PEN_GRIP`)로 잡고 깃펜을 `RightHand`에 직접 고정해 1~4컷 손등·손가락 관통을 제거했고, 5컷(`journal`)에서 책상 위에 자연스럽게 내려놓는다(`rika-new/scenes.js`, `plays/letter-night.js`, `tests/v04-home-letter.test.js`).
+  - 제나 대사(`c2-bell-first` / `firstBell`) 및 전 대화 컷 카메라 좌우 튐 제거: 한 컷 안에서 카메라의 수평 쪽(`cutLock`)을 고정해 호흡·미세 흔들림으로 시점이 반대편으로 튀지 않게 했다(`stage-lens.js`, `stage-director.js`, `tests/v04-stage-camera-side.test.js`).
+  - 2장 첫 장면(`c2-prologue`, `faces`) 비비앙·엘레나 얼굴 그림자·색 보정: 눈꺼풀/얼굴 시트(`lids.mesh`)까지 `forgeToon` 달빛 재질을 일괄 적용해 비비앙 얼굴의 푸른 톤·이마 경계와 엘레나 눈 얼룩을 없애고, 마왕성(`act4b-hall.js`) 얼굴 매칭 정규식도 함께 보강했다(`spring-film.js`, `plays/act4b-hall.js`, `tests/v04-spring-film.test.js`).
+  - 2장 프롤로그 아침 마차(`c2-prologue` → `c2-wagon`) 밤 복귀 제거: 아침 전환 시 `stage2.cueSky({hour})`를 함께 갱신하고 타이틀 진입 시 아침을 보장해 20초 뒤 23.2시 밤·반딧불이로 되돌아가는 버그를 막았다(`boot.js`, `spring-film.js`, `tests/v04-spring-film.test.js`).
 - **12-31 검토 수정**:
   - 1장 마지막 3D 편지 장면(`home-letter`, 5컷)의 여관 외벽 겹침 제거(`stage.js` `hide`), 3컷 리카 전신 프러스텀 컬링 수정(`scenes.js` `write` 루트 높이 연동), 양쪽 소매·양손 간격 및 깃펜/잉크병/일지·보라 리본 배치와 얼굴 시선·방 내부 벽·창·문 마감 보정(`letter-night.js`, `v04-home-letter.test.js`).
   - 2장 이별 장면(`c2-farewell` 4번째 대사 `holdsHim`)의 초기 손목/어깨 1프레임 꺾임을 `HELD.was` 실측 정렬로 제거(`act3-farewell.js`, 관절 한도 시험 0건 초과·손 가독성 유지).

@@ -138,10 +138,15 @@ export function createSpringFilm({api,makeBody=createPartyBody,loadFlower=loadPr
  const lit=(mesh,brightness,own)=>{if(mesh?.metadata?.npcLook)mesh.metadata={...mesh.metadata,npcLook:{...mesh.metadata.npcLook,brightness},...(own?{forgeToon:true,forgeLightDir:moon,forgeHearthGlow:0}:{})};};
  const paintOf=mesh=>mesh?.material?.albedoColor??mesh?.material?.diffuseColor??null;
  function tint(mesh,dry){const c=paintOf(mesh);if(!c)return;c.set(lerp(1,DRY.tint[0],dry),lerp(1,DRY.tint[1],dry),lerp(1,DRY.tint[2],dry));}
- // One of the two (which: the name it is kept under).
+ // One of the two (which: the name it is kept under). Apply moonlight forgeToon to every child mesh including face/lid overlays (living.lids.mesh) so faces match ears and neck seamlessly.
  async function someone(id,which){
   const next=makeBody({world:world(),id,height:FILM.tall});if(which==='body')body=next;else bearer=next;
-  try{await next.load();for(const mesh of next.record?.encounter.asset.meshes??[])if(mesh.metadata?.npcLook)lit(mesh,mesh.metadata.npcLook.brightness*FILM.light[which],true);return next;}
+  try{
+   await next.load();
+   const all=new Set([...(next.record?.encounter.asset.meshes??[]),...(next.root?.getChildMeshes?.(false)??[]),next.record?.living?.lids?.mesh].filter(Boolean));
+   for(const mesh of all)if(mesh.metadata?.npcLook)lit(mesh,mesh.metadata.npcLook.brightness*FILM.light[which],true);
+   return next;
+  }
   catch(error){if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] '+id+' in the prologue',error);next.dispose();if(which==='body'){if(body===next)body=null;}else if(bearer===next)bearer=null;return null;}
  }
  function prepare(){
@@ -189,10 +194,12 @@ export function createSpringFilm({api,makeBody=createPartyBody,loadFlower=loadPr
   engine.onEndFrameObservable.addOnce(()=>{if(still!==mine)return;try{mine.getContext('2d').drawImage(canvas,0,0);}catch{/* no still: the morning comes at once */}(doc.getElementById?.('app')??doc.body).append(mine);turned=true;});
  }
  let turned=false;
- function morning(){hours?.(FILM.morning);for(const row of [body,bearer])row?.show?.(false);sprig?.setEnabled(false);single?.setEnabled(true);for(const mesh of clump)mesh.setEnabled(!mesh.metadata?.filmOff);}
+ function morning(){morning.done=true;hours?.(FILM.morning);for(const row of [body,bearer])row?.show?.(false);sprig?.setEnabled(false);single?.setEnabled(true);for(const mesh of clump)mesh.setEnabled(!mesh.metadata?.filmOff);}
  function enter(name){
   const was=shot;shot=name;time=0;const night=dark(name);
-  if(night){single?.setEnabled(false);for(const mesh of clump)mesh.setEnabled(false);body?.show?.(true);bearer?.show?.(true);sprig?.setEnabled(!!body?.ready);turned=false;melting=-1;return;}
+  if(night){single?.setEnabled(false);for(const mesh of clump)mesh.setEnabled(false);body?.show?.(true);bearer?.show?.(true);sprig?.setEnabled(!!body?.ready);turned=false;melting=-1;morning.done=false;return;}
+  // Title shot must always show clear morning with zero night still overlay even after quick taps or slow frames.
+  if(name==='title'&&!morning.done){still?.remove();still=null;turned=true;melting=9;morning();return;}
   // From the night: the last picture of it is held first. Straight here (a skip, a record): it is morning at once.
   if(dark(was)&&!hidden()){melting=0;hold();}else if(melting<0){morning();melting=9;}
  }

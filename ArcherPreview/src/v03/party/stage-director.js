@@ -80,7 +80,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  const dim=doc.createElement('div');dim.className='v04-numb';dim.setAttribute('aria-hidden','true');dim.hidden=true;doc.body?.append(dim);let dimmed=0;
  const button=doc.createElement('button');button.type='button';button.className='v04-beat';button.hidden=true;const key=doc.createElement('kbd'),label=doc.createElement('span');button.append(key,label);doc.body?.append(button);
  const people=new Map(),focus={x:0,y:0,z:0,snap:true,lowSubject:false,free:false},eye=new Vector3(),aim=new Vector3(),eye0=new Vector3(),aim0=new Vector3(),a=new Vector3(),b=new Vector3();
- let home=null,set=null,setId=null,cam='two',active=false,shotAge=0,saved=null,beat=null,closing=null,disposed=false,scene=null,covered=false,night=false,drift=0,turnAt=0,coming=null,missed=null,way=null,settle=false,close1=null,film=null;const veiled=new Set();const late=[];let speaker=null,returns=null;
+ let home=null,set=null,setId=null,cam='two',active=false,shotAge=0,saved=null,beat=null,closing=null,disposed=false,scene=null,covered=false,night=false,drift=0,turnAt=0,coming=null,missed=null,way=null,settle=false,close1=null,cutLock=null,film=null;const veiled=new Set();const late=[];let speaker=null,returns=null;
  const later=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  // The prologue's own shots (spring-film.js): a set names them (`film`), the module has their people, things and lens. Made ahead (prepareFilm), gone with the last of its shots.
  const filmed=(id,name)=>!!sets[id]?.film?.includes(name),reel=()=>film??=makeFilm?.()??null,cutFilm=()=>{film?.close();};
@@ -341,8 +341,13 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  // The camera stays on one side of the line between them (the set's `side`: 1 = behind it, -1 = ahead).
  function close(one,other,distance=1.32,open=LENS.stand){
   if(other)dirOf(one.head,other.head,a);else a.set(Math.sin(one.yaw),0,Math.cos(one.yaw));
-  const sx=-Math.sin(set.yaw)*(set.side??1),sz=-Math.cos(set.yaw)*(set.side??1);let best=1,score=-Infinity;
-  for(const sign of [1,-1]){const x=a.x*Math.cos(open)+a.z*Math.sin(open)*sign,z=a.z*Math.cos(open)-a.x*Math.sin(open)*sign,v=x*sx+z*sz;if(v>score){score=v;best=sign;}}
+  const sx=-Math.sin(set.yaw)*(set.side??1),sz=-Math.cos(set.yaw)*(set.side??1);
+  let best=cutLock?.closeRole===one.role?cutLock.closeSign:null,score=-Infinity;
+  if(best===null){
+   best=1;
+   for(const sign of [1,-1]){const x=a.x*Math.cos(open)+a.z*Math.sin(open)*sign,z=a.z*Math.cos(open)-a.x*Math.sin(open)*sign,v=x*sx+z*sz;if(v>score){score=v;best=sign;}}
+   cutLock={...(cutLock??{}),closeRole:one.role,closeSign:best};
+  }
   const c=Math.cos(open),s=Math.sin(open)*best;eye.set(one.head.x+(a.x*c+a.z*s)*distance,one.head.y+.03,one.head.z+(a.z*c-a.x*s)*distance);aim.copyFrom(one.head);aim.y-=.17;
  }
  function middle(out){let n=0;out.set(0,0,0);for(const one of people.values()){if(set.people&&!set.people[one.role])continue;out.addInPlace(one.head);n++;}if(n)out.scaleInPlace(1/n);else out.set(set.at.x,(set.y??0)+1.5,set.at.z);return out;}
@@ -378,8 +383,13 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   veiled.clear();close1=null;const fov=api.world?.camera?.fov??.8,solo=people.get(SOLO[name]);faces.length=0;
   for(const one of people.values()){const pose=POSES[one.pose];if((one.body||one.figure||one.role==='g')&&(pose?.lay||pose?.asleep)||one.leave)continue;one.face=faceOf(one);faces.push(one);}
   if(solo&&faces.includes(solo)){
-   face(solo,eye,aim,fov);if(seen(solo,eye,fov).share>=LENS.large)close1=solo.role;
-   for(const one of alone(solo,faces.filter(one=>one!==solo&&one.body),eye,aim,fov))veiled.add(one.role);
+   const lock=cutLock?.locked&&cutLock.role===solo.role?cutLock:null,ex0=eye.x,ez0=eye.z;
+   const movedFace=face(solo,eye,aim,fov,lock);if(seen(solo,eye,fov).share>=LENS.large)close1=solo.role;
+   for(const one of alone(solo,faces.filter(one=>one!==solo&&one.body),eye,aim,fov,aspectOf(api.world?.camera),lock))veiled.add(one.role);
+   if(!lock){
+    const s=seen(solo,eye,fov),moved=movedFace||Math.hypot(eye.x-ex0,eye.z-ez0)>1e-4;
+    cutLock={...(cutLock??{}),role:solo.role,locked:true,moved,sign:Math.sign(s.turn)||1,turn:s.turn,angle:way?null:Math.atan2(eye.x-solo.head.x,eye.z-solo.head.z)};
+   }
   }else if(!way&&!STILL.has(name))standBack(faces,eye,aim,{fov});
   freed(name,fov);
  }
@@ -421,7 +431,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  const cut=name=>{
   // Past its shots, or passed over before the first of them: her second body does not wait in the wings.
   if(film&&!filmed(setId,name))cutFilm();
-  cam=name;shotAge=0;if(way)place(name);
+  cam=name;shotAge=0;cutLock=null;if(way)place(name);
   if(way&&film?.ready&&!film.active&&filmed(setId,name)){const at=set.at,a=way.along,fx=Math.sin(set.yaw),fz=Math.cos(set.yaw);film.open({x:at.x+fx*a,z:at.z+fz*a,fx,fz});film.wagon=set.at;}
   if(film?.active)film.update(0,name);wagonless();try{play?.shot?.(name);}catch(error){broken(error);}if(set)shoot(name);
  };
@@ -512,6 +522,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   if(!saved)saved={fov:camera.fov,radius:camera.radius,beta:camera.beta,alpha:camera.alpha,upper:camera.upperRadiusLimit,lower:camera.lowerRadiusLimit,minZ:camera.minZ};
   camera.lowerRadiusLimit=.3;camera.upperRadiusLimit=Math.max(camera.upperRadiusLimit??0,40);camera.minZ=Math.min(camera.minZ,.08);
   const changed=setId!==id;if(way&&changed){way=null;carriage()?.end();}
+  if(changed)cutLock=null;
   set=next.ride?{...next,at:{x:0,z:0}}:next;setId=id;active=true;mark(true);api.input?.setSuspended?.(true);
   if(next.ride&&!way){way={along:next.ride.from,speed:0,halt:false,time:0,fixed:null,edge:null};carriage().begin(next.ride.from,next.ride.aside??0);travel(0);camera.upperRadiusLimit=Math.max(camera.upperRadiusLimit,90);}
   if(changed){if(next.horse)riding?.stand?.(Object.assign(spot(next.horse),{drinks:next.drinks===true}));else riding?.unstand?.();}
@@ -569,7 +580,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  }
  // gone: they are off to another map or the title; nothing of the picture stays behind.
  function end(dark=false,gone=false){
-  if(!active)return;if(way)carriage()?.driver?.visual?.look?.(null);const camera=api.world?.camera;active=false;closing=null;wear(null);
+  if(!active)return;if(way)carriage()?.driver?.visual?.look?.(null);const camera=api.world?.camera;active=false;closing=null;cutLock=null;wear(null);
   const lead=party.active==='joachim'?'j':'e',other=people.get(lead==='j'?'e':'j');
   for(const one of people.values())letGo(one);ribbonDone(true);
   if(returns){const actor=api.getPlayer?.(),from=returns;returns=null;if(actor&&!gone){actor.position.x=from.x;actor.position.z=from.z;api.world?.terrain?.place?.(actor.position);actor.rotation.y=from.yaw;}}

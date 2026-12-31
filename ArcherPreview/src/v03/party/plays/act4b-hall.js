@@ -109,7 +109,7 @@ export default function make(stage){
   for(const role of ['e','v']){
    const one=stage.people.get(role);if(!one||lamps.has(role))continue;let node=one.body?.root??one.rig?.find?.('mixamorig:Hips');if(!node?.getChildMeshes)continue;while(node.parent)node=node.parent;
    // Soften cheek/jaw shade on face/head meshes (-0.44 cool violet fill vs -0.22 garments) so moonlight does not leave a harsh grey band across Elena's cheek.
-   const list=[];for(const m of node.getChildMeshes(false))if(m.metadata?.npcLook){list.push(m);m.metadata.forgeToon=true;m.metadata.forgeLightDir=MOONWARD;m.metadata.forgeHearthGlow=/-(face|head)/i.test(m.material?.name??m.name)?-.44:-.22;}if(list.length)lamps.set(role,list);
+   const list=[];for(const m of node.getChildMeshes(false))if(m.metadata?.npcLook){list.push(m);m.metadata.forgeToon=true;m.metadata.forgeLightDir=MOONWARD;m.metadata.forgeHearthGlow=/(?:^|[-\/\s])(face|head)/i.test(m.material?.name??m.name)?-.44:-.22;}if(list.length)lamps.set(role,list);
   }
  }
  function dark(){for(const list of lamps.values())for(const m of list)if(m.metadata){delete m.metadata.forgeToon;delete m.metadata.forgeLightDir;delete m.metadata.forgeHearthGlow;}lamps.clear();}

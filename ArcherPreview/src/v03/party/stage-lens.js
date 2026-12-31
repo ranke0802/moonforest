@@ -35,17 +35,30 @@ export function inPicture(one,eye,aim,fov=.8,aspect=16/9){
  if(deep<.05)return false;const right=(dx*fz-dz*fx)/h,up=(dy-fy/l*deep)/(h/l),t=Math.tan(fov/2)*deep*1.12;return Math.abs(up)<t&&Math.abs(right)<t*aspect;
 }
 // One face, large: the camera goes round it to the front, on the side it was on, at the height of the eyes. Writes eye and aim.
-export function face(one,eye,aim,fov=.8){
- if(!askew(one,eye,fov))return false;const s=seen(one,eye,fov);if(Math.abs(s.turn)>LENS.back)return false;
+// lock (optional): per-cut horizontal side lock ({locked, sign, angle, turn}) so height and distance settle smoothly without crossing to the opposite side mid-cut.
+export function face(one,eye,aim,fov=.8,lock=null){
+ const s=seen(one,eye,fov);
+ if(lock?.locked){
+  if(s.share<LENS.large||Math.abs(s.turn)>LENS.back)return false;
+  if(!lock.moved&&!askew(one,eye,fov))return false;
+  const side=lock.sign||Math.sign(s.turn||1),want=lock.angle!=null?wrap(lock.angle-one.face):lock.turn??side*LENS.stand;
+  const turn=want*side<0?0:Math.abs(want)<=LENS.front?want:side*LENS.front;
+  const rise=clamp(s.rise,LENS.low*.5,LENS.high*.5),far=Math.max(LENS.near,s.far),to=one.face+turn,flat=far*Math.cos(rise),down=clamp(one.head.y-aim.y,.08,.17);
+  eye.x=one.head.x+Math.sin(to)*flat;eye.z=one.head.z+Math.cos(to)*flat;eye.y=one.head.y+far*Math.sin(rise);
+  aim.x=one.head.x;aim.z=one.head.z;aim.y=one.head.y-down;return true;
+ }
+ if(!askew(one,eye,fov))return false;if(Math.abs(s.turn)>LENS.back)return false;
  const turn=Math.abs(s.turn)<=LENS.front?s.turn:Math.sign(s.turn||1)*LENS.stand,rise=clamp(s.rise,LENS.low*.5,LENS.high*.5),far=Math.max(LENS.near,s.far),to=one.face+turn,flat=far*Math.cos(rise),down=clamp(one.head.y-aim.y,.08,.17);
  eye.x=one.head.x+Math.sin(to)*flat;eye.z=one.head.z+Math.cos(to)*flat;eye.y=one.head.y+far*Math.sin(rise);
  aim.x=one.head.x;aim.z=one.head.z;aim.y=one.head.y-down;return true;
 }
 // One face is what the shot is of, and another stands large and askew beside it: the camera looks from the other side of the
 // face if that leaves the other one out. Says who is still in the picture so (they step out of it).
-export function alone(one,others,eye,aim,fov=.8,aspect=16/9){
+export function alone(one,others,eye,aim,fov=.8,aspect=16/9,lock=null){
  const spoil=at=>others.filter(other=>inTheWay(other,one,at)||inPicture(other,at,aim,fov,aspect)&&askew(other,at,fov)),here=spoil(eye);if(!here.length)return here;
  const s=seen(one,eye,fov);if(s.share<LENS.large||Math.abs(s.turn)>LENS.back)return here.filter(other=>inTheWay(other,one,eye));
+ // Side already committed for this cut: veil intruders rather than jumping across the character's face mid-line.
+ if(lock?.locked)return here;
  const flat=Math.hypot(eye.x-one.head.x,eye.z-one.head.z);let best=here,at=null;
  for(const turn of [-Math.sign(s.turn||1)*LENS.stand,0]){const to=one.face+turn,p={x:one.head.x+Math.sin(to)*flat,y:eye.y,z:one.head.z+Math.cos(to)*flat},left=spoil(p);if(left.length<best.length){best=left;at=p;}}
  if(at){eye.x=at.x;eye.z=at.z;}return best;
