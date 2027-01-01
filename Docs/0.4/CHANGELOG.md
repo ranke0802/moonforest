@@ -4,6 +4,11 @@
 주소: `moonforest-0.4.html`(0.3은 `moonforest-0.3.html`). 저장은 `moonforest-0.4` 공간을 쓰고, 0.3 기록은 처음 한 번만 복사한다(0.3 기록은 그대로).
 공용 `src`의 0.4 동작은 `src/v03/edition.js` 분기 뒤에 둔다.
 
+## 2027-01-01: 크로마 어워즈 제출용 안정본 고정 (`507c118a`)
+
+- **공개 안정본 태그**: `chroma-awards-stable-507c118a` → `origin/archer` `507c118aaefea49e3e3fc7a79b3fd86929f7fb53` (`story`/`origin/try` `fe6b2da3` 병합, CI 11/11 통과, S23 실측 마을 공전 평균 `44.9 fps`·0.1초 초과 멈춤 `0회`·`sceneMs 11.8 ms`).
+- 이후 대규모 구조 변경(프레임 간격 안정화, 항목 5·6·2-2단계)은 `try` 브랜치에서만 검증하고, 작가 승인 전 `archer` 공개본을 건드리지 않는다.
+
 ## 2027-01-01: 구조 개선 1~4번(직행 경로 타일 안정화·리카 천·뼈 텍스처·지면 업로드) 및 시험 안정화
 
 - **`v04-cave-ride` 간헐 실패 수정(`tests/v04-cave-ride.test.js`)**: Babylon `Observable._deferUnregister` 비동기 정리 타이머가 종료 시점과 겹쳐 간헐 실패하던 레이스를 결정적으로 플러시하도록 고쳤다(검사 항목·한도 유지, 20/20 통과).
