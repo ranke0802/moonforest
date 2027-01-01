@@ -212,6 +212,8 @@ export function setupV03(api){
   if(attackCues&&(attackCues.scene!==scene||scene?.isDisposed)){attackCues.dispose();attackCues=null;}
   if(foresight&&(foresight.scene!==scene||scene?.isDisposed)){foresight.dispose();foresight=null;}
   if(bossSkillVfx&&(bossSkillVfx.scene!==scene||scene?.isDisposed)){bossSkillVfx.dispose();bossSkillVfx=null;}
+  // Play-only combat cues/marks/skill VFX never draw while veiled before menu reveal; defer until revealed or play.
+  if(state.screen==='boot'||(state.screen==='title'&&!state.revealed))return;
   if(hitMarks||!scene?.getEngine||scene.isDisposed||hitScenes.has(scene))return;
   hitScenes.add(scene);
   try{

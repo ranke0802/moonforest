@@ -1444,7 +1444,6 @@ async function loadCharacter() {
       await world.loadAuthoredMap?.();loadMark('load:authored-map');
       // 0.4: the new land is made from here on, while the figure is still loading; the first picture waits for it below (v03/look).
       world.look?.arrive();
-      await world.pendingNavigationWarm;world.pendingNavigationWarm=null;
       world.destruction?.enter({after:world.firstPicture?menuStands():null});loadMark('load:world-entered');
       // 0.3 has no practice scarecrow (user, 2026-11-29): its model is not loaded either.
       if(!world.gameplayV03){const {loadVillageTrainingTarget}=await import('./village-training.js');await loadVillageTrainingTarget(world,training);}
@@ -1533,7 +1532,8 @@ async function loadCharacter() {
     // 0.3: every player clip keeps its bindings, created during loading, so a clip change never allocates (S23: 14 ms spikes).
     // 0.4: elbows, wrists and shoulders of her clips, once, before anything is bound to their keys (v03/joint-care.js).
     if(isV2()&&versionRoute.edition)try{const care={id:'warrior-v3',scene:world.scene,keep:/^Left/};if(heroClips)careOnce(container,care,{key:clipKey('warrior-v3',config.model),written:heroWritten});else careForClips(container,care);}catch(error){console.warn('[joint care]',error);}
-    animator = new CharacterAnimator(container.animationGroups, config.animations,{bindingCacheSize:isV2()?(versionRoute.edition?Object.keys(config.animations).length:4):0,prewarmBindings:isV2()&&!!versionRoute.edition});
+    animator = new CharacterAnimator(container.animationGroups, config.animations,{bindingCacheSize:isV2()?(versionRoute.edition?Object.keys(config.animations).length:4):0,prewarmBindings:isV2()&&!!versionRoute.edition&&!world.firstPicture});
+    if(isV2()&&!!versionRoute.edition&&world.firstPicture){const ownedAnimator=animator;void menuStands().then(()=>{if(animator===ownedAnimator&&!world.scene?.isDisposed)ownedAnimator.prewarmBindings();});}
     const speeds=isV2()?Object.fromEntries(Object.entries(config.speeds??{}).map(([key,value])=>[key,value*dimensions.ratio])):config.speeds;
     const ControllerClass = isV2() ? WarriorV2Controller : isWarrior() ? (await import('./native-warrior.js')).NativeWarriorController : CharacterController;
     controller = new ControllerClass({ durations: animator.durations, speeds, ...(isV2()?{holdNow:()=>performance.now(),shieldGuardRegenScale:world.gameplayV03?V2_SHIELD_GUARD_REGEN_SCALE:0,shieldGuardMoveEnabled:!!world.gameplayV03}:{}) });
@@ -1567,16 +1567,11 @@ async function loadCharacter() {
       jumpPose=createJumpPose({scene:world.scene,actor,lift:actor.metadata.jumpLift,nodes:container.transformNodes,animator,sword:swordNode,mapId:()=>world?.mapId});
       jumpPose.adoptClips(container.animationGroups);jumpPose.adoptClips();
       footDust=createFootDust(actor);
-      // Hook for the Blender jump clips (src/v03/warrior-jump-clips.js): AnimationGroups named
-      // Jump_Start/Air/Land/Flip/Plunge/Plunge_Land, bound to this warrior's nodes. Reads the
-      // current pose each call, so it never holds a previous player.
+      // Hook for Blender jump clips (src/v03/warrior-jump-clips.js): deferred past menu reveal on firstPicture.
       world.adoptJumpClips=groups=>jumpPose?.adoptClips(groups)??[];
-      // The Blender jump clips: their own chunk, built on this container while the loading cover is
-      // still up (Idle_02's full channel set, so the binding cache stays on and adoption prewarms).
-      // A failure keeps the temporary pose. No model-path check: a release renames the model (live, 2026-11-30).
       const jumpOwner=container;
-      try{const {prepareWarriorJumpClips}=await import('./v03/warrior-jump-clips.js');const {groups}=await prepareWarriorJumpClips(jumpOwner,versionRoute.edition==='moonforest-0.4'?{file:config.model}:undefined);if(container===jumpOwner)jumpPose?.adoptClips(Object.values(groups));}
-      catch(error){console.warn('[jump clips]',error);}
+      const loadJumpClips=async()=>{try{const {prepareWarriorJumpClips}=await import('./v03/warrior-jump-clips.js');const {groups}=await prepareWarriorJumpClips(jumpOwner,versionRoute.edition==='moonforest-0.4'?{file:config.model}:undefined);if(container===jumpOwner)jumpPose?.adoptClips(Object.values(groups));}catch(error){console.warn('[jump clips]',error);}};
+      if(world.firstPicture)void menuStands().then(loadJumpClips);else await loadJumpClips();
     }
     attackSources.clear();attackPointerTypes.clear(); shotTarget = null; shotActionId = null; hiddenArrowForAction = null;
     projectiles.clear();
@@ -1637,7 +1632,8 @@ async function loadCharacter() {
     if(isV2()&&!arrival&&!resumePose&&!villageOverview&&!villageHorizon&&!elenaReviewMode){world.camera.alpha=Math.PI/2+actor.rotation.y-(config.forwardYaw||0);world.camera.beta=1.25;if(isVillage()&&world.gameplayV03)applyMinimapArrivalPose(actor,world.camera,input.panOffset,{destination:character,position:mapSpawn()});syncCameraFocus(0,{snap:true});}
     restoreMapCamera();turnToTwo(world.camera,actor.rotation.y); updateButtons();
     if(world.firstPicture)world.v03?.warmTitleActors?.();
-    await skyReady;loadMark('load:player-set-up');
+    if(world.pendingNavigationWarm){await world.pendingNavigationWarm;world.pendingNavigationWarm=null;}
+    await skyReady.catch(error=>console.warn('[sky]',error));loadMark('load:player-set-up');
     // 0.3: after M08 Vivian has taken Elena; she no longer waits in the cave (elena-fight.js).
     if(isCave()&&world.v03?.elenaResidentWanted?.()!==false){const phase=world.v03?.elenaRetryPhase?.()??1;await boss.activateResident(actor,{reset:true,phase});}
     await prepareElenaReview();world.authoredPlacements?.update(0,actor);
@@ -1648,7 +1644,8 @@ async function loadCharacter() {
     // configured character/UI frame. Do not expose the legacy default scene.
     assertFrameHealthy();applyAdaptiveShadows();updatePlainsBoundaryAtmosphere(world,actor.position,true);syncCaveFog(true);world.scene.render();const monstersPrep=preloadMapMonsters();
     // Coins, things that drop, the soft shadow under feet: nobody sees them before the menu, so nobody waits for them if the list of this start's programs says so (program-queue.js; without one as before).
-    const early=programQueueFor(engine)?.light===true,effects=withoutWaiting(engine,()=>Promise.all([chapterQuests?.prepareEffects?.(),world.goldLootView?.prepare?.(),world.actorContactShadows?.prepare?.(),townServices?.prepareDrops?.()]));
+    const early=programQueueFor(engine)?.light===true,effects=withoutWaiting(engine,()=>Promise.all([chapterQuests?.prepareEffects?.(),world.actorContactShadows?.prepare?.(),...(world.firstPicture?[]:[world.goldLootView?.prepare?.(),townServices?.prepareDrops?.()])]));
+    if(world.firstPicture)void menuStands().then(()=>Promise.all([world.goldLootView?.prepare?.(),townServices?.prepareDrops?.()]).catch(error=>console.warn('[start] late effects',error)));
     if(early)effects.catch(error=>console.warn('[start] effects',error));else await effects;loadMark('load:effects-ready');await monstersPrep;loadMark('load:monsters-ready');await waitForSceneReady(world.scene,{onProgress:progress=>{assertFrameHealthy();loadingView.preparing(progress,loadingGeneration);}});
     loadMark('load:scene-ready');
     assertFrameHealthy();applyRenderQuality();world.scene.render();ready=true;audio.setEnvironment(character);updateButtons();render(0);const land=withoutPictures(world.look?.settled(LAND_WAIT));
@@ -2442,7 +2439,7 @@ try {
   damageNumbers=createDamageNumbers(world.scene,$('#damage-numbers'),{visibleAt:p=>world.caveFog?.allowsPoint(p)??true,near:!!versionRoute.edition,burstStep:versionRoute.edition?8:24});
   goldLootView=world.goldLootView=createGoldLootView(world.scene,$('#loot-labels'),{visibleAt:p=>world.caveFog?.allowsPoint(p)??true,contactShadow:true,groundAt:(x,z)=>world.terrain?.heightAt?.(x,z)});
   if(world.gameplayV03){world.actorContactShadows=createActorContactShadows(world.scene);world.scene.onDisposeObservable.addOnce(()=>{world.actorContactShadows?.dispose();world.actorContactShadows=null;});}
-  if(world.gameplayV03){world.sceneryStrikes=createSceneryStrikes(world,audio);world.sceneryStrikes.warm?.();}
+  if(world.gameplayV03){world.sceneryStrikes=createSceneryStrikes(world,audio);if(versionRoute.edition==='moonforest-0.4')void menuStands().then(()=>world.sceneryStrikes?.warm?.());else world.sceneryStrikes.warm?.();}
   // Named parameters instead of a rest array per hit: the receivers take at most these eight (position, damage,
   // heavy, kind, burst index, critical, owner, source) and fill the missing ones from their defaults as before.
   const damageFeedback=(position,damage,heavy,kind,burstIndex,critical,owner,source)=>{

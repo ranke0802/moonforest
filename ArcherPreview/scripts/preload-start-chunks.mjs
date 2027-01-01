@@ -19,9 +19,9 @@ export const START_MODULES=[
  'node_modules/@babylonjs/loaders/glTF/2.0/pbrMaterialLoadingAdapter.js','node_modules/@babylonjs/loaders/glTF/2.0/glTFLoaderAnimation.pure.js',
  // the first map and the heroine
  'src/authored-placement-runtime.js','src/asset-catalog.js','src/editable-asset-index.js','src/placement-document.js','src/map-load-lifetime.js',
- 'src/v03/v03-longsword-runtime.js','src/v03/hero-head.js','src/v03/warrior-jump-clips.js','src/v03/drop-atlas.js','src/v03/royal-cape-mesh.js',
+ 'src/v03/v03-longsword-runtime.js','src/v03/hero-head.js','src/v03/drop-atlas.js','src/v03/royal-cape-mesh.js',
  // the new Rika, one behind the other in the middle of the load until 2026-12-30, 20:05: on an address nobody had opened yet 0.7 s each (photo's cold-3), on a phone a trip to the server each
- 'src/v03/rika-new/old-skin.js','src/v03/rika-new/frame.js','src/v03/rika-new/stage.js','src/v03/rika-new/page/src/fur-cape/index.js','src/v03/warrior-jump-clip-data.js',
+ 'src/v03/rika-new/old-skin.js','src/v03/rika-new/frame.js','src/v03/rika-new/stage.js','src/v03/rika-new/page/src/fur-cape/index.js',
  // what boot.js asks for as soon as it runs
  'src/v03/data/chapter2.js','src/v03/party/stage-lab.js',
 ];
