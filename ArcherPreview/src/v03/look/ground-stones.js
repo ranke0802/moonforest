@@ -20,6 +20,7 @@ import {STONE_FRAGMENT_GLSL,STONE_VERTEX_GLSL} from './ground-stones-glsl.js';
 import {GREAT_LIST,LEVEL_OF,OLD_ROCKS,STONE_NUMBERS,VEIL_LIST,formBoxes,pickStones,rockMemory,stoneBeside,stoneLists} from './ground-stones-place.js';
 import {halves} from './ground-rocks.js';
 import {cropOn,rowsByStrip} from './kept-crop.js';
+import {groundLayOn,groundLayStats} from './ground-lay-fast.js';
 
 // how many of each list at the most, and how high in the picture a rock is when it is drawn finer: a great one of thirteen metres from forty metres on in a thousand triangles, from eighty on in three hundred
 const ROOM=Object.freeze({touch:Object.freeze([14,56,300,4,14,44,80,3]),desk:Object.freeze([24,90,420,6,24,64,80,4])}),FINE=Object.freeze({touch:Object.freeze([.26,.040,.50,.25]),desk:Object.freeze([.16,.028,.36,.18])});
@@ -73,14 +74,35 @@ export function createStones({scene,engine,camera,map,touch,light,art,site,tone,
  }
  function veil(){for(let k=0;k<old.length;k++){const {meshes}=old[k];for(let i=0;i<meshes.length;i++){const mesh=meshes[i];if(mesh.layerMask===0)continue;if(!veiled.has(mesh))veiled.set(mesh,mesh.layerMask);mesh.layerMask=0;}}}
  const unveil=()=>{for(const [mesh,mask] of veiled)if(!mesh.isDisposed?.())mesh.layerMask=mask;veiled.clear();};
- let ready=false,disposed=false,worn=false,last=[NaN,0,0,0,0,0,0];
+ let ready=false,disposed=false,worn=false,last=[NaN,0,0,0,0,0,0],wasLay=null;
+ const prevCount=new Int32Array(parts.length).fill(-1),prevBuf=new Array(parts.length).fill(null);
+ const prevStone=parts.map((_,i)=>new Float32Array(room[i]*4)),prevSize=parts.map((_,i)=>new Float32Array(room[i]*4)),prevKind=parts.map((_,i)=>new Float32Array(room[i]*4));
+ const sameArr=(a,b,n)=>{for(let k=0;k<n;k++)if(a[k]!==b[k])return false;return true;};
  const waiting=(async()=>{for(const mesh of parts){mesh.thinInstanceCount=1;await mesh.material.forceCompilationAsync(mesh,{useInstances:true}).catch(()=>{});mesh.thinInstanceCount=0;}ready=!disposed;})();
  function lay(){
+  const layFast=groundLayOn();
+  if(wasLay!==layFast){wasLay=layFast;changed=true;prevCount.fill(-1);}
   const eye=camera.globalPosition,m=camera.getViewMatrix().m,k=Math.tan(camera.fov/2),fx=-m[2],fy=-m[6],fz=-m[10];
-  if(!changed&&Math.abs(eye.x-last[0])+Math.abs(eye.y-last[1])+Math.abs(eye.z-last[2])<.30&&fx*last[3]+fy*last[4]+fz*last[5]>.9998&&Math.abs(k-last[6])<.004)return;
+  const maxMove=layFast?.45:.30,minDot=layFast?.9981:.9998;
+  if(!changed&&Math.abs(eye.x-last[0])+Math.abs(eye.y-last[1])+Math.abs(eye.z-last[2])<maxMove&&fx*last[3]+fy*last[4]+fz*last[5]>minDot&&Math.abs(k-last[6])<.004){if(layFast)groundLayStats.stoneSkips++;return;}
+  if(layFast)groundLayStats.stoneRuns++;
   memory.cut=!(Math.abs(eye.x-last[0])+Math.abs(eye.y-last[1])+Math.abs(eye.z-last[2])<4);last[0]=eye.x;last[1]=eye.y;last[2]=eye.z;last[3]=fx;last[4]=fy;last[5]=fz;last[6]=k;changed=false;
-  pickStones(stones,levels,out,eye.x,eye.y,eye.z,fx,fy,fz,m[0],m[4],m[8],m[1],m[5],m[9],k*1.03,k*1.03*engine.getAspectRatio(camera),fine,memory);
-  for(let i=0;i<parts.length;i++){const n=out.count[i],mesh=parts[i];mesh.thinInstanceCount=n;mesh.setEnabled(n>0);if(n){mesh.thinInstanceBufferUpdated('aStone');mesh.thinInstanceBufferUpdated('aSize');mesh.thinInstanceBufferUpdated('aKind');}}
+  const pad=layFast?1.09:1.03;
+  pickStones(stones,levels,out,eye.x,eye.y,eye.z,fx,fy,fz,m[0],m[4],m[8],m[1],m[5],m[9],k*pad,k*pad*engine.getAspectRatio(camera),fine,memory);
+  for(let i=0;i<parts.length;i++){
+   const n=out.count[i],mesh=parts[i];mesh.thinInstanceCount=n;mesh.setEnabled(n>0);
+   if(n){
+    const len=n*4,buf=mesh.getVertexBuffer('aStone')?.getBuffer?.()?.underlyingResource??null;
+    if(layFast&&buf&&buf===prevBuf[i]&&prevCount[i]===n&&sameArr(out.stone[i],prevStone[i],len)&&sameArr(out.size[i],prevSize[i],len)&&sameArr(out.kind[i],prevKind[i],len)){
+     groundLayStats.stoneBufSkips++;
+     continue;
+    }
+    prevCount[i]=n;prevBuf[i]=buf;prevStone[i].set(out.stone[i].subarray(0,len));prevSize[i].set(out.size[i].subarray(0,len));prevKind[i].set(out.kind[i].subarray(0,len));
+    mesh.thinInstanceBufferUpdated('aStone');mesh.thinInstanceBufferUpdated('aSize');mesh.thinInstanceBufferUpdated('aKind');
+   }else{
+    prevCount[i]=0;
+   }
+  }
  }
  return {
   waiting,parts,material,stones,levels,get ready(){return ready;},

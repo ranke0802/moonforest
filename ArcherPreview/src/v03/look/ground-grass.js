@@ -18,6 +18,7 @@ import {ROWS_OF,TILE_SIZE,tileOfBlades} from './ground-blades.js';
 import {FOUR,tussocksOf} from './ground-grow.js';
 import {LIST_GLSL,blocksAround,createPicker} from './ground-pick.js';
 import {listMesh,listPicture,stripCount} from './ground-list.js';
+import {groundLayOn,groundLayStats} from './ground-lay-fast.js';
 export {blocksAround,turnOf} from './ground-pick.js';
 
 // How rich: blades on a square (4 m2). full: metres to which all of them stand, beyond that they grow fewer and broader; even: from there on they keep their breadth and only grow fewer; end: the last ones (they sink away over
@@ -119,11 +120,14 @@ export function createMeadow({scene,engine,camera,map,touch,options,light,sun,ar
  function stretch(){const s=reach*upright;law.full=rich.full*s;law.even=rich.even*(.4+.6*s);for(let i=0;i<2;i++){law.knees[i]=rich.knees[i]*s;law.blocks[i]=rich.blocks[i]*s;}law.near=law.blocks[0];at.thin.x=law.full;at.thin.y=law.even;at.knees.x=law.knees[0];at.knees.y=law.knees[1];}
  const draw=dt=>{reach=reach<wanted?Math.min(wanted,reach+dt*.25):Math.max(wanted,reach-dt*.25);stretch();last[0]=NaN;};
  let gone=false,ready=false,last=[NaN,0,0,0,0,0,0],stamp=-1;
- const how={cold:0,cut:0,grows:true,wholeSquares:false};let was=null;
+ const how={cold:0,cut:0,grows:true,wholeSquares:false};let was=null,wasLay=null;
  function lay(){
-  strips.step();if(was!==tufts){was=tufts;last[0]=NaN;}
+  const layFast=groundLayOn();
+  strips.step();if(was!==tufts||wasLay!==layFast){was=tufts;wasLay=layFast;last[0]=NaN;}
   const eye=camera.globalPosition,m=camera.getViewMatrix().m,k=Math.tan(camera.fov/2);
-  if(Math.abs(eye.x-last[0])+Math.abs(eye.y-last[1])+Math.abs(eye.z-last[2])<.44&&-m[2]*last[3]-m[6]*last[4]-m[10]*last[5]>.99939&&Math.abs(k-last[6])<.004)return;
+  const minDot=layFast?.99900:.99939;
+  if(Math.abs(eye.x-last[0])+Math.abs(eye.y-last[1])+Math.abs(eye.z-last[2])<.44&&-m[2]*last[3]-m[6]*last[4]-m[10]*last[5]>minDot&&Math.abs(k-last[6])<.004){if(layFast)groundLayStats.grassSkips++;return;}
+  if(layFast)groundLayStats.grassRuns++;
   last[0]=eye.x;last[1]=eye.y;last[2]=eye.z;last[3]=-m[2];last[4]=-m[6];last[5]=-m[10];last[6]=k;
   at.thin.w=2*k/engine.getRenderHeight();
   // (what grows is reckoned with the whole noise of the ground: while the author's switch for it is moving, all is sent)

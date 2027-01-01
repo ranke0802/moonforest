@@ -20,6 +20,7 @@ import {BED,NUMBERS,PATCH,SEASONS,STEMS,growBed} from './ground-flowers.js';
 import {createGrowth} from './ground-grow.js';
 import {NOTHING,ROW,listMesh,listPicture,makeLists,stripCount} from './ground-list.js';
 import {box,inStrips,seen,sides} from './ground-pick.js';
+import {groundLayOn,groundLayStats} from './ground-lay-fast.js';
 
 // from: where the six corners and where the dots begin; end: the last dots (they have faded into the meadow before). Drawn in with the grass when the phone lies (ground-grass.js: law). room: rows of the list for each
 let tufts=true;followFast('tufts',value=>{tufts=value;});   // (the switch itself: ground-grass.js)
@@ -65,20 +66,24 @@ export function createBloom({scene,engine,camera,touch,light,sun,options,season,
  }
  const reach=Math.ceil(end/BED)+1,squares=[];for(let a=-reach;a<=reach;a++)for(let b=-reach;b<=reach;b++)if(Math.hypot(a,b)*BED<end+BED)squares.push([a,b]);squares.sort((p,q)=>Math.hypot(...p)-Math.hypot(...q));
  const order=new Int16Array(squares.length*2);squares.forEach(([a,b],i)=>{order[i*2]=a;order[i*2+1]=b;});
- let ready=false,gone=false,last=[NaN,0,0,0,0,0,0],stamp=-1,was=null;
+ let ready=false,gone=false,last=[NaN,0,0,0,0,0,0],stamp=-1,was=null,wasLay=null;
  const waiting=(async()=>{for(const part of parts){part.mesh.thinInstanceCount=1;await material.forceCompilationAsync(part.mesh,{useInstances:true}).catch(()=>{});part.mesh.thinInstanceCount=0;}ready=!gone;})();
  function lay(){
+  const layFast=groundLayOn();
   const eye=camera.globalPosition,m=camera.getViewMatrix().m,fx=-m[2],fy=-m[6],fz=-m[10],k=Math.tan(camera.fov/2),view=k*engine.getAspectRatio(camera);
-  strips.step();if(was!==tufts){was=tufts;last[0]=NaN;}
-  if(Math.abs(eye.x-last[0])+Math.abs(eye.y-last[1])+Math.abs(eye.z-last[2])<.26&&fx*last[3]+fy*last[4]+fz*last[5]>.9998&&Math.abs(k-last[6])<.004)return;
+  strips.step();if(was!==tufts||wasLay!==layFast){was=tufts;wasLay=layFast;last[0]=NaN;}
+  const maxMove=layFast?.42:.26,minDot=layFast?.9979:.9998;
+  if(Math.abs(eye.x-last[0])+Math.abs(eye.y-last[1])+Math.abs(eye.z-last[2])<maxMove&&fx*last[3]+fy*last[4]+fz*last[5]>minDot&&Math.abs(k-last[6])<.004){if(layFast)groundLayStats.bloomSkips++;return;}
+  if(layFast)groundLayStats.bloomRuns++;
   last[0]=eye.x;last[1]=eye.y;last[2]=eye.z;last[3]=fx;last[4]=fy;last[5]=fz;last[6]=k;thin.w=2*k/engine.getRenderHeight();
-  const cx=Math.floor((eye.x+site.half)/BED),cz=Math.floor((eye.z+site.half)/BED),sideRoom=1.9*Math.sqrt(1+view*view),topRoom=2.1*Math.sqrt(1+k*k),hold=site.hold,rowOf=hold.n,drawn=law?Math.min(1,law.knees[1]/law.whole):1,last_=end*(.45+.55*drawn),cut=strips.cut;for(const l of lists.lists)l.n=0;material.setFloat('lgFar_',last_);left=AT_ONCE;waits=false;
+  const cx=Math.floor((eye.x+site.half)/BED),cz=Math.floor((eye.z+site.half)/BED),sideNorm=Math.sqrt(1+view*view),topNorm=Math.sqrt(1+k*k),sideRoom=1.9*sideNorm,topRoom=2.1*topNorm,sideSlope=layFast?view+.072*sideNorm:view,topSlope=layFast?k+.072*topNorm:k,hold=site.hold,rowOf=hold.n,drawn=law?Math.min(1,law.knees[1]/law.whole):1,last_=end*(.45+.55*drawn),maxD2=(last_+1.41)*(last_+1.41),cut=strips.cut;for(const l of lists.lists)l.n=0;material.setFloat('lgFar_',last_);left=AT_ONCE;waits=false;
   for(let i=0;i<4;i++)if(shares[i]!==share[i]){shares.set(share);stand.fill(-1);break;}if(cut)sides(camera.getViewMatrix().multiplyToRef(camera.getProjectionMatrix(),clip).m,cut);
   for(let i=0;i<order.length;i+=2){
    const c=cx+order[i],r=cz+order[i+1];if(c<0||r<0||c>=wide||r>=wide)continue;const id=(r*wide+c)*4;if(!(table[id]|table[id+1]|table[id+2]|table[id+3]))continue;
-   const x=(c+.5)*BED-site.half,z=(r+.5)*BED-site.half,gx=Math.min(rowOf-1,Math.round((x+hold.size/2)/hold.size*(rowOf-1))),gz=Math.min(rowOf-1,Math.round((hold.size/2-z)/hold.size*(rowOf-1))),dx=x-eye.x,dy=hold.data[(gz*rowOf+gx)*4]+.3-eye.y,dz=z-eye.z,ahead=dx*fx+dy*fy+dz*fz;
-   if(ahead<-1.5||Math.abs(dx*m[0]+dy*m[4]+dz*m[8])>ahead*view+sideRoom||Math.abs(dx*m[1]+dy*m[5]+dz*m[9])>ahead*k+topRoom)continue;
-   const d=Math.sqrt(dx*dx+dz*dz)-1.41;if(d>last_)break;const into=lists.lists[d<from[0]*drawn?0:d<from[1]*drawn?1:2];if(cut){box(x,dy+eye.y,z,1.2,1,d+1.41);seen();}
+   const x=(c+.5)*BED-site.half,z=(r+.5)*BED-site.half,dx=x-eye.x,dz=z-eye.z,d2=dx*dx+dz*dz;if(d2>maxD2)break;
+   const gx=Math.min(rowOf-1,Math.round((x+hold.size/2)/hold.size*(rowOf-1))),gz=Math.min(rowOf-1,Math.round((hold.size/2-z)/hold.size*(rowOf-1))),dy=hold.data[(gz*rowOf+gx)*4]+.3-eye.y,ahead=dx*fx+dy*fy+dz*fz;
+   if(ahead<-1.5||Math.abs(dx*m[0]+dy*m[4]+dz*m[8])>ahead*sideSlope+sideRoom||Math.abs(dx*m[1]+dy*m[5]+dz*m[9])>ahead*topSlope+topRoom)continue;
+   const d=Math.sqrt(d2)-1.41;const into=lists.lists[d<from[0]*drawn?0:d<from[1]*drawn?1:2];if(cut){box(x,dy+eye.y,z,1.2,1,d+1.41);seen();}
    for(let sort=0;sort<4;sort++){
     if(!table[id+sort]||share[sort]<=.01)continue;let bits=standing(c,r,sort,id);const word=c|r<<8|sort<<16,strip_=cut?inStrips():ALL_STRIPS;
     for(let i=0;bits!==0&&into.n<into.room;i++,bits>>>=1)if(bits&1){into.side[into.n]=strip_;into.numbers[into.at+into.n++]=word|i<<18;}

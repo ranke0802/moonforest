@@ -77,12 +77,12 @@ export function createPicker({table,tile,site,noise,from=[0,0],rooms}){
   /** m: the picture's sixteen numbers (world to clip, Babylon's order); eye; law: {count, full, even, end, knees, near}; cold: how much winter has taken (0..1); cut: strips; grows: whether what grows may be asked (the surface's noise is drawn in full). */
   pick(m,eye,law,{cold=0,cut=0,grows=true,wholeSquares=false}={}){
    for(const l of lists)l.n=0;sides(m,cut);left=AT_ONCE;waits=false;full=law.full;even=law.even;evens=(full/even)**2*even*sqrt(even);
-   const [tall,middle,one]=lists,[L0,L1,L2]=table.levels,n=table.n,use=growth!==null&&grows&&!wholeSquares,ex=eye.x,ey=eye.z,x0=from[0]-half,z0=from[1]-half,{end,knees,near,around}=law,stands=law.count,less=1-.36*cold,bx=floor((ex-x0)/(TILE_SIZE*4)),bz=floor((ey-z0)/(TILE_SIZE*4)),near2=full*full;
+   const [tall,middle,one]=lists,[L0,L1,L2]=table.levels,n=table.n,use=growth!==null&&grows&&!wholeSquares,ex=eye.x,ey=eye.z,x0=from[0]-half,z0=from[1]-half,{end,knees,near,around}=law,stands=law.count,less=1-.36*cold,bx=floor((ex-x0)/(TILE_SIZE*4)),bz=floor((ey-z0)/(TILE_SIZE*4)),near2=full*full,end2L2=(end+5.7)*(end+5.7),end2L1=(end+2.83)*(end+2.83);
    for(let i=0;i<around.length;i+=2){
     const cb=bx+around[i],rb=bz+around[i+1];if(cb<0||rb<0||cb>=L2.n||rb>=L2.n)continue;const block=rb*L2.n+cb;if(L2.grow[block]<16)continue;
-    const mx=(cb+.5)*TILE_SIZE*4+x0-ex,mz=(rb+.5)*TILE_SIZE*4+z0-ey,far=sqrt(mx*mx+mz*mz);if(far-5.7>end)continue;box(mx+ex,L2.high[block]+.35,mz+ey,4.6,L2.rise[block]+.5,far);const inside=seen();if(inside===0)continue;
+    const mx=(cb+.5)*TILE_SIZE*4+x0-ex,mz=(rb+.5)*TILE_SIZE*4+z0-ey,far2_=mx*mx+mz*mz;if(far2_>end2L2)continue;const far=sqrt(far2_);box(mx+ex,L2.high[block]+.35,mz+ey,4.6,L2.rise[block]+.5,far);const inside=seen();if(inside===0)continue;
     for(let f=0;f<4;f++){
-     const c4=cb*2+(f&1),r4=rb*2+(f>>1),four=r4*L1.n+c4;if(L1.grow[four]<16)continue;const hx=(c4+.5)*TILE_SIZE*2+x0-ex,hz=(r4+.5)*TILE_SIZE*2+z0-ey,h=sqrt(hx*hx+hz*hz);if(h-2.83>end)continue;
+     const c4=cb*2+(f&1),r4=rb*2+(f>>1),four=r4*L1.n+c4;if(L1.grow[four]<16)continue;const hx=(c4+.5)*TILE_SIZE*2+x0-ex,hz=(r4+.5)*TILE_SIZE*2+z0-ey,h2_=hx*hx+hz*hz;if(h2_>end2L1)continue;const h=sqrt(h2_);
      // Four squares together where none of them is near.
      if(h-2.83>=near){
       if(inside===1||cuts!==0){box(hx+ex,L1.high[four]+.35,hz+ey,2.6,L1.rise[four]+.5,h);if(seen()===0)continue;}
