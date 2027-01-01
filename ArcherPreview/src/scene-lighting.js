@@ -1,10 +1,21 @@
 import { MaterialPluginBase, ShadowGenerator, Vector3 } from '@babylonjs/core';
+import {fastSwitch} from './fast-switch.js';
 import {fadeWord,installVillageShadowFade,prepareShadowFade,shadowFadeAttribute} from './village-shadow-fade.js';
 import {installStaticShadowCache,releaseCachedRenderLists,staticShadowCasters} from './static-shadow-cache.js';
 import {SHADOW_LOD_CAMERA,selectShadowLod} from './shadow-lod.js';
 import {CasterTable,casterTableOn,MOVES,NOWHERE,STANDS,STANDS_HIDDEN} from './shadow-caster-table.js';
 import {MOVERS} from './shadow-sight.js';
 import {joinCarried} from './v03/one-shade.js';
+
+// Structural Reform 1 (2027-01-02): strict static/dynamic shadow cache split.
+// Drops disabled/hidden dynamic casters (e.g. hidden legacy warrior meshes) before
+// shadow submission, quantizes the directional light depth axis coarsely (12m) with
+// texel-aligned hysteresis on the light plane to avoid redundant full static redraws,
+// and widens StillCasters absorption while preserving identical shadow visuals.
+// Off: ?fast-shadowsplit=0 (or ?fast=0).
+let shadowSplit=fastSwitch('shadowsplit',value=>{shadowSplit=value;});
+export const shadowSplitOn=()=>shadowSplit;
+export function setShadowSplit(value){shadowSplit=!!value;}
 
 // Painted character maps are emissive to retain their authored colors. Reuse the
 // existing PBR normals and shadow result instead of adding another render pass.
@@ -82,6 +93,7 @@ export function installShadowCasterCulling(shadows,lighting){
       const actorRange=lighting.actorShadowRange??ACTOR_SHADOW_RANGE;
       for(let i=0;i<length;i++){
         const mesh=list[i];if(!mesh||isOutlineCaster(mesh))continue;
+        if(shadowSplit&&!staticShadowCasters.has(mesh)&&(!mesh.isEnabled()||!mesh.isVisible))continue;
         const sphere=mesh.getBoundingInfo?.()?.boundingSphere;
         if(sphere){
           const center=sphere.centerWorld;
@@ -104,7 +116,7 @@ export function installShadowCasterCulling(shadows,lighting){
     for(let i=0;i<casters.length;i++){
       const mesh=casters[i];
       if(staticShadowCasters.has(mesh)&&(mesh.instancedBuffers?.[shadowFadeAttribute]??1)>=.999&&(lighting.staticShadows?.readyFor?.(mesh)??true)){if(mesh.isEnabled()&&mesh.isVisible)statics[still++]=mesh;}
-      else dynamics[moving++]=mesh;
+      else if(!shadowSplit||(mesh.isEnabled()&&mesh.isVisible))dynamics[moving++]=mesh;
     }
     statics.length=still;dynamics.length=moving;
     return lists;
@@ -119,6 +131,7 @@ export function installShadowCasterCulling(shadows,lighting){
       if(mesh.skeleton&&(actorRange<=0||Math.sqrt(ox*ox+oy*oy+oz*oz)-radius>actorRange))return NOWHERE;
     }else if(mesh.skeleton&&actorRange<=0)return NOWHERE;
     if(staticShadowCasters.has(mesh)&&(mesh.instancedBuffers?.[shadowFadeAttribute]??1)>=.999&&(lighting.staticShadows?.readyFor?.(mesh)??true))return mesh.isEnabled()&&mesh.isVisible?STANDS:STANDS_HIDDEN;
+    if(shadowSplit&&(!mesh.isEnabled()||!mesh.isVisible))return NOWHERE;
     return MOVES;
   };
   const table=new CasterTable({ask,outline:isOutlineCaster,still:mesh=>staticShadowCasters.has(mesh),fade:shadowFadeAttribute,word:fadeWord});let tableFrame=-1;
@@ -158,6 +171,7 @@ export class SceneLighting {
     this.focus = Vector3.Zero();
     this.requestedFocus=Vector3.Zero();this.shadowForward=Vector3.Zero();this.shadowRight=Vector3.Zero();this.shadowUp=Vector3.Zero();this.worldUp=Vector3.Up();
     this.followBasis=new Float64Array(12);this.followBasis[0]=NaN;
+    this.followPlane=[NaN,NaN,NaN];
     this.receivers = new Set();
     this.painted = new WeakSet();
     this.registeredMaterials = new WeakSet();
@@ -306,11 +320,26 @@ export class SceneLighting {
       const basis=this.followBasis;syncLightBasis(kd,basis,false);
       const fx=basis[3],fy=basis[4],fz=basis[5],rx=basis[6],ry=basis[7],rz=basis[8],ux=basis[9],uy=basis[10],uz=basis[11];
       // A whole number of texels per step keeps edges still; with the static
-      // shadow cache a ~3 m step reduces static depth redraws while running or
-      // galloping without clipping the frustum edge.
-      const texel=this.key.shadowFrustumSize/this.shadows.getShadowMap().getSize().width,step=this.staticShadows?Math.max(1,Math.round(3/texel))*texel:texel;
-      const u=Math.round((posX*rx+posY*ry+posZ*rz)/step)*step,v=Math.round((posX*ux+posY*uy+posZ*uz)/step)*step;
-      const fd=posX*fx+posY*fy+posZ*fz,d=this.staticShadows?Math.round(fd/step)*step:fd;
+      // shadow cache a ~3 m step (or ~4.5 m with hysteresis + 12 m light-axis
+      // depth quantization under shadowSplit) reduces static depth redraws
+      // while running or galloping without clipping the frustum edge.
+      const texel=this.key.shadowFrustumSize/this.shadows.getShadowMap().getSize().width;
+      const rawU=posX*rx+posY*ry+posZ*rz,rawV=posX*ux+posY*uy+posZ*uz,fd=posX*fx+posY*fy+posZ*fz;
+      let u,v,d;
+      if(this.staticShadows&&shadowSplit){
+        const step=Math.max(1,Math.round(4.5/texel))*texel;
+        const dStep=Math.max(step,Math.round(12/texel))*texel;
+        const prev=this.followPlane,hyst=step*.65,dHyst=dStep*.65;
+        u=force||!Number.isFinite(prev[0])||Math.abs(rawU-prev[0])>=hyst?Math.round(rawU/step)*step:prev[0];
+        v=force||!Number.isFinite(prev[1])||Math.abs(rawV-prev[1])>=hyst?Math.round(rawV/step)*step:prev[1];
+        d=force||!Number.isFinite(prev[2])||Math.abs(fd-prev[2])>=dHyst?Math.round(fd/dStep)*dStep:prev[2];
+        prev[0]=u;prev[1]=v;prev[2]=d;
+      }else{
+        const step=this.staticShadows?Math.max(1,Math.round(3/texel))*texel:texel;
+        u=Math.round(rawU/step)*step;v=Math.round(rawV/step)*step;
+        d=this.staticShadows?Math.round(fd/step)*step:fd;
+        this.followPlane[0]=u;this.followPlane[1]=v;this.followPlane[2]=d;
+      }
       x=rx*u+ux*v+fx*d;y=ry*u+uy*v+fy*d;z=rz*u+uz*v+fz*d;
     }
     const focus=this.focus;

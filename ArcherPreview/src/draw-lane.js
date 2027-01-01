@@ -23,6 +23,8 @@ import {RUNS} from './ground-squares.js';
 import {strip} from './v03/look/kept-strip.js';
 import {later} from './same-shape.js';
 
+let shadowSplitGate=fastSwitch('shadowsplit',value=>{shadowSplitGate=value;});
+
 // A short way for a draw that is like the last one.
 //
 // Babylon binds every part of every mesh from nothing on every frame: it asks sixty values of a material by name, compares them with what
@@ -1032,7 +1034,9 @@ function gather(renderer,scene,list,movers){
   const mesh=list[i];
   if(at!==null&&ball[4*at[i]+3]>=0){const k=4*at[i];if(looking&&beyond(ball[k],ball[k+1],ball[k+2],ball[k+3]+room)){laneCounts.unseen++;continue;}}
   else{
-   if(!mesh||mesh.isBlocked)continue;if(looking&&unseen(mesh)){laneCounts.unseen++;continue;}
+   if(!mesh||mesh.isBlocked)continue;
+   if(shadowSplitGate&&(!mesh.isEnabled()||!mesh.isVisible))continue;
+   if(looking&&unseen(mesh)){laneCounts.unseen++;continue;}
    if(movers!==null&&!movers.asks(mesh))continue;
   }
   stands(renderer,scene,mesh);
