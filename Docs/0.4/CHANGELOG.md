@@ -4,6 +4,27 @@
 주소: `moonforest-0.4.html`(0.3은 `moonforest-0.3.html`). 저장은 `moonforest-0.4` 공간을 쓰고, 0.3 기록은 처음 한 번만 복사한다(0.3 기록은 그대로).
 공용 `src`의 0.4 동작은 `src/v03/edition.js` 분기 뒤에 둔다.
 
+## 2027-01-01: 구조 개선 5·6·2(2단계), 리카 케이프 실루엣, 60fps 하한선 및 겨울·밤 무손실 최적화
+
+- **프레임 간격 평활화(`render-policy.js`, `main.js`, 끄기 `?fast-pacesmooth=0`)**: 노이즈가 섞인 주사율 추정치 스냅, 짧은 스킵 대기 지터 제거, LTPO 하향 안정화(8연속 가벼운 간격), `?bench` 활성 상한 반영.
+- **리카 정지 호흡 천 자연화(`v03/rika-cloth-fast.js`, `tests/v04-rikacloth.test.js`)**: 정지 중에도 호흡이 있는 동안 망토·치마·끈이 굳어 보이지 않게 `<0.3mm` 완전 정지 구간만 생략.
+- **항목 5 — 드로우콜·GPU 상태 전환 통합(`v03/draw-merge-fast.js`, `draw-lane.js`, `village-outlines.js`, `tests/v04-drawmerge.test.js`, 끄기 `?fast-drawmerge=0`)**: 동일 재질·상태의 정적 배경 드로우콜과 셰이더/텍스처 전환을 무손실로 통합.
+- **항목 6 — 단일 월드 배경·오라 정리(`v03/single-world-fast.js`, `tests/v04-singleworld.test.js`, 끄기 `?fast-singleworld=0`)**: 중복 월드 갱신과 불필요한 오라/배경 상태 작업을 단일 경로로 정리.
+- **항목 2(2단계) — 네이티브 새 리카 전환(`v03/native-rika-fast.js`, `tests/v04-nativerika.test.js`, 끄기 `?fast-nativerika=0`)**: 옛 전사 골격 중복 갱신을 우회하고 네이티브 새 리카 경로로 직접 구동.
+- **리카 모피 케이프 실루엣 개선(`v03/rika-new/page/src/fur-cape/{body,hang,cloth}.js`, `tests/v04-rika-cape-silhouette.test.js`)**: `cape-preview`(`f38ba7a6`) 병합 후 털 깃 아래 어깨 곡선 밀착(`shoulderW 0.373~0.385m`)·중력 자연 낙하(`lowerW 0.469~0.481m`)로 보강하고, `cloth.isQuiet()`가 감속 정착 중 조기 휴면해 멈춤 직후 부푼 채 굳지 않도록 수정(보행·질주·멈춤·발도·공격·승마 관통 검증).
+- **60fps 하한선 적용(`v03/thermal-guard.js`, `render-policy.js`, `main.js`, `tests/v03-thermal-guard.test.js`, `tests/v04-frame-pace.test.js`)**: `auto0~auto2d`·`cool` 및 휴면 제한의 모든 45fps 상한을 제거하고 60fps 하한 기준으로 전환(해상도 자동 단계는 `125% → 100%` 유지, 화질 하향 없음).
+- **겨울·밤 무손실 최적화(`v03/look/{ground-snow-glsl,sky-glsl,ground-cache-glsl,ground-cover}.js`, `village-toon.js`, `tests/v04-winternight.test.js`, 끄기 `?fast-winternight=0`)**:
+  - `lkSnowOn`→`lkSnowLit` 미세 노이즈(`lkTile`)·거리 계산 재사용 및 48m 밖 `roll` 텍스처 조회 생략.
+  - `lkThrough` 겨울 침엽/활엽 미사용 분기 및 여름 원거리 `faint` 조회 생략, `VillageToonShade` 수직 벽(`lkN.y < 0.20`)·높은 지붕(`lkHigh >= 0.999`)의 `lkShade` 조회 제거.
+  - `ground-cache-glsl` `lkSnowMuch()`·태양 방위 정점 호이스팅, 40m 밖 `nC`·완전 설원(`buried`) 불필요 법선/낙엽 연산 및 평탄 설원 중복 정규화 생략.
+  - `createGroundTone`이 야간(`22:30`) 정지 중 `fireflyLight[3]`의 완만한 호흡(`0.22Hz`)만으로 매 프레임 `!quiet`를 걸지 않게 보정해 야간 정지 `ground.calm` 절감을 복구(이동·동굴 전환 시 즉시 기동).
+- **안정본 복구 지점 유지**: 크로마 어워즈 제출용 안정본 태그 `chroma-awards-stable-507c118a`(`507c118a`)는 그대로 보존한다.
+
+## 2027-01-01: 크로마 어워즈 제출용 안정본 고정 (`507c118a`)
+
+- **공개 안정본 태그**: `chroma-awards-stable-507c118a` → `origin/archer` `507c118aaefea49e3e3fc7a79b3fd86929f7fb53` (`story`/`origin/try` `fe6b2da3` 병합, CI 11/11 통과, S23 실측 마을 공전 평균 `44.9 fps`·0.1초 초과 멈춤 `0회`·`sceneMs 11.8 ms`).
+- 이후 대규모 구조 변경(프레임 간격 안정화, 항목 5·6·2-2단계)은 `try` 브랜치에서만 검증하고, 작가 승인 전 `archer` 공개본을 건드리지 않는다.
+
 ## 2027-01-01: 구조 개선 1~4번(직행 경로 타일 안정화·리카 천·뼈 텍스처·지면 업로드) 및 시험 안정화
 
 - **`v04-cave-ride` 간헐 실패 수정(`tests/v04-cave-ride.test.js`)**: Babylon `Observable._deferUnregister` 비동기 정리 타이머가 종료 시점과 겹쳐 간헐 실패하던 레이스를 결정적으로 플러시하도록 고쳤다(검사 항목·한도 유지, 20/20 통과).

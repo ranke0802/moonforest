@@ -13,6 +13,7 @@ import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {CHARACTER_STYLE_DEFAULTS} from '../../../../../character-style-settings.js';
 import {INK_FADE} from '../../../../../character-ink-shaders.js';
 import {inkStrength} from '../../../../../ink-tone.js';
+import {drawMergeCounts,drawMergeOn} from '../../../../draw-merge-fast.js';
 import {FUR_PLACE} from './fur-paint.js';
 export const INK=Object.freeze({share:1.15,rim:1.05,// widths of ink and rim, in lines of hers
  fold:.0055,out:.050,edge:.0016,// how far behind the cloth (m): a fold must hang so far before the next for its light line; the ink stays round the whole; at the cut edges both lie close to it
@@ -62,11 +63,18 @@ export function createInk({scene,node,black,fur,hare,chain,trim,sheet,own=null,p
  const F=trim.fur,tufts=new Mesh('rika-cape-fur-ink',scene);for(const k of ['position','mark','soft'])tufts.setVerticesBuffer(fur.getVertexBuffer(k));tufts.setVerticesBuffer(new VertexBuffer(E,F.O,'edge',false,false,3));tufts.setIndices(F.I.slice(F.roll));dress(tufts,'rika-cape-fur-ink',FUR_VS,ONE_FS,['position','mark','soft','edge'],['ring','sway']);
  const moon=dress(again('rika-cape-hare-ink',hare),'rika-cape-hare-ink',HARE_VS,ONE_FS,['position','normal'],['seat','own']),links=dress(again('rika-cape-chain-ink',chain),'rika-cape-chain-ink',CHAIN_VS,ONE_FS,['position','normal','mark'],['pixel','own']);
  const B=createBorder(sheet,sheet.from),hem=new Mesh('rika-cape-edge-ink',scene),data=new VertexBuffer(E,B.D,'position',true,false,B.stride,false,0,3);B.follow();hem.setVerticesBuffer(data);for(const [k,o] of [['normal',3],['along',6],['inner',9]])hem.setVerticesBuffer(new VertexBuffer(E,data._buffer,k,true,false,B.stride,false,o,3));hem.setVerticesBuffer(new VertexBuffer(E,B.side,'side',false,false,2));hem.setIndices(B.I);dress(hem,'rika-cape-edge-ink',EDGE_VS,EDGE_FS,['position','normal','along','inner','side'],[]);
- const meshes=[cloth,hem,tufts,moon,links],frame=new Vector4(),wide=new Vector4(),c3=a=>new Color3(...a),hers=own?.metadata?.outlineTint??c3(INK.hers);
+ const meshes=[cloth,hem,tufts,moon,links],baseMeshes=[cloth,hem,tufts],frame=new Vector4(),wide=new Vector4(),c3=a=>new Color3(...a),hers=own?.metadata?.outlineTint??c3(INK.hers);
  for(const [q,t,z] of [[cloth,c3(INK.tone),INK.cloth],[hem,c3(INK.tone),INK.cloth],[tufts,c3(INK.fur),INK.furFar],[moon,hers,INK.hers],[links,hers,INK.hers]]){q.material.setColor3('tone',t);q.material.setColor3('far',c3(z));}
- moon.material.setFloat('own',metal[0]-.0016);links.material.setFloat('own',metal[1]-.0012);let shown=true;
+ moon.material.setFloat('own',metal[0]-.0016);links.material.setFloat('own',metal[1]-.0012);let shown=true,detailShown=true;
  // follow: the cloth has moved; look: before each picture. seat: where the brooch sits (a matrix), its last row is the place the distance is taken from
- return {meshes,border:B,follow(){B.follow();data.updateDirectly(B.D,0);},look({eye,nape,pixel,seat,most=.060}){const m=seat.m,p=node.position,near=Math.hypot(m[12]+p.x-eye.x,m[13]+p.y-eye.y,m[14]+p.z-eye.z)<INK.none+.8;if(near!==shown){shown=near;for(const q of meshes)q.setEnabled(near);}if(!near)return;
+ return {meshes,border:B,follow(){B.follow();data.updateDirectly(B.D,0);},look({eye,nape,pixel,seat,most=.060}){const m=seat.m,p=node.position,dist=Math.hypot(m[12]+p.x-eye.x,m[13]+p.y-eye.y,m[14]+p.z-eye.z),near=dist<INK.none+.8;
+  // Brooch & chain ink collapse to 0px offset (close(c)===0) behind opaque metal when (dist-0.25)*pixel >= 0.00285.
+  const detail=near&&(!drawMergeOn()||(dist-.25)*pixel<.00285);
+  if(near!==shown){shown=near;for(const q of baseMeshes)q.setEnabled(near);}
+  if(detail!==detailShown){detailShown=detail;moon.setEnabled(detail);links.setEnabled(detail);}
+  if(!near)return;
   const s=E.getHardwareScalingLevel?.()||1;frame.copyFromFloats(2/E.getRenderWidth(),2/E.getRenderHeight(),0,0);wide.copyFromFloats((scene.metadata?.characterStyleSettings?.player?.outlineWidth??CHARACTER_STYLE_DEFAULTS.player.outlineWidth)/s,INK_FADE.hullMetres,INK_FADE.hullFloor,inkStrength());
-  for(const q of meshes){const t=q.material;paint?.bind(t,joint);t.setVector3('eyeAt',eye);t.setVector4('frame',frame);t.setVector4('wide',wide);t.setVector3('nape',nape);t.setFloat('pullMost',most);}
-  tufts.material.setArray4('ring',trim.ring);tufts.material.setArray4('sway',trim.sway);links.material.setFloat('pixel',pixel);moon.material.setMatrix('seat',seat);}};}
+  for(const q of detail?meshes:baseMeshes){const t=q.material;paint?.bind(t,joint);t.setVector3('eyeAt',eye);t.setVector4('frame',frame);t.setVector4('wide',wide);t.setVector3('nape',nape);t.setFloat('pullMost',most);}
+  tufts.material.setArray4('ring',trim.ring);tufts.material.setArray4('sway',trim.sway);
+  if(detail){links.material.setFloat('pixel',pixel);moon.material.setMatrix('seat',seat);}
+  else if(drawMergeOn())drawMergeCounts.capeInkSkipped+=2;}};}

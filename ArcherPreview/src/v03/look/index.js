@@ -82,7 +82,11 @@ export function createLook({scene,engine,camera,map,touch=false,quality='high',p
  // The whole look taken off and put on again while one stands there ("지금 게임 / 새 풍경"): a part that can hide itself (show(on)) stays as it is, so that this takes no longer than a frame; the others go and are made anew.
  function flip(on){
   wear(on);
-  if(!on){for(let i=live.length-1;i>=0;i--){const row=live[i];try{if(row.part.show){row.part.show(false);row.hidden=true;}else{live.splice(i,1);row.part.dispose?.();}}catch(error){say(row.name,'hide',error);}}return;}
+  if(map.villageVisibility)map.villageVisibility.shadowTimer=0;
+  if(!on){
+   map.restoreLegacyOcclusion?.();map.restoreLegacyOutlines?.();
+   for(let i=live.length-1;i>=0;i--){const row=live[i];try{if(row.part.show){row.part.show(false);row.hidden=true;}else{live.splice(i,1);row.part.dispose?.();}}catch(error){say(row.name,'hide',error);}}return;
+  }
   turn();light.update(0);const kept=live;live=[];
   for(const maker of parts){if(!fits(maker))continue;const row=kept.find(r=>r.name===maker.name);if(!row){make(maker);continue;}live.push(row);try{row.hidden=false;row.part.show(true);}catch(error){say(row.name,'show',error);}}
  }

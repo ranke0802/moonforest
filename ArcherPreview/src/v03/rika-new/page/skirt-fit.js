@@ -218,8 +218,9 @@ export function createSkirtFit({nodes,bones,measured,legs,unit=1,spec=FIT}){
     const an=anchor??(nodes.body?.anchor??null),ap=an&&an.isEnabled()?an.getAbsolutePosition():null;
     const ax=ap?ap.x:0,ay=ap?ap.y:0,az=ap?ap.z:0;
     const dA=Math.max(Math.abs(ax-lastPose[67]),Math.abs(ay-lastPose[68]),Math.abs(az-lastPose[69]));if(dA>diff)diff=dA;
-    const settled=Math.abs(sx)<.04&&Math.abs(sz)<.04&&Math.abs(fell)<.04&&skirtStepDelta<.0025;
-    if(diff<.006&&settled&&skirtAcc+seconds<.085){
+    const settled=Math.abs(sx)<.01&&Math.abs(sz)<.01&&Math.abs(fell)<.01&&skirtStepDelta<.0003;
+    // Only skip when pose & strips are sub-pixel frozen (<0.3mm); live idle breathing updates at full frame rate with zero stepping.
+    if(diff<.0003&&settled&&skirtAcc+seconds<.05){
      skirtAcc+=seconds;rikaClothStats.skirtSkips++;
      wrap?.off();writeStrips();return;
     }

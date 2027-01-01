@@ -1442,6 +1442,7 @@ export function setupV03(api){
   // then (uploads keep moving) so the ambush wolf's preparation and the
   // prologue's own animation get the frame time.
   prepareGreatAttack,greatAttackFrame,resetGreatAttackFx,prepareHitMarks,
+  rebindPlayerAuras(){if(starfallAura)starfallAura.bind(api.getPlayer?.()??null);},
   get bossSkillVfx(){return bossSkillVfx;},
   // A blow is on its way and shown (foresight-fx.js).
   get warningUp(){return (foresight?.live??0)>0;},
@@ -1513,6 +1514,7 @@ export function setupV03(api){
   get covered(){return state.screen==='boot'||state.screen==='title'&&!state.revealed;},
   // Scripted cutscenes, dialogue boxes and active benchmark sweeps carry non-representative costs; the frame guard pauses sampling.
   get staged(){return !!(story.sceneActive||story.cutActive||story.dialogueOpen||state.benchActive);},
+  get benchActive(){return !!state.benchActive;},
   get stageHidden(){return (state.screen==='opening'||state.screen==='resume')&&opening.covering;},
   // The title's curtain is drawn and the two are not on the road yet: nobody sees the world, and drawing it took 4.3 of the 9.7 seconds of work they were
   // waiting for (profile 2026-12-26). main.js draws one frame of four then.

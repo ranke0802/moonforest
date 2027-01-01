@@ -44,7 +44,7 @@ export function createRewardCelebration({doc,mount,reduced=reducedMotion,playCue
    fx?.dispose();fx=null;fxScene=scene??null;
    if(scene&&!scene.isDisposed&&scene.getEngine)try{fx=createFx({scene});}catch(error){console.warn('[MoonForest 0.4] level-up light unavailable',error);}
   }
-  if(fx&&player!==fx.root)fx.bind(player);
+  if(fx&&(player!==fx.root||(player&&fx.needsRebind?.(player))))fx.bind(player);
  }
  function endLevel(){current=null;hud.hideLevel();fx?.stop();}
  function startLevel(){

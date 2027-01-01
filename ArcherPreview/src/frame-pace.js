@@ -1,4 +1,4 @@
-import {fastOn} from './fast-switch.js';
+import {fastOn,fastSwitch} from './fast-switch.js';
 
 // When the next picture is due.
 //
@@ -20,14 +20,19 @@ import {fastOn} from './fast-switch.js';
 const RATES=[240,165,144,120,100,90,75,72,60,50,48,40,30,24];
 // Refreshes looked at; how many of the shortest gaps are not trusted; the part of a refresh by which one may be early.
 const SEEN=64,ODD=3,EARLY=.35,LEARN=12;
+const SEEN_FAST=24,ODD_FAST=2,LEARN_FAST=8;
 // A picture's length fits the screen when it is within this share of a whole number of refreshes.
 const FITS=.04;
 // A refresh whose work was shorter than this (ms) hides none after it.
 const LIGHT=4;
+// Phase B pacing smoothing (accurate rate snap, fast LTPO 120<->60Hz tracking, no 1-refresh setTimeout overshoot, active ?bench cap). Off: ?fast-pacesmooth=0.
+let paceSmooth=fastSwitch('pacesmooth',value=>{paceSmooth=value;});
+export const paceSmoothOn=()=>paceSmooth;
+export function setPaceSmooth(value){paceSmooth=!!value;}
 
 export class FramePace{
  constructor(){
-  this.period=0;this.last=null;this.before=null;this.light=true;this.hasty=false;this.credit=0;this.count=0;this.owed=0;this.cap=0;this.exact=1;this.spread=false;
+  this.period=0;this.last=null;this.before=null;this.light=true;this.hasty=false;this.credit=0;this.count=0;this.owed=0;this.cap=0;this.exact=1;this.spread=false;this.slowLight=0;this.slowGap=0;
   this.gaps=new Float64Array(SEEN);this.order=new Float64Array(SEEN);
   this.drawn=0;this.passed=0;
   this.load=0;this.stage=0;this.lean=0;this.look=null;this.since=null;this.spent=0;this.pictures=0;
@@ -36,16 +41,37 @@ export class FramePace{
  saw(time){
   if(this.before!==null){
    const gap=time-this.before;
+   if(paceSmooth&&this.light&&this.period>0){
+    if(gap>this.period*1.55&&gap<70&&(this.slowLight===0||Math.abs(gap-this.slowGap)<2.0)){
+     this.slowGap=this.slowLight===0?gap:this.slowGap*.5+gap*.5;
+     if(++this.slowLight>=8){
+      for(let i=0;i<8;i++)this.gaps[i]=this.slowGap;
+      this.count=8;this.slowLight=0;this.learn();this.before=time;return;
+     }
+    }else this.slowLight=0;
+   }else if(!this.light)this.slowLight=0;
    // After a picture that took long the page is told late: that gap counts only when nothing better is known.
-   if(gap>2&&gap<70&&(this.light||!(this.period>0)||gap<.8*this.period)){this.gaps[this.count%SEEN]=gap;this.count++;if(this.count%LEARN===0)this.learn();}
+   if(gap>2&&gap<70&&(this.light||!(this.period>0)||gap<.8*this.period)){
+    const capLen=paceSmooth?SEEN_FAST:SEEN,every=paceSmooth?LEARN_FAST:LEARN;
+    this.gaps[this.count%capLen]=gap;this.count++;
+    if(this.count%every===0)this.learn();
+   }
   }
   this.before=time;
  }
  // The shortest gap that comes again and again is one refresh (the mean of all that are about as long: each is reported a little early or late).
  // A frame that takes long hides some refreshes: then what is found is the shortest there was, and that is all that is needed to draw at every one.
  learn(){
-  const n=Math.min(this.count,SEEN),order=this.order;order.fill(Infinity);for(let i=0;i<n;i++)order[i]=this.gaps[i];order.sort();
-  const least=order[Math.min(n-1,ODD)];let sum=0,alike=0;while(alike<n&&order[alike]<=1.4*least)sum+=order[alike++];
+  const capLen=paceSmooth?SEEN_FAST:SEEN,odd=paceSmooth?ODD_FAST:ODD;
+  const n=Math.min(this.count,capLen),order=this.order;order.fill(Infinity);for(let i=0;i<n;i++)order[i]=this.gaps[i];order.sort();
+  const least=order[Math.min(n-1,odd)];
+  if(paceSmooth){
+   const start=Math.min(n-1,odd);let alike=start;while(alike<n&&order[alike]<=1.35*least)alike++;
+   const gap=order[start+((alike-start)>>1)],rate=1000/gap;let best=0,off=.06;
+   for(let i=0;i<RATES.length;i++){const d=Math.abs(rate/RATES[i]-1);if(d<off){off=d;best=RATES[i];}}
+   this.period=best>0?1000/best:gap;return;
+  }
+  let sum=0,alike=0;while(alike<n&&order[alike]<=1.4*least)sum+=order[alike++];
   const gap=sum/alike,rate=1000/gap;let best=0,off=.06;
   for(let i=0;i<RATES.length;i++){const d=Math.abs(rate/RATES[i]-1);if(d<off){off=d;best=RATES[i];}}
   this.period=best>0?1000/best:gap;
@@ -79,7 +105,10 @@ export class FramePace{
  // through. Browsers let timers come up to 8 ms late, so one whole refresh and a half is kept back.
  sleep(now,cap){
   if(this.last===null||this.hasty||!(cap>0)||!(this.period>0))return 0;
-  const wait=this.last+(this.step(cap)-1)*this.period-8-now;return wait>=4?wait:0;
+  const steps=this.step(cap);
+  // Never use setTimeout for short 1-2 refresh skips (<=25ms): OS/Android timer wake jitter (+8-16ms) overshoots the target vsync while blinding saw() to 120Hz ticks.
+  if(paceSmooth&&(steps<=2||steps===3&&this.period<12))return 0;
+  const wait=this.last+(steps-1)*this.period-8-now;return wait>=4?wait:0;
  }
  // The work of one picture. Once a second the sum becomes `load`.
  worked(time,ms,cap){
@@ -91,7 +120,7 @@ export class FramePace{
   this.since=time;this.spent=0;this.pictures=0;
  }
  hurry(){this.hasty=true;}
- rest(){this.last=null;this.before=null;this.credit=0;this.owed=0;this.since=null;this.spent=0;this.pictures=0;}
+ rest(){this.last=null;this.before=null;this.credit=0;this.owed=0;this.slowLight=0;this.since=null;this.spent=0;this.pictures=0;}
  get hz(){return this.period>0?Math.round(1000/this.period):null;}
 }
 

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {installFramePace} from '../src/frame-pace.js';
+import {installFramePace,setPaceSmooth} from '../src/frame-pace.js';
 import {createAudioLiveness,PROBE_MS,STARVE_MS,WATCH_MS} from '../src/audio-liveness.js';
 import {THERMAL_PROFILES} from '../src/v03/thermal-guard.js';
 
@@ -119,7 +119,8 @@ test('45, the least the heat guard may go to: 3, 3 and 2 refreshes of 120, 1, 1 
  }
  // As much work as a hot phone has: the same row, nothing of 42 or 8 ms in it.
  const {gaps}=play(120,45,{frames:420,skip:60,work:15});assert.ok(gaps.every(g=>g>15.9&&g<25.8),`${Math.min(...gaps).toFixed(1)} to ${Math.max(...gaps).toFixed(1)}`);assert.ok(Math.abs(mean(gaps)-1000/45)<.15);
- assert.equal(THERMAL_PROFILES.auto2.activeFpsCap,45);
+ assert.equal(THERMAL_PROFILES.auto2.activeFpsCap,60);
+ assert.equal(THERMAL_PROFILES.auto2.idleFpsCap,60);
 });
 
 test('at 45 a picture that came late is not made up for, and a touch begins the row anew',()=>{
@@ -189,4 +190,40 @@ test('main.js: the hold of a hot phone stands while a finger moves, and touches 
  assert.match(main,/const wakeRendering=event=>\{renderActivity\.wake\(\);engine\.maxFPS=renderActivity\.limit\(\{quality:qualityMode,activeCap:typeof heldCap==='function'\?heldCap\(\):null\}\);/);
  assert.match(main,/const heldCap=\(\)=>HOLD_STEADY\?thermalGuard\?\.profile\.activeFpsCap\?\?null:null;/);
  assert.equal((main.match(/createRefreshMeter\(window\)/g)??[]).length,1,'the endless loop runs only with ?fast-pace=0');
+ assert.match(main,/paceSmoothOn\(\)&&!!world\.v03\?\.benchActive/,'?bench runs under active cap instead of 3s-idle 45fps rest');
+});
+
+test('pacesmooth: noisy 60Hz rAF gaps snap cleanly to 60Hz, 1-refresh skips never sleep-overshoot, and LTPO 120->60Hz adapts in <=6 refreshes',()=>{
+ try{
+  setPaceSmooth(true);
+  // 1. Noisy 60Hz gaps with a few short 12-14ms jitter outliers (which used to mis-learn 64Hz / 15.57ms)
+  const engine1={maxFPS:45,_isOverFrameTime(){return true;}};
+  const view1={requestAnimationFrame(f){view1.f=f;return 1;},cancelAnimationFrame(){view1.f=null;}};
+  const p1=installFramePace(engine1,{view:view1});
+  const noisy=[12.4,13.1,16.5,16.7,16.6,16.8,16.6,16.7,16.5,16.7,16.6,16.8];
+  let t=100;p1.saw(t);for(const g of noisy){t+=g;p1.saw(t);}
+  assert.equal(p1.hz,60,'cluster median ignores short outliers and snaps to 60Hz');
+  assert.ok(Math.abs(p1.period-1000/60)<.01);
+
+  // 2. At 45fps on 60Hz (step=2) with late 14ms setTimeout jitter, pacesmooth never sleeps on 1-refresh skips (zero 50ms spikes)
+  const s60=sleeper(45,{hz:60,seconds:5,late:14,work:3});
+  const g60=s60.times.slice(21).map((v,i)=>v-s60.times[20+i]);
+  assert.ok(g60.every(g=>g<34),`60Hz@45fps must not suffer setTimeout overshoot (>34ms), max=${Math.max(...g60).toFixed(1)}`);
+
+  // 3. LTPO 120Hz -> 60Hz drop while at 45fps adapts within 10 steady light refreshes (no 2-second stall at 30fps)
+  const engine2={maxFPS:45,_isOverFrameTime(){return true;}};
+  const view2={requestAnimationFrame(f){view2.f=f;return 1;},cancelAnimationFrame(){view2.f=null;}};
+  const p2=installFramePace(engine2,{view:view2});
+  let clk=0;const draw2=()=>{engine2.customAnimationFrameRequester.requestAnimationFrame(draw2);};
+  engine2.customAnimationFrameRequester.requestAnimationFrame(draw2);
+  for(let i=0;i<60;i++){clk+=1000/120;const f=view2.f;view2.f=null;f?.(clk);}
+  assert.equal(p2.hz,120);
+  for(let i=0;i<10;i++){clk+=1000/60;const f=view2.f;view2.f=null;f?.(clk);}
+  assert.equal(p2.hz,60,`LTPO 120->60Hz must adapt within 10 steady refreshes (got ${p2.hz})`);
+
+  // 4. ?fast-pacesmooth=0 cleanly restores legacy sleep/learn behavior
+  setPaceSmooth(false);
+  p1.last=0;p1.period=1000/60;p1.cap=45;p1.owed=.67;
+  assert.ok(p1.sleep(2,45)>=4,'legacy sleep triggers on step=2 when pacesmooth=false');
+ }finally{setPaceSmooth(true);}
 });

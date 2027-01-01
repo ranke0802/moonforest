@@ -28,7 +28,7 @@ export function createMoves({rig,clips,fade=.21}){
    // each later clip lies over the ones before it by its eased weight
    live.forEach((l,i)=>{const k=i?l.w*l.w*(3-2*l.w):1,f=Math.min(l.t*l.c.fps,l.c.loop?1e9:l.c.frames-1);for(const row of l.c.rows){const a=acc.get(row.joint);at(row,f,l.c.loop,rq);if(!i)a.copyFrom(rq);else Quaternion.SlerpToRef(a,rq,k,a);row.joint.moved=true;}place(l.c,f,p);if(!i)hipsP.copyFrom(p);else Vector3.LerpToRef(hipsP,p,k,hipsP);});return true;},
   // over what the nodes hold; the hips are led through the warrior's (play.js) so that belt, sheath and sword go with them
-  lay(weight){if(!(weight>0))return;for(const [j,a] of acc)if(j.moved&&j.name!=='Hips'){Quaternion.SlerpToRef(j.node.rotationQuaternion,a,Math.min(1,weight),j.node.rotationQuaternion);j.node.markAsDirty();}},
+  lay(weight){if(!(weight>0))return;const full=weight>=1;for(const [j,a] of acc)if(j.moved&&j.name!=='Hips'){if(full)j.node.rotationQuaternion.copyFrom(a);else Quaternion.SlerpToRef(j.node.rotationQuaternion,a,weight,j.node.rotationQuaternion);j.node.markAsDirty();}},
  };
 }
 const rq=new Quaternion();

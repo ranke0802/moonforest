@@ -196,7 +196,7 @@ export function createLevelUpFx({scene,now=()=>performance.now()}){
     aura.dispose();mesh.dispose(true,false);material.dispose(true,false);
   }
   const sceneObserver=scene.onDisposeObservable.addOnce(dispose);
-  return {scene,mesh,material,aura,ready,bind,play,tick,stop,dispose,
+  return {scene,mesh,material,aura,ready,bind,needsRebind:next=>aura.needsRebind(next),play,tick,stop,dispose,
     get active(){return startedAt>=0;},
     get draws(){return (startedAt>=0&&mesh.isEnabled()?1:0)+aura.draws;},
     get root(){return root;},

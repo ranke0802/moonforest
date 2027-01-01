@@ -122,7 +122,8 @@ export function createSheathStraps({scene,rika,anchor,harness,cloth=()=>null,spe
     for(let i=0;i<ties.length;i++){const t=ties[i];for(let c=0;c<3;c++){const d1=Math.abs(t.p[c]-lastIn[at_++]),d2=Math.abs(t.n[c]-lastIn[at_++]),d3=Math.abs(t.l[c]-lastIn[at_++]);if(d1>diff)diff=d1;if(d2>diff)diff=d2;if(d3>diff)diff=d3;}}
     let settled=true;
     for(let i=0;i<ties.length;i++){const st=shape.state[i],o=shape.list[i],want=Math.min(spec.most,Math.sqrt(.375*st.far*Math.max(0,o.long-st.far)));if(st.sag===null||Math.abs(st.sag-want)>.00025){settled=false;break;}}
-    if(diff<.006&&settled&&strapAcc+dt<.085){strapAcc+=dt;rikaClothStats.strapSkips++;return;}
+    // Only skip when strap anchors are sub-pixel frozen (<0.3mm); live idle breathing updates at full frame rate.
+    if(diff<.0003&&settled&&strapAcc+dt<.05){strapAcc+=dt;rikaClothStats.strapSkips++;return;}
    }
    const stepDt=dt>0?Math.min(.1,dt+strapAcc):dt;strapAcc=0;rikaClothStats.strapSteps++;
    {let at_=0;for(let i=0;i<16;i++)lastIn[at_++]=m[i];for(let i=0;i<3;i++)lastIn[at_++]=down[i];for(let i=0;i<3;i++)lastIn[at_++]=held[i];for(let i=0;i<ties.length;i++){const t=ties[i];for(let c=0;c<3;c++){lastIn[at_++]=t.p[c];lastIn[at_++]=t.n[c];lastIn[at_++]=t.l[c];}}}

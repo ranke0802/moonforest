@@ -21,55 +21,56 @@
 //   hot d   6. 10 % smaller, the last
 // Until 12-29 the picture was made smaller already when warm, and the S23 was "warm" from its 21st second on (12-28), from the work of loading.
 // Steps are taken back one by one, and only when the phone itself is as quick again as it was (`gauge`), not because a frame costs less.
-// 2027-01-01 (author: "최초 125%~ 줄여서 100% 정도로하고 ... 품질 유지하면서 할 수 있는 모든 수단 취하라"):
+// 2027-01-01 (author: "하한선 아이폰 기준 60으로 거는게 맞을거 같음. 45라고 거니까 자꾸 거기에 맞춰서 농땡이 피움. 45fps 제한을 없애고..."):
+//   - 60 FPS is the hard floor across ALL profiles (auto0..auto2d, cool, idle, talks, menus, play, combat, cutscenes). No 45 FPS cap anywhere.
 //   - Auto thermal profiles NEVER apply hidden DPR caps (maxTouchPixelRatio: Infinity) and NEVER degrade grass, pollen, shadows, detail culling, or look inner targets.
-//   - Initial default render scale is 125%; automatic warm/hot stepping adjusts renderScaleMul smoothly down to 0.80 (= 100% floor of base quality DPR, enforced in main.js) alongside the 60->45 FPS thermal cap.
+//   - Initial default render scale is 125%; automatic warm/hot stepping adjusts renderScaleMul smoothly down to 0.80 (= 100% floor of base quality DPR, enforced in main.js) while holding >=60 FPS.
 export const THERMAL_MODE_KEY = 'moonforest-v03-thermal-v1';
 export const THERMAL_MODES = Object.freeze(['auto', 'cool', 'max']);
 
 export const THERMAL_PROFILES = Object.freeze({
-  // Stage 0 (auto cool): full 125% starting resolution, 60 FPS active / 45 FPS idle, zero visual cuts.
+  // Stage 0 (auto cool): full 125% starting resolution, 60 FPS floor (no 45 FPS idle rest), zero visual cuts.
   auto0: Object.freeze({
-    stage: 0, label: 'cool', activeFpsCap: 60, idleFpsCap: 45, idleRest: true,
+    stage: 0, label: 'cool', activeFpsCap: 60, idleFpsCap: 60, idleRest: false,
     renderScaleMul: 1.0, maxTouchPixelRatio: Infinity,
     meadowScale: 1.0, detailCullCap: 0, shadowRefresh: null, actorShadowRange: null, skipPollen: false, lean: 0,
   }),
-  // Stage 1 (auto warm): gentle 125% -> 120% step (still 60 FPS, zero visual cuts).
+  // Stage 1 (auto warm): gentle 125% -> 120% step (60 FPS floor, zero visual cuts).
   auto1: Object.freeze({
-    stage: 1, label: 'warm', activeFpsCap: 60, idleFpsCap: 45, idleRest: true,
+    stage: 1, label: 'warm', activeFpsCap: 60, idleFpsCap: 60, idleRest: false,
     renderScaleMul: 0.96, maxTouchPixelRatio: Infinity,
     meadowScale: 1.0, detailCullCap: 0, shadowRefresh: null, actorShadowRange: null, skipPollen: false, lean: 0,
   }),
-  // Stage 1 for a GPU-fill-bound phone (low CPU workMs < 10.5 ms with slow frame intervals): steps 125% -> 112.5% while preserving all scene detail.
+  // Stage 1 for a GPU-fill-bound phone (low CPU workMs < 10.5 ms with slow frame intervals): steps 125% -> 112.5% while preserving 60 FPS floor and all scene detail.
   auto1fill: Object.freeze({
-    stage: 1, label: 'warm', activeFpsCap: 60, idleFpsCap: 45, idleRest: true,
+    stage: 1, label: 'warm', activeFpsCap: 60, idleFpsCap: 60, idleRest: false,
     renderScaleMul: 0.90, maxTouchPixelRatio: Infinity,
     meadowScale: 1.0, detailCullCap: 0, shadowRefresh: null, actorShadowRange: null, skipPollen: false, lean: 0,
   }),
-  // Stage 2 (auto hot): 45 FPS thermal ceiling and gradual 112.5% -> 107.5% -> 102.5% -> 100% floor (never below 100%, zero visual cuts).
+  // Stage 2 (auto hot): holds 60 FPS floor and gradual 112.5% -> 107.5% -> 102.5% -> 100% floor (never below 100%, zero visual cuts).
   auto2: Object.freeze({
-    stage: 2, label: 'hot', activeFpsCap: 45, idleFpsCap: 45, idleRest: true,
+    stage: 2, label: 'hot', activeFpsCap: 60, idleFpsCap: 60, idleRest: false,
     renderScaleMul: 0.90, maxTouchPixelRatio: Infinity,
     meadowScale: 1.0, detailCullCap: 0, shadowRefresh: null, actorShadowRange: null, skipPollen: false, lean: 0,
   }),
   auto2b: Object.freeze({
-    stage: 2, label: 'hot', activeFpsCap: 45, idleFpsCap: 45, idleRest: true,
+    stage: 2, label: 'hot', activeFpsCap: 60, idleFpsCap: 60, idleRest: false,
     renderScaleMul: 0.86, maxTouchPixelRatio: Infinity,
     meadowScale: 1.0, detailCullCap: 0, shadowRefresh: null, actorShadowRange: null, skipPollen: false, lean: 0,
   }),
   auto2c: Object.freeze({
-    stage: 2, label: 'hot', activeFpsCap: 45, idleFpsCap: 45, idleRest: true,
+    stage: 2, label: 'hot', activeFpsCap: 60, idleFpsCap: 60, idleRest: false,
     renderScaleMul: 0.82, maxTouchPixelRatio: Infinity,
     meadowScale: 1.0, detailCullCap: 0, shadowRefresh: null, actorShadowRange: null, skipPollen: false, lean: 0,
   }),
   auto2d: Object.freeze({
-    stage: 2, label: 'hot', activeFpsCap: 45, idleFpsCap: 45, idleRest: true,
+    stage: 2, label: 'hot', activeFpsCap: 60, idleFpsCap: 60, idleRest: false,
     renderScaleMul: 0.80, maxTouchPixelRatio: Infinity,
     meadowScale: 1.0, detailCullCap: 0, shadowRefresh: null, actorShadowRange: null, skipPollen: false, lean: 0,
   }),
-  // Explicit low-heat marathon mode (user opt-in only): steady 45 FPS + 1.32 DPR cap.
+  // Explicit low-heat marathon mode (user opt-in only): steady 60 FPS floor + 1.32 DPR cap.
   cool: Object.freeze({
-    stage: 2, label: 'cool-lock', activeFpsCap: 45, idleFpsCap: 45, idleRest: true,
+    stage: 2, label: 'cool-lock', activeFpsCap: 60, idleFpsCap: 60, idleRest: false,
     renderScaleMul: 0.88, maxTouchPixelRatio: 1.32,
     meadowScale: 0.85, detailCullCap: 28, shadowRefresh: 2, actorShadowRange: 14, skipPollen: true, lean: 12,
   }),

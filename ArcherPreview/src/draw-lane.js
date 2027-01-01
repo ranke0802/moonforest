@@ -16,6 +16,7 @@ import {Geometry} from '@babylonjs/core/Meshes/geometry.js';
 import {RenderingGroup} from '@babylonjs/core/Rendering/renderingGroup.js';
 import '@babylonjs/core/Engines/Extensions/engine.renderTargetTexture.js';
 import {fastSwitch} from './fast-switch.js';
+import {drawMergeCounts,drawMergeOn} from './v03/draw-merge-fast.js';
 import {QUIET} from './quiet.js';
 import {MOVERS,SHADE_STEP,SIGHT,shadowSightOn} from './shadow-sight.js';
 import {RUNS} from './ground-squares.js';
@@ -110,9 +111,11 @@ function closePass(){
 }
 
 // What one program has been given in this pass: lights, fog, exposure. Babylon's own functions do it, on the first draw with the program.
+let nextProgSeq=1;
 class ProgramNotes{
  constructor(effect,pipe){
   this.pass=0;this.lights=-1;this.count=0;this.slots=[];this.buffers=[];this.look=null;this.sceneSlot=undefined;this.shade=0;this.units=[];this.uniforms=[];this.maps=[];this.depth=[];this.held=0;
+  this.seq=nextProgSeq++;this.anchorId=0;
   // Where each picture's name lies in the program, in Babylon's order; and whether anybody listens when the program is taken.
   this.places=effect.getSamplers().map(name=>effect.getUniform(name)??null);this.program=pipe.program;
  }
@@ -680,7 +683,7 @@ function remember(mesh,part,alpha){
 // The opaque parts are sorted by material, ink after surfaces (character-render-cost.js). The order depends on nothing but the row of these keys, and that row
 // is the same as in the last picture most of the time: then the order is, too. The clear parts are sorted from far to near: here the last order is put
 // right where something has overtaken something else, with the same outcome. Kept as numbers on the group; no part is held.
-const ROW=Symbol('keys and order of the last picture'),INK_LAST=2**40;
+const ROW=Symbol('keys and order of the last picture'),INK_LAST=2**46,OUTLINE_CLEAR_BUCKET=1e100;
 const inkRule=compare=>compare===RenderingGroup.PainterSortCompare?0:compare?.inkLast===RenderingGroup.PainterSortCompare?1:-1;
 const nativeSorted=RenderingGroup._RenderSorted;
 const rowOf=(list,n)=>{let row=list[ROW];if(row===undefined||row.keys.length<n){const size=Math.max(64,n*2);row=list[ROW]={n:-1,rule:-1,keys:new Float64Array(size),far:new Float64Array(size),order:new Int32Array(size)};}return row;};
@@ -692,21 +695,46 @@ function renderSorted(list,compare,camera,transparent,noDepthPass){
  if(!on||!pass.open||list.length===0||pass.scene._activeMeshesFrozenButKeepClipping||pass.renderPass!==pass.engine.currentRenderPassId)return nativeSorted.call(RenderingGroup,list,compare,camera,transparent,noDepthPass);
  if(transparent)return renderClear(list,compare,camera,noDepthPass);
  const rule=inkRule(compare);if(rule<0)return nativeSorted.call(RenderingGroup,list,compare,camera,transparent,noDepthPass);
- const n=list.length,data=list.data,row=rowOf(list,n),{keys,order}=row;let same=row.n===n&&row.rule===rule;row.n=-1;
+ const merge=drawMergeOn()&&pass.scene.metadata?.moonforestDrawMerge===true,effRule=rule+(merge?2:0);
+ const n=list.length,data=list.data,row=rowOf(list,n),{keys,order}=row;let same=row.n===n&&row.rule===effRule;row.n=-1;
  for(let i=0;i<n;i++){
   const part=data[i],lane=part[LANE];let key;
   // (a paint's number is asked every time: the trees hand theirs round with the season, trees-draw.js arrange())
-  if(lane!==undefined&&lane.info._material===lane.material)key=lane.material.uniqueId+(rule===1?lane.last:0);
-  else{const mesh=part._mesh,material=mesh.material;if(!material)return nativeSorted.call(RenderingGroup,list,compare,camera,transparent,noDepthPass);key=material.uniqueId+(rule===1&&mesh.metadata?.moonforestOutline===true?INK_LAST:0);}
+  if(lane!==undefined&&lane.info._material===lane.material){
+   const matId=lane.material.uniqueId;
+   if(merge){
+    // ShaderMaterials (look-ground, look-trees arrange(), cape pull) keep exact uniqueId order;
+    // PBR/Standard materials group contiguously by WebGLProgram at the program's anchor uniqueId.
+    let anchor=matId;
+    if(lane.kind!==INK){const p=lane.program;if(!p.anchorId||matId<p.anchorId)p.anchorId=matId;anchor=p.anchorId;}
+    key=anchor*1048576+(matId&1048575)+(rule===1?lane.last:0);
+   }else key=matId+(rule===1?lane.last:0);
+  }else{
+   const mesh=part._mesh,material=mesh.material;if(!material)return nativeSorted.call(RenderingGroup,list,compare,camera,transparent,noDepthPass);
+   const matId=material.uniqueId;
+   key=(merge?matId*1048576+(matId&1048575):matId)+(rule===1&&mesh.metadata?.moonforestOutline===true?INK_LAST:0);
+  }
   if(keys[i]!==key){keys[i]=key;same=false;}
  }
- if(!same){const all=order.subarray(0,n);for(let i=0;i<n;i++)all[i]=i;all.sort((a,b)=>keys[a]-keys[b]||a-b);}
- row.n=n;row.rule=rule;for(let i=0;i<n;i++){const part=data[order[i]],lane=laneOf(part);if(lane===undefined||!plain(part)||!quick(lane,part,false,false))otherwise(part,false);}
+ if(!same){const all=order.subarray(0,n);for(let i=0;i<n;i++)all[i]=i;all.sort((a,b)=>keys[a]-keys[b]||a-b);if(merge)drawMergeCounts.opaqueProgSorts++;}
+ row.n=n;row.rule=effRule;for(let i=0;i<n;i++){const part=data[order[i]],lane=laneOf(part);if(lane===undefined||!plain(part)||!quick(lane,part,false,false))otherwise(part,false);}
 }
 function renderClear(list,compare,camera,noDepthPass){
  if(compare!==RenderingGroup.defaultTransparentSortCompare||!camera)return nativeSorted.call(RenderingGroup,list,compare,camera,true,noDepthPass);
+ const merge=drawMergeOn()&&pass.scene.metadata?.moonforestDrawMerge===true;
  const n=list.length,data=list.data,row=rowOf(list,n),{keys,far,order}=row,eye=camera.globalPosition,x=eye._x,y=eye._y,z=eye._z;
- for(let i=0;i<n;i++){const part=data[i],c=part.getBoundingInfo().boundingSphere.centerWorld,dx=c._x-x,dy=c._y-y,dz=c._z-z;keys[i]=part._mesh.alphaIndex;far[i]=sqrt(dx*dx+dy*dy+dz*dz);}
+ let inkBatched=false;
+ for(let i=0;i<n;i++){
+  const part=data[i],mesh=part._mesh;
+  if(merge&&mesh.alphaIndex===Number.MAX_VALUE&&mesh.metadata?.moonforestOutline===true&&mesh._internalAbstractMeshDataInfo._visibility>=1&&!mesh.metadata.enemyFadeExterior){
+   const lane=part[LANE],seq=lane!==undefined?lane.program.seq:0,matId=mesh.material?.uniqueId??0;
+   keys[i]=OUTLINE_CLEAR_BUCKET;far[i]=-(seq*1048576+(matId&1048575));inkBatched=true;
+  }else{
+   const c=part.getBoundingInfo().boundingSphere.centerWorld,dx=c._x-x,dy=c._y-y,dz=c._z-z;
+   keys[i]=mesh.alphaIndex;far[i]=sqrt(dx*dx+dy*dy+dz*dz);
+  }
+ }
+ if(inkBatched)drawMergeCounts.clearInkSorts++;
  if(row.n!==n)for(let i=0;i<n;i++)order[i]=i;
  // Higher number first, then farther first, then as they came: what Babylon's comparison and a sort that keeps ties give.
  for(let i=1;i<n;i++){const a=order[i];let j=i-1;for(;j>=0;j--){const b=order[j];if(keys[b]<keys[a]||keys[b]===keys[a]&&(far[b]>far[a]||far[b]===far[a]&&b<a))break;order[j+1]=b;}order[j+1]=a;}

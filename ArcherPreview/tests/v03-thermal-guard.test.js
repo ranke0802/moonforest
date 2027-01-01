@@ -36,11 +36,12 @@ test('0.3 thermal guard defaults to auto on mobile, max on PC, and steps through
     onChange: (profile, mode, reason) => changes.push({ stage: profile.stage, mode, reason }),
   });
 
-  // Minute-0 mobile cool state: 60 FPS active, 45 FPS in talks and standing still, uncapped 125% DPR, 100% lush grass, zero detail cuts
+  // Minute-0 mobile cool state: 60 FPS floor (no 45 FPS idle cap), uncapped 125% DPR, 100% lush grass, zero detail cuts
   assert.equal(guard.mode, 'auto');
   assert.equal(guard.stage, 0);
   assert.equal(guard.profile.activeFpsCap, 60);
-  assert.equal(guard.profile.idleFpsCap, 45);
+  assert.equal(guard.profile.idleFpsCap, 60);
+  assert.equal(guard.profile.idleRest, false);
   assert.equal(guard.profile.maxTouchPixelRatio, Infinity);
   assert.equal(guard.profile.renderScaleMul, 1.0);
   assert.equal(guard.profile.meadowScale, 1.0);
@@ -65,10 +66,10 @@ test('0.3 thermal guard defaults to auto on mobile, max on PC, and steps through
   advance(15, { active: true, workMs: 18, adaptiveLevel: 5, domainActive: true });
   assert.equal(guard.stage, 1, 'ignores frames while 2P Domain Expansion owns the scene');
 
-  // Sustained hot workload (>=14.5 ms / Lv 4 for 12s+) -> Stage 2 hot (45 FPS, 112.5% down to 100% floor, zero visual cuts)
+  // Sustained hot workload (>=14.5 ms / Lv 4 for 12s+) -> Stage 2 hot (60 FPS floor, 112.5% down to 100% floor, zero visual cuts)
   advance(14, { active: true, workMs: 16.4, adaptiveLevel: 4 });
   assert.equal(guard.stage, 2, 'enters hot cool-down stage under sustained throttling');
-  assert.equal(guard.profile.activeFpsCap, 45, 'never under 45 (the author, 2026-12-30)');
+  assert.equal(guard.profile.activeFpsCap, 60, '60 FPS floor even in hot stage (author 2027-01-01)');
   assert.equal(guard.profile.renderScaleMul, 0.90);
   assert.equal(guard.profile.meadowScale, 1);
 
@@ -84,7 +85,7 @@ test('0.3 thermal guard defaults to auto on mobile, max on PC, and steps through
   assert.equal(readThermalMode(store, true), 'cool');
   assert.equal(store.getItem(THERMAL_MODE_KEY), 'cool');
   assert.equal(guard.profile, THERMAL_PROFILES.cool);
-  assert.equal(guard.profile.activeFpsCap, 45);
+  assert.equal(guard.profile.activeFpsCap, 60);
 
   guard.setMode('max');
   assert.equal(guard.profile, THERMAL_PROFILES.max);
@@ -233,10 +234,10 @@ test('thermal guard never deadlocks a cool phone at the held rate when adaptiveL
   assert.equal(guard.stage, 1, 'cool 8.3 ms frames must not enter Stage 2 purely from adaptiveLevel 4');
   assert.equal(guard.profile.activeFpsCap, 60);
 
-  // Genuine heavy load (15 ms, Lv 4) still enters Stage 2
+  // Genuine heavy load (15 ms, Lv 4) still enters Stage 2 while maintaining 60 FPS floor
   advance(14, { active: true, workMs: 15.0, adaptiveLevel: 4 });
   assert.equal(guard.stage, 2);
-  assert.equal(guard.profile.activeFpsCap, 45);
+  assert.equal(guard.profile.activeFpsCap, 60);
 
   // Once work cools below 9.2 ms, Stage 2 recovers back to 60 FPS Stage 1 even if adaptiveLevel is still 4
   advance(28, { active: true, workMs: 8.4, adaptiveLevel: 4 });
@@ -272,17 +273,18 @@ test('iPhone GPU-bound slowdown with low CPU workMs enters Stage 1 warm proactiv
   assert.equal(capped.stage, 0, '30 Hz display cap must not falsely enter GPU-bound warm stage');
 });
 
-// S23 record 2026-12-24: held at 30 FPS from the 95th second to the 624th, on heavy frames alone.
-test('heavy frames alone do not hold a phone; a phone that has slowed is held at 45 and let go again', () => {
+// S23 record 2026-12-24: heavy frames alone do not enter stage 2; a phone that has slowed steps down resolution (125%->100%) while holding the 60 FPS floor, then recovers.
+test('heavy frames alone do not hold a phone; a phone that has slowed enters stage 2 while keeping 60 FPS floor and recovers again', () => {
   let pace = 6;
   const guard = createThermalGuard({ touchDevice: true, storage: new Map(), gauge: () => pace }), run = (seconds, workMs, adaptiveLevel = 4) => { for (let t = 0; t < seconds * 1000; t += 20) guard.sample(20, { active: true, workMs, adaptiveLevel }); };
   run(600, 18);
   assert.equal(guard.profile.activeFpsCap, 60, 'ten minutes of 18 ms frames'); assert.equal(guard.stage, 1);
   pace = 9; run(60, 18);
-  assert.equal(guard.profile.activeFpsCap, 45, 'half as slow again'); run(120, 25);
+  assert.equal(guard.profile.activeFpsCap, 60, '60 FPS floor kept even when slowed'); assert.equal(guard.stage, 2); run(120, 25);
   assert.equal(guard.stage, 2, 'as long as it is slow');
   pace = 6.4; run(60, 25);
   assert.equal(guard.profile.activeFpsCap, 60, 'no slower than it began, whatever the frames cost at the lower clock');
+  assert.equal(guard.stage, 1);
   assert.equal(guard.inspect().history.at(-1).reason, 'not-slowed');
 });
 
@@ -309,9 +311,12 @@ test('a phone that cools through a long talk is let go in the first seconds of p
   pace = 6; run(200, { active: false }); run(4); assert.equal(guard.stage, 2, 'behind the loading cover no time is counted');
 });
 
-// The author, 2027-01-01: "최초 125%~ 줄여서 100% 정도로" & never under 45 FPS, zero visual cuts in auto stages.
-test('nothing the heat guard does is slower than 45 pictures a second, and auto resolution steps monotonically within 125% -> 100% without visual cuts', () => {
-  for (const [name, p] of Object.entries(THERMAL_PROFILES)) for (const key of Object.keys(p).filter(key => /FpsCap$/.test(key))) assert.ok(p[key] === null || p[key] >= 45, name + '.' + key);
+// The author, 2027-01-01: "하한선 아이폰 기준 60으로 거는게 맞을거 같음. 45fps 제한을 없애고..." & "최초 125%~ 줄여서 100% 정도로", zero visual cuts in auto stages.
+test('nothing the heat guard does is slower than 60 pictures a second, and auto resolution steps monotonically within 125% -> 100% without visual cuts', () => {
+  for (const [name, p] of Object.entries(THERMAL_PROFILES)) {
+    for (const key of Object.keys(p).filter(key => /FpsCap$/.test(key))) assert.ok(p[key] === null || p[key] >= 60, name + '.' + key);
+    assert.equal(p.idleRest, false, name + '.idleRest must be false (no sub-60 idle rest)');
+  }
   const { auto0, auto1, auto2, auto2b, auto2c, auto2d } = THERMAL_PROFILES, steps = [auto0, auto1, auto2, auto2b, auto2c, auto2d];
   assert.deepEqual(steps.map(p => p.renderScaleMul), [1, 0.96, 0.90, 0.86, 0.82, 0.80]);
   for (let i = 1; i < steps.length; i++) {
@@ -334,7 +339,7 @@ test('still hot, it goes one step further a minute; cooled, one step back at a t
   run(120); assert.equal(guard.profile, THERMAL_PROFILES.auto1); pace = 9;
   const at = []; for (let k = 0, last = guard.profile; k < 300; k++) { run(1); if (guard.profile !== last) { last = guard.profile; at.push([order.indexOf(last), clock]); } }
   assert.deepEqual(at.map(a => a[0]), [0, 1, 2, 3]); for (let k = 1; k < 4; k++) { const seconds = (at[k][1] - at[k - 1][1]) / 1000; assert.ok(seconds >= 60 && seconds <= 63, `step ${k} after ${seconds} s`); }
-  run(300); assert.equal(guard.profile, order[3], 'there is no further one'); assert.equal(guard.profile.activeFpsCap, 45);
+  run(300); assert.equal(guard.profile, order[3], 'there is no further one'); assert.equal(guard.profile.activeFpsCap, 60);
   // Lighter frames are no proof: the phone itself is as slow as before.
   run(120, 6, { adaptiveLevel: 0 }); assert.equal(guard.profile, order[3], 'held until it has really cooled');
   pace = 6.2; const seen = []; for (let k = 0; k < 40 && guard.stage === 2; k++) { run(5); if (seen.at(-1) !== guard.profile) seen.push(guard.profile); }
@@ -343,10 +348,10 @@ test('still hot, it goes one step further a minute; cooled, one step back at a t
   pace = 8; run(60, 6, { adaptiveLevel: 0 }); assert.equal(guard.stage, 1); pace = 6; run(60, 6, { adaptiveLevel: 0 }); assert.equal(guard.stage, 0);
 });
 
-test('a talk and a menu at 45, and what rests is told apart from a hot phone that always runs at 45', () => {
+test('a talk, menu, idle and hot phone all keep the 60 FPS floor (no 45 FPS cap)', () => {
   let time = 0; const phone = new RenderActivity(true, () => time), hot = THERMAL_PROFILES.auto2;
-  const limit = (state, rest) => phone.limit({ thermalRest: true, activeCap: hot.activeFpsCap, restFps: rest, ...state });
-  assert.equal(limit({ busy: true }, hot.idleFpsCap), 45); assert.equal(limit({ overlayOpen: true }, hot.idleFpsCap), 45); assert.equal(phone.limit({ thermalRest: true, overlayOpen: true, activeCap: 60 }), 45, 'nobody said a rate: still 45');
+  const limit = (state, rest) => phone.limit({ thermalRest: hot.idleRest, activeCap: hot.activeFpsCap, restFps: rest, ...state });
+  assert.equal(limit({ busy: true }, hot.idleFpsCap), 60); assert.equal(limit({ overlayOpen: true }, hot.idleFpsCap), 60); assert.equal(phone.limit({ thermalRest: true, overlayOpen: true, activeCap: 60 }), 60, 'default restFps is 60');
   assert.equal(phone.resting({ busy: true, overlayOpen: true }), false); assert.equal(phone.resting({ overlayOpen: true }), true); phone.wake(); assert.equal(phone.resting({}), false); time = 3000; assert.equal(phone.resting({}), true);
   assert.equal(new RenderActivity(false, () => 9e9).resting({}), false, 'a PC never rests');
 });

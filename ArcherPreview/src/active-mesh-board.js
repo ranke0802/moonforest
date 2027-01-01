@@ -1,6 +1,7 @@
 import {AbstractMesh,InstancedMesh,Mesh,Node,TransformNode} from '@babylonjs/core';
 import {fastSwitch} from './fast-switch.js';
 import {BIN,ROW} from './same-shape.js';
+import {singleWorldCounts,singleWorldOn} from './v03/single-world-fast.js';
 
 // Which meshes the camera sees, and which stand of a house or tree is drawn how often: Babylon's Scene._evaluateActiveMeshes (9.31) for the maps of the
 // game, with what stands still written down once instead of being asked for again on every frame. 2026-12-30.
@@ -193,7 +194,11 @@ export class ActiveMeshBoard{
   if(!mesh.isEnabled()||mesh.isBlocked)return NONE;
   if(record!==undefined){
    if(record.kind===2&&this.candidates.isEmptyRoot(mesh))return NONE;
-   if(record.kind===1)return !mesh.inheritVisibility&&!mesh.isVisible?NONE:this.plainStill(mesh)?STILL:PLAIN;
+   if(record.kind===1){
+    if(!mesh.inheritVisibility&&!mesh.isVisible)return NONE;
+    if(singleWorldOn()&&mesh.layerMask===0){singleWorldCounts.boardLayerZero++;return NONE;}
+    return this.plainStill(mesh)?STILL:PLAIN;
+   }
   }
   return !mesh.isAnInstance&&mesh.isReady===meshes.isReady&&mesh.delayLoadState===0&&mesh.getLOD===meshes.getLOD&&mesh._preActivate===meshes._preActivate&&mesh._activate===every._activate&&mesh._postActivate===meshes._postActivate&&!mesh.edgesShareWithInstances&&
    mesh.computeWorldMatrix===places.computeWorldMatrix&&mesh.isSynchronized===nodes.isSynchronized&&mesh._isSynchronized===places._isSynchronized&&!mesh.actionManager?USUAL:PLAIN;

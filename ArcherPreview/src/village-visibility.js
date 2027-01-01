@@ -8,6 +8,8 @@ import {markStaticShadowCaster} from './static-shadow-cache.js';
 import {sceneryDistanceRange as cinematicSceneryRange} from './scenery-distance-state.js';
 import {followVillageVista} from './outdoor-vista.js';
 import {villageToPlains} from './village-plains-boundary.js';
+import {landIsNew} from './v03/look/sky-old.js';
+import {singleWorldCounts,singleWorldOn} from './v03/single-world-fast.js';
 
 export function cellKey(x,z,size=16){return `${Math.floor(x/size)}:${Math.floor(z/size)}`;}
 
@@ -203,8 +205,13 @@ export class VillageVisibility {
     }
     this.stats.shadowRecordsTotal=this.records.length;this.stats.shadowRecordsChecked=checked;
     // One list reused between selections (every 0.35 s): the caller reads it at once and keeps no reference.
-    const out=this.shadowCandidateList??=[];let count=0;
-    for(let i=0,records=this.records;i<records.length;i++){const r=records[i];if(flags[i]&&r.meshes.length&&r.fogVisible!==false&&r.authoredSuppressed!==true&&r.backdropReplaced!==true)out[count++]=r;}
+    const out=this.shadowCandidateList??=[],skipUnseen=singleWorldOn()&&landIsNew(this.world);let count=0;
+    for(let i=0,records=this.records;i<records.length;i++){
+      const r=records[i];
+      if(!flags[i]||!r.meshes.length||r.fogVisible===false||r.authoredSuppressed===true||r.backdropReplaced===true)continue;
+      if(skipUnseen&&r.unseen===true&&r.placement.kind!=='rock'){singleWorldCounts.shadowsSkipped++;continue;}
+      out[count++]=r;
+    }
     out.length=count;return out;
   }
   update(camera,player,dt){

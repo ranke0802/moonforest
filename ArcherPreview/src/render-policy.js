@@ -50,7 +50,7 @@ export class RenderActivity {
   resting({ busy = false, overlayOpen = false, idleMs = 3000 } = {}) {
     return this.touchDevice && !busy && (overlayOpen || this.now() - this.lastActive >= idleMs);
   }
-  limit({ busy = false, thermalRest = false, overlayOpen = false, restFps = 45, activeCap = null, idleMs = 3000 } = {}) {
+  limit({ busy = false, thermalRest = false, overlayOpen = false, restFps = 60, activeCap = null, idleMs = 3000 } = {}) {
     if (busy) this.wake();
     // Explicit user choice is independent of device and resolution quality.
     // Real frame time still drives simulation; this is a cap, not a time scale.

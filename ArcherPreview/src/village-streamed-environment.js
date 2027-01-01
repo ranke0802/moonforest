@@ -33,6 +33,7 @@ import {groupVillageRecords} from './village-scenery-cache.js';
 import {installDetailLods,detailLodEnabled,detailTiersFor,DETAIL_LOD_KINDS} from './v04/detail-lod.js';
 import {filterDuelArenaPlacements} from './v03/duel-mode.js';
 import {landIsNew,lightManifest,stillPlaced} from './v03/look/sky-old.js';
+import {singleWorldCounts,singleWorldOn} from './v03/single-world-fast.js';
 import {splitFirstPlan,viewFromAbove} from './first-picture.js';
 import {GATE_LEAF_ASSET,dressGateLeaf} from './v03/gate-leaf.js';
 import {cutIntoPieces,sunDrawing} from './mesh-pieces.js';
@@ -243,6 +244,25 @@ export function loadStreamedVillage(world,{
     if(world.gameplayV03)world.sceneryInk=outlines;
     world.villageVisibility=visibility;stats.visibility=visibility.stats;world.treeOcclusion=new TreeOcclusion([],world.gameplayV03===true?{crownCoverage:0,viewCoverage:0}:{});
     let textures,disposed=false,initializing=true;const pendingLoads=new Set();
+    const deferredOcclusion=[],deferredOutlines=[];
+    world.restoreLegacyOcclusion=()=>{
+      if(disposed||!deferredOcclusion.length||!world.treeOcclusion)return 0;
+      const roots=[];
+      for(const r of deferredOcclusion)if(!r.root?.isDisposed?.()&&r.meshes?.length)roots.push(r.root);
+      deferredOcclusion.length=0;
+      if(roots.length)world.treeOcclusion.refreshRoots(roots);
+      return roots.length;
+    };
+    world.restoreLegacyOutlines=()=>{
+      if(disposed||!deferredOutlines.length)return 0;
+      const batch=deferredOutlines.splice(0);let added=0;
+      for(const {activeSources,instances} of batch){
+        for(const mesh of activeSources)if(!mesh.isDisposed?.())outlines.sourceFor(mesh);
+        outlines.addRecords(instances);added+=instances.length;
+      }
+      outlines.next=0;
+      return added;
+    };
     const retryTimeouts=world.gameplayV03&&(world.mapId==='village'||world.mapId==='great-plains');
     // 0.3: one preparation for the whole first load of a map. Behind the loading screen up to
     // 3 distinct initial assets pipeline concurrently (CacheStorage I/O, Meshopt/KTX2 workers,
@@ -326,7 +346,11 @@ export function loadStreamedVillage(world,{
         if(asset.detailLods.length){world.lighting.registerMeshes(asset.detailLods);step('detail-materials');await lifetime.run(()=>prepareMapMaterials(asset.detailLods,{cancelled,signal,preparation:materialOptions.preparation}));lifetime.check();stats.detailLods=(stats.detailLods??0)+asset.detailLods.length;}
       }
       step('instances');
+      const skipBackdrop=singleWorldOn();
       for(const record of instances)if(!record.meshes.length){
+        if(skipBackdrop&&record.backdropReplaced===true){
+          record.noMesh=true;record.facing.freezeWorldMatrix();record.root.freezeWorldMatrix();singleWorldCounts.backdropMeshSkipped++;continue;
+        }
         if(work.due('instance:'+id))await lifetime.run(()=>work.yield());lifetime.check();
         since=performance.now();
         const instance=instantiateStaticMap(asset.source,name=>record.root.name+'-'+name,instanceOptions);
@@ -341,10 +365,16 @@ export function loadStreamedVillage(world,{
       if(world.elenaDomainActive)for(const record of instances)if(!record.root.isDisposed?.())record.root.setEnabled(false);
       const activeSources=[...new Set([...asset.baseMeshes,...[...asset.tiers.values()].flatMap(t=>t.meshes),...(asset.detailLods??[])])];
       world.lighting.registerMeshes(activeSources);
+      const singleNew=singleWorldOn()&&landIsNew(world);
       if(!outskirtsGround){
-        since=performance.now();
-        for(const mesh of activeSources)outlines.sourceFor(mesh);
-        outlines.addRecords(instances);stageTime('outlines',since,id,level);step('outlines');await lifetime.run(()=>outlines.prepare(activeSources,materialOptions));lifetime.check();
+        if(singleNew&&asset.config.landUnder===true){
+          deferredOutlines.push({activeSources,instances});
+          singleWorldCounts.outlinesSkipped+=instances.length;
+        }else{
+          since=performance.now();
+          for(const mesh of activeSources)outlines.sourceFor(mesh);
+          outlines.addRecords(instances);stageTime('outlines',since,id,level);step('outlines');await lifetime.run(()=>outlines.prepare(activeSources,materialOptions));lifetime.check();
+        }
       }
       if(level===2&&instances.some(r=>r.essentialStructural)){
         for(const record of instances)if(record.essentialStructural)record.structuralReady=true;
@@ -357,6 +387,8 @@ export function loadStreamedVillage(world,{
       step('occlusion');
       const covered=instances.filter(r=>r.blocksPlayerView&&!(world.cave&&caveStructuralRecord(r,asset))&&givesWay(world,r.placement,asset.config));
       for(const record of covered){
+        if(singleWorldOn()&&record.backdropReplaced===true)continue;
+        if(singleNew&&record.unseen===true){deferredOcclusion.push(record);singleWorldCounts.occlusionSkipped++;continue;}
         if(work.due('occlusion:'+id))await lifetime.run(()=>work.yield());lifetime.check();
         since=performance.now();world.treeOcclusion.refreshRoots([record.root]);stageTime('occlusion',since,id,level);
       }
@@ -398,7 +430,7 @@ export function loadStreamedVillage(world,{
       for(const c of containers)c.dispose();
       world.scene.onDisposeObservable.remove(disposeObserver);
       signal?.removeEventListener('abort',forwardAbort);
-      if(world.villageLoadOwner===owner)Object.assign(world,{villageLoadOwner:null,villagePrepared:null,villagePromise:null,villageVisibility:null,treeOcclusion:null,villageStreaming:null,villageRenderRecords:null,releaseEnvironment:null});
+      if(world.villageLoadOwner===owner)Object.assign(world,{villageLoadOwner:null,villagePrepared:null,villagePromise:null,villageVisibility:null,treeOcclusion:null,villageStreaming:null,villageRenderRecords:null,releaseEnvironment:null,restoreLegacyOcclusion:null,restoreLegacyOutlines:null});
     };
     const dispose=()=>{stop();cleanup();};
     const disposeObserver=world.scene.onDisposeObservable.addOnce(dispose);
