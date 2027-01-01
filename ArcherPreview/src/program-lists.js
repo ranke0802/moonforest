@@ -87,8 +87,12 @@ export function createProgramLists({queue,trusted=()=>false,storage=(()=>{try{re
   // Once a list has already achieved healthy hits (e.g. >= STALE hits and >= 1/3 hit rate), do not discard
   // dozens of remaining valid pre-built shaders over a brief localized mismatch burst; drop only on a sustained
   // miss streak (2 * STALE consecutive misses).
+  // Likewise, a large cross-release device list that has not offered any GPU compiles yet (offered===0, spare===0)
+  // costs zero GPU work while waiting for its first hit; tolerate up to 3 * STALE early misses (e.g. updated
+  // sky/ground shaders at map start) so dozens of unchanged monster/cutscene PBR shaders still hit and warm ahead.
   const proven=stats.hits>=STALE&&stats.hits*3>=stats.asked;
-  const staleNow=list.last.length>=STALE&&list.last.filter(Boolean).length<=FITTING&&(!proven||list.missStreak>=STALE*2);
+  const waitingLargeDevice=stats.from==='device'&&stats.offered===0&&spare.size===0&&list.known.size>=40;
+  const staleNow=list.last.length>=STALE&&list.last.filter(Boolean).length<=FITTING&&(!proven||list.missStreak>=STALE*2)&&(!waitingLargeDevice||list.missStreak>=STALE*3);
   if(!stats.stale&&list.known.size&&staleNow&&spare.size+(stats.offered?0:1)>0){stats.stale=true;queue.drop();spare.clear();list.end?.();}
   return key;
  };

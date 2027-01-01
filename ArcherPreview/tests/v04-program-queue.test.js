@@ -9,7 +9,7 @@ const {Engine}=await import('@babylonjs/core/Engines/engine.js');
 const {Logger}=await import('@babylonjs/core/Misc/logger.js');
 const {Observable}=await import('@babylonjs/core/Misc/observable.js');
 Logger.LogLevels=Logger.NoneLogLevel;
-const {installProgramQueue,laterProgram,programQueueFor,programText,withoutWaiting,BATCH,LATER_PAUSE}=await import('../src/program-queue.js');
+const {installProgramQueue,laterProgram,programQueueFor,programText,withoutWaiting,BATCH,LATER_PAUSE,AHEAD_PLAY_PAUSE}=await import('../src/program-queue.js');
 
 const BUILD=45,engines=[];
 // An effect that never gets ready asks for two minutes: with the engine gone it stops.
@@ -130,6 +130,24 @@ test('ahead is built only where nobody is looking; what is asked for goes first'
  p.queue.offer([text(1),text(2),text(3),text(4)]);p.run(500);assert.equal(p.log.links,0,'nothing in play');
  hidden=true;p.queue.flush();p.run(1);const e=effect(p,9);p.run(3*BUILD+10,[e]);
  assert.equal(p.log.links>=4,true);p.run(BUILD*2+20,[e]);assert.ok(e.isReady());assert.equal(p.clock.stood,0);
+});
+
+test('after trickle() in play, remaining ahead programs warm one at a time with calm spacing and zero script stall',async()=>{
+ let hidden=true;const src=phone({covered:()=>true}),texts=[];src.queue.onAsk=(v,f)=>texts.push([v,f]);
+ const seen=[1,2,3,4,5,6].map(n=>effect(src,n));src.run(500,seen);
+ const q=phone({covered:()=>hidden}),sc=place();q.queue.watch(sc);
+ q.queue.offer(texts);q.run(5);assert.equal(q.log.links,3,'first covered batch');
+ // Cover prepares to lift: rest() pauses ahead; reveal calls trickle().
+ let rested=null;void q.queue.rest().then(v=>{rested=v;});for(let i=0;i<60&&rested===null;i++){q.run(5);await moment(0);}
+ assert.equal(rested,true);hidden=false;q.queue.trickle();
+ q.run(AHEAD_PLAY_PAUSE.initial-20);assert.equal(q.log.links,3,'initial play grace period');
+ q.run(40);assert.equal(q.log.links,4,'first play trickle builds 1 shader');
+ q.run(BUILD+AHEAD_PLAY_PAUSE.least-20);assert.equal(q.log.links,4,'calm pause between play trickle builds');
+ q.run(800);assert.equal(q.log.links,6,'all remaining ahead shaders warmed cleanly in play');
+ assert.equal(q.queue.stats.aheadPlayBuilt,3);assert.equal(q.clock.stood,0);
+ // Now asking for the 6th shader during draw hits instantaneously with zero atOnce stall!
+ const late=effect(q,6);assert.equal(drawn(sc,()=>late.isReady()),true);
+ assert.equal(q.queue.stats.atOnce,0,'zero synchronous atOnce stall');assert.equal(q.clock.stood,0);
 });
 
 test('one that is asked for while it waits among those built ahead is built once',()=>{
