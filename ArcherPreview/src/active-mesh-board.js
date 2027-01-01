@@ -39,6 +39,9 @@ let on=fastSwitch('view',value=>{on=value;});
 export const boardOn=()=>on;
 export function setActiveMeshBoard(value){on=!!value;}
 let edges=0,edge=fastSwitch('edge',value=>{edge=!!value;edges++;});
+let compactLive=fastSwitch('floorchunks',value=>{compactLive=value;});
+export const compactBoardOn=()=>compactLive;
+export function setCompactBoard(value){compactLive=!!value;}
 
 // ---- where a node stands ----
 // Node.isSynchronized with the parts of the node at hand. A part that is replaced marks the node, and a marked node that is worked out gets a new number
@@ -139,6 +142,7 @@ export class ActiveMeshBoard{
  constructor(scene,candidates){
   this.scene=scene;this.candidates=candidates;this.dirty=true;this.moved=[];this.count=0;this.at=0;this.inside=false;this.disposed=false;this.known=null;this.map=maps;
   this.rows=[];this.used=[];this.before=[];this.opened=0;this.extra=0;this.planes=new Float64Array(24);this.room(0);
+  this.liveIdx=new Int32Array(0);this.liveCount=0;this.liveDirty=true;
   // way: how far the edges can have come up to now; last: the planes of the last choice; reach: how far from the middle of the map the farthest still thing reaches.
   this.way=0;this.last=new Float64Array(24);this.fresh=true;this.edges=edges;this.reach=0;
   this.stats={rows:0,seen:0,builds:0,read:0,reread:0,mismatches:0,frames:0,edge:0};
@@ -178,14 +182,14 @@ export class ActiveMeshBoard{
   close(from);
   while(from<old){const row=rows[from++];if(!row.gone)return this.build();forget(row);}
   for(;to<n;to++)this.enter(list[to],to);
-  rows.length=n;this.count=n;this.stats.rows=n;
+  rows.length=n;this.count=n;this.stats.rows=n;this.liveDirty=true;
  }
  build(){
   const list=this.scene.meshes,n=list.length;this.dirty=false;this.reach=0;
   for(let i=0;i<this.count;i++)forget(this.rows[i]);
   if(this.kind.length<n)this.room(Math.ceil(n*1.25)+16);
   for(let i=0;i<n;i++)this.enter(list[i],i);
-  this.rows.length=n;this.count=n;this.moved.length=0;this.stats.builds++;this.stats.rows=n;
+  this.rows.length=n;this.count=n;this.moved.length=0;this.stats.builds++;this.stats.rows=n;this.liveDirty=true;
  }
  enter(mesh,i){const row=mesh[ROW]=new Row(this,mesh);row.index=i;this.rows[i]=row;this.read(row);this.stats.read++;}
  // Which kind of row a mesh is.
@@ -220,7 +224,14 @@ export class ActiveMeshBoard{
    far=Math.sqrt(far);if(!(far<=this.reach))this.reach=far;
   }else if(kind===USUAL){row.joint??=jointOf(mesh);row.levels=mesh._internalMeshDataInfo._LODLevels;row.instances=mesh.instances;row.sourced=true;this.vertices[i]=mesh.getTotalVertices();}
   // getBoundingInfo above may have brought the box up to date and so told of itself.
-  row.stale=false;this.kind[i]=kind;
+  row.stale=false;if(this.kind[i]!==kind)this.liveDirty=true;this.kind[i]=kind;
+ }
+ rebuildLive(){
+  const n=this.count,kind=this.kind;
+  if(this.liveIdx.length<n)this.liveIdx=new Int32Array(Math.ceil(n*1.25)+16);
+  const out=this.liveIdx;let c=0;
+  for(let i=0;i<n;i++)if(kind[i]!==NONE)out[c++]=i;
+  this.liveCount=c;this.liveDirty=false;
  }
  // Rows whose mesh told of itself.
  reread(){
@@ -255,9 +266,12 @@ export class ActiveMeshBoard{
   const a0=P[0],a1=P[1],a2=P[2],a3=P[3],b0=P[4],b1=P[5],b2=P[6],b3=P[7],c0=P[8],c1=P[9],c2=P[10],c3=P[11],d0=P[12],d1=P[13],d2=P[14],d3=P[15],e0=P[16],e1=P[17],e2=P[18],e3=P[19],f0=P[20],f1=P[21],f2=P[22],f3=P[23];
   if(edge)this.go(camera.globalPosition);
   const near=edge,way=this.way,due=this.due,state=this.state,kind=this.kind,S=this.sphere,plus=this.plus,until=this.until,rows=this.rows,n=this.count,pre=scene._preActiveMeshStage,active=scene._activeMeshes,actives=camera._activeMeshes;
+  const useCompact=compactLive;
+  if(useCompact&&this.liveDirty)this.rebuildLive();
+  const liveIdx=this.liveIdx,loopEnd=useCompact?this.liveCount:n;
   const round=++rounds;this.opened=0;this.extra=0;let vertices=0,asked=0;
-  for(let i=0;i<n;i++){
-   const what=kind[i];if(what===NONE)continue;
+  for(let li=0;li<loopEnd;li++){
+   const i=useCompact?liveIdx[li]:li,what=kind[i];if(what===NONE)continue;
    if(what===STILL){
     if(near){if(way>=due[i])this.ask(i);if(state[i]===0)continue;}
     else{const o=i*4,x=S[o],y=S[o+1],z=S[o+2],r=-S[o+3];

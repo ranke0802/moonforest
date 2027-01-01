@@ -18,11 +18,14 @@ import {strip} from './v03/look/kept-strip.js';
 // mesh[RUNS]: {draw(part,pieces)} what draw-lane.js does instead of one draw of the whole range. Babylon's own way comes here through mesh._draw. pieces: 0, or 1 where the ground is drawn as one instance of itself (it is in every map of
 // the outdoors: scene-lighting.js registerMeshes gives everything that gets shadows a value for its instances).
 export const RUNS=Symbol('of its triangles only those runs that the lens sees');
-export const CELLS=8,MOST=8;
+export const CELLS=8,MOST=8,MULTI_MOST=24;
 const HALF=4;
 // Metres that a square may lie beyond the edge before it is left out: far more than the chip's own rounding. BESIDE: the same for the two edges of a strip, as a share of the picture's width (some three to eight points).
 const EDGE=.05,BESIDE=.004;
 let on=fastSwitch('squares',value=>{on=value;});
+let floorChunks=fastSwitch('floorchunks',value=>{floorChunks=value;});
+export const floorChunksOn=()=>floorChunks;
+export function setFloorChunks(value){floorChunks=!!value;}
 
 /** The place of square (c,r) on Hilbert's curve through n by n of them, n a power of two. */
 export function placeOnCurve(n,c,r){
@@ -96,11 +99,15 @@ export class Squares{
 export function cutGround(mesh,options){
  const {geometry}=mesh,scene=mesh.getScene(),engine=scene.getEngine(),indices=mesh.getIndices(),points=mesh.getVerticesData('position'),side=Math.round(Math.sqrt((points?.length??0)/3));
  if(!on||mesh[RUNS]||engine.isWebGPU||!geometry||!indices||!side||mesh.subMeshes?.length!==1||side*side*3!==points.length||indices.length!==(side-1)*(side-1)*6)return null;
- const squares=new Squares(indices,points,options),total=indices.length,counts=new Int32Array(squares.most),offsets=new Int32Array(squares.most),once=new Int32Array(squares.most).fill(1),native=mesh._draw;let ours=null,several=null,filled=-1;
+ const hasMulti=!!engine._gl?.getExtension?.('WEBGL_multi_draw');
+ const wantMost=options?.most??(floorChunks&&hasMulti?MULTI_MOST:MOST);
+ const squares=new Squares(indices,points,{...options,most:wantMost}),total=indices.length,cap=Math.max(squares.most,MULTI_MOST),counts=new Int32Array(cap),offsets=new Int32Array(cap),once=new Int32Array(cap).fill(1),native=mesh._draw;let ours=null,several=null,filled=-1;
  function lay(){
   // (after a lost context Babylon has laid the list in rows again)
   if(!geometry._indexBuffer||geometry.isDisposed?.())return;engine._releaseBuffer?.(geometry._indexBuffer);geometry._indexBuffer=ours=engine.createIndexBuffer(squares.list(),false,'ground, in squares');geometry._disposeVertexArrayObjects();
-  several=engine._gl?.getExtension?.('WEBGL_multi_draw')??null;filled=-1;
+  several=engine._gl?.getExtension?.('WEBGL_multi_draw')??null;
+  squares.most=options?.most??(floorChunks&&several?MULTI_MOST:MOST);
+  squares.eye.fill(NaN);filled=-1;
  }
  const fits=part=>on&&part.indexStart===0&&part.indexCount===total&&geometry._indexBuffer===ours&&mesh.getWorldMatrix().isIdentity();
  /** The corners are bound. Gives how many places of the list were drawn. */
