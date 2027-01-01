@@ -873,7 +873,7 @@ function applyRenderQuality() {
   }
   resizeScreenProjection();
   renderActivity.wake();
-  engine.maxFPS=renderActivity.limit({quality:qualityMode,thermalRest:!!thermal?.idleRest,restFps:thermal?.idleFpsCap??45,activeCap:thermal?.activeFpsCap??null});
+  engine.maxFPS=renderActivity.limit({quality:qualityMode,thermalRest:!!thermal?.idleRest,restFps:thermal?.idleFpsCap??60,activeCap:thermal?.activeFpsCap??null});
   world?.lighting.setQuality(qualityMode);applyAdaptiveShadows();syncPhoneSharpen();world?.look?.power(qualityMode,thermal?.stage??0);
   $('#quality-select').value = qualityMode;
   if(!document.hidden)frameLoop?.invalidate();
@@ -1736,7 +1736,7 @@ function syncCaveFog(force=false){if(actor&&!actor.isDisposed()&&world.caveFog){
 // render() scratch, reused every frame (the ready branch): each receiver reads (destructures) it during the call and keeps nothing.
 // 0.4: under a painting that fills the screen the world goes on but is not drawn (covered-world.js, ?fast-cover=0).
 const coveredWorld=versionRoute.edition==='moonforest-0.4'?createCoveredWorld({canvas,redraw:draw=>{if(!ready||!world?.scene)return;try{world.v03?.beforeRender?.();draw();}finally{world.v03?.afterRender?.();}}}):null;
-const renderLimitState={busy:false,quality:null,thermalRest:false,overlayOpen:false,restFps:45,activeCap:null};
+const renderLimitState={busy:false,quality:null,thermalRest:false,overlayOpen:false,restFps:60,activeCap:null};
 const thermalSampleState={active:false,told:false,workMs:undefined,adaptiveLevel:0,domainActive:false};
 const chainRunTransition={clipTime:0,loop:true,blendDuration:.12};
 const playerAudioState={character:'',position:null,duration:1,clipTime:0,strideScale:1,mounted:false};
@@ -1968,7 +1968,7 @@ function render(dt) {
     renderLimitState.busy=busy;renderLimitState.quality=qualityMode;
     renderLimitState.thermalRest=!!thermal?.idleRest;
     renderLimitState.overlayOpen=overlayOpen;
-    renderLimitState.restFps=thermal?.idleFpsCap??45;
+    renderLimitState.restFps=thermal?.idleFpsCap??60;
     renderLimitState.activeCap=thermal?.activeFpsCap??null;if(framePace){framePace.stage=thermal?.stage??0;framePace.lean=thermal?.lean??0;}
     const frameLimit=renderActivity.limit(renderLimitState);
     if(engine.maxFPS!==frameLimit)engine.maxFPS=frameLimit;

@@ -119,7 +119,8 @@ test('45, the least the heat guard may go to: 3, 3 and 2 refreshes of 120, 1, 1 
  }
  // As much work as a hot phone has: the same row, nothing of 42 or 8 ms in it.
  const {gaps}=play(120,45,{frames:420,skip:60,work:15});assert.ok(gaps.every(g=>g>15.9&&g<25.8),`${Math.min(...gaps).toFixed(1)} to ${Math.max(...gaps).toFixed(1)}`);assert.ok(Math.abs(mean(gaps)-1000/45)<.15);
- assert.equal(THERMAL_PROFILES.auto2.activeFpsCap,45);
+ assert.equal(THERMAL_PROFILES.auto2.activeFpsCap,60);
+ assert.equal(THERMAL_PROFILES.auto2.idleFpsCap,60);
 });
 
 test('at 45 a picture that came late is not made up for, and a touch begins the row anew',()=>{
