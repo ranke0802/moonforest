@@ -177,9 +177,9 @@ test('c2-prologue morning transition updates chapter-stage sky cue so the wagon 
  assert.equal(hours.at(-1),FILM.morning,'entering title guarantees morning immediately');
 });
 
-// 2027-01-01 S23 FIX4 (Scene 11): fallen-Elena curls hand_f1L/hand_f2L/hand_thL tightly around the dried flower stem,
-// softens closed-lid zOffset so eyelashes never punch through front bangs, and frames hand shot cleanly without cropping Vivian's face.
-test('c2-prologue hand shot curls Elena fingers tightly around the stem, softens lid zOffset, and keeps Vivian head uncropped out of hand frame',async t=>{
+// 2027-01-02 FIX: fallen-Elena curls hand_f1L/hand_f2L/hand_thL tightly around the dried flower stem,
+// softens closed-lid zOffset so eyelashes never punch through front bangs, and frames BOTH Vivian's uncropped face AND Elena's gripping fingers cleanly inside the hand shot.
+test('c2-prologue hand shot curls Elena fingers tightly around the stem, softens lid zOffset, and frames Vivian head uncropped inside hand shot',async t=>{
  quiet(t);
  const {scene}=bareStage(t),world={scene,mapId:'great-plains',terrain:{heightAt:()=>0},shadows:null,lighting:null};
  const loaded=[];
@@ -202,9 +202,12 @@ test('c2-prologue hand shot curls Elena fingers tightly around the stem, softens
  assert.ok(Vector3.Distance(palm,tips)<.048,'curled fingers wrap into palm (<4.8 cm, flat open was 8.2 cm): '+(Vector3.Distance(palm,tips)*100).toFixed(1)+'cm');
  const lidMat=elena.record?.living?.lids?.mesh?.material;
  if(lidMat)assert.ok(Math.abs(lidMat.zOffset)<=.5,'closed-lid zOffset softened so bangs never z-fight eyelashes: '+lidMat.zOffset);
- // Verify Vivian's head is cleanly outside the top of the hand shot frame (never awkwardly half-cropped).
+ // Verify BOTH Vivian's crown/face AND Elena's hand are cleanly inside the frame with generous headroom (never cropped at top edge).
  const vHead=vivian.root.getDescendants(false).find(n=>n.name.endsWith(':Head'));vHead.computeWorldMatrix(true);
+ const vTop=vHead.absolutePosition.add(new Vector3(0,.16,0));
  const fwd=aim.subtract(eye).normalize(),right=Vector3.Cross(fwd,Vector3.UpReadOnly).normalize(),up=Vector3.Cross(right,fwd).normalize();
- const d=vHead.absolutePosition.subtract(eye),z=Vector3.Dot(d,fwd),yPct=50-50*Vector3.Dot(d,up)/(z*Math.tan(.4));
- assert.ok(yPct<-15,'Vivian head stays cleanly outside top edge of hand close-up: yPct='+yPct.toFixed(1));
+ const projY=pt=>{const d=pt.subtract(eye),z=Vector3.Dot(d,fwd);return 50-50*Vector3.Dot(d,up)/(z*Math.tan(.4));};
+ const headY=projY(vHead.absolutePosition),topY=projY(vTop);
+ assert.ok(topY>=5&&topY<=32,'Vivian crown stays uncropped with headroom inside top of frame: topY='+topY.toFixed(1));
+ assert.ok(headY>=20&&headY<=50,'Vivian face clearly visible in upper-center of hand shot: headY='+headY.toFixed(1));
 });

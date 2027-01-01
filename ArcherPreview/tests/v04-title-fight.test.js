@@ -196,3 +196,32 @@ test('boot starts pair prefetch behind the logo and keeps startEnded deferred du
  assert.match(main,/releaseLoadCover\?\.\(\);if\(preparationCovered\(\)\)programQueueFor\(engine\)\?\.flush\(\);/,'program queue flushes when title cover remains active after load cover lifts');
  assert.match(main,/bare:!!bare&&world\.v03\?\.heroAway!==true/,'chapter 2 start skips bare scabbard double-load');
 });
+
+test('behindVeil staging prepares pair, longsword and wolf in parallel with zero black curtain and clean single-file failure fallback',async()=>{
+ const seen=[];
+ const f=title({told:true,curtain:on=>seen.push(on)});
+ await f.attract.startAttract({behindVeil:true});
+ assert.deepEqual(seen,[],'never draws a black curtain behind a visible menu');
+ assert.equal(f.state.pair,true);
+ assert.equal(f.state.attract,true);
+ assert.equal(f.state.attractFade,1,'wolf is fully opaque at reveal');
+ assert.equal(f.actor.enabled,true);
+ assert.ok(f.calls.includes('wolves 1')&&f.calls.includes('longsword'));
+ // Single cast failure (e.g. joachim.glb 500): falls back to Rika cleanly with zero hang or curtain.
+ const brokenPair=[],g=title({told:true,comes:false,curtain:on=>brokenPair.push(on)});
+ let dressed=0;g.api.dressHero=async()=>{dressed++;};
+ await g.attract.startAttract({behindVeil:true});
+ assert.deepEqual(brokenPair,[]);
+ assert.equal(dressed,1,'falls back to Rika when pair fails');
+ assert.equal(g.state.pair,false);
+ assert.equal(g.state.attract,true);
+ assert.equal(g.actor.enabled,true);
+ // Single wolf failure (e.g. alpha-wolf 500): reveals hero/pair cleanly without trapping loading.
+ const brokenWolf=[],h=title({told:true,curtain:on=>brokenWolf.push(on)});
+ h.battle.summon=async()=>{throw new Error('500 alpha-wolf');};
+ await h.attract.startAttract({behindVeil:true});
+ assert.deepEqual(brokenWolf,[]);
+ assert.equal(h.state.pair,true);
+ assert.equal(h.state.attract,true);
+ assert.equal(h.actor.enabled,true);
+});

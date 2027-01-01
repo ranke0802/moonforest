@@ -52,6 +52,8 @@ html:has(#app[data-character-menu]) .v03-hud{visibility:hidden}
 .mf-skill-training .mf-menu-people{margin:0;flex:0 1 auto}.mf-skill-training .mf-menu-people button{flex:0 1 auto;min-height:36px;padding:2px 10px}
 .mf-town-item-icon[data-item-icon^=saint-]{background-image:url('./art/saint-gear.webp');background-size:300% 100%;background-position:var(--mf-item-x,0%) 0}
 .mf-town-item-icon[data-item-icon=saint-emblem-broken]{--mf-item-x:50%}.mf-town-item-icon[data-item-icon=saint-robe]{--mf-item-x:100%}
+.mf-town-item-icon[data-item-id=fur-cape]{filter:saturate(.38) brightness(.72) contrast(1.18)}
+.mf-town-item-icon[data-item-id=purple-cloak]{filter:hue-rotate(235deg) saturate(1.55) brightness(.92)}
 .mf-menu-grid button>.mf-town-item-icon{inline-size:86%;block-size:86%;align-self:center}
 .mf-menu-item>.mf-town-item-icon{--mf-item-icon-size:clamp(42px,10vmin / var(--v03-ui,1),72px);display:block;margin:4px 0}
 .mf-menu-slots small,.mf-menu-item>small{color:#c9bb99;font-size:13px}

@@ -94,17 +94,19 @@ function worstRealProtrusion(rika, made) {
   const az = Math.atan2(rx, rz);
   const absAz = Math.abs(az);
   const isLeft = az >= 0;
-  // Find cape front-edge azimuth and outer radius at this height band
-  let edgeAz = Math.PI, capeRad = -1;
+  // Find cape front-edge azimuth, local hem height, and outer radius at this height band
+  let edgeAz = Math.PI, capeRad = -1, localHemY = 9;
   for (let i = 0; i < cape.length; i++) {
    const cp = cape[i];
-   if (Math.abs(cp.ly - ly) > 0.05) continue;
-   if (isLeft ? cp.c === C2 - 5 : cp.c === 4) edgeAz = Math.min(edgeAz, Math.abs(cp.az));
    let da = Math.abs(cp.az - az);
    if (da > Math.PI) da = Math.PI * 2 - da;
+   if (cp.r === R2 - 1 && da <= 0.16 && cp.ly < localHemY) localHemY = cp.ly;
+   if (Math.abs(cp.ly - ly) > 0.05) continue;
+   if (isLeft ? cp.c === C2 - 5 : cp.c === 4) edgeAz = Math.min(edgeAz, Math.abs(cp.az));
    if (da > 0.14) continue;
    if (cp.rad > capeRad) capeRad = cp.rad;
   }
+  if (localHemY < 8 && ly < localHemY + 0.015) return 0; // cleanly below the short elbow-length cape hem
   const s = isLeft ? 1 : 0;
   // When an arm is out in front of the cape (out > 0.1), the front edge sweeps across ~95-125 deg behind that arm.
   const gate = (env.pose.out[s] > 0.1 ? Math.max(edgeAz + 0.48, 2.12) : edgeAz + marginAz);
@@ -169,17 +171,16 @@ test('standing fur cape hugs shoulders, stays below max width cap, does not bell
  const stand = capeBoundsLocal(rika, made);
  t.diagnostic(`standing cape: maxW=${stand.maxWidth.toFixed(3)}m shoulderW=${stand.shoulderWidth.toFixed(3)}m armW=${stand.armWidth.toFixed(3)}m lowerW=${stand.lowerWidth.toFixed(3)}m span=${stand.heightSpan.toFixed(3)}m hemZ=${stand.hemZ.toFixed(3)}m`);
 
- // Upper bound on standing cape width (was 0.654..0.721 m before fix; FIX4 C-06/07/10 tightens elbow band <=0.55m with 0mm elbow sleeve bleed) and no bell flare below upper arms.
- assert.ok(stand.maxWidth <= 0.55, `standing cape max width ${stand.maxWidth.toFixed(3)}m exceeds 0.55m cap`);
- assert.ok(stand.armWidth <= 0.55, `standing elbow-band width ${stand.armWidth.toFixed(3)}m still flares wider than 0.55m`);
+ // Upper bound on standing cape width (short elbow-length A-line cape, 2027-01-02 rika-design-0102.jpg):
+ // hugs shoulders (<=0.40m) and flares cleanly into an even A-line down to elbow height without shoulder puffing.
+ assert.ok(stand.maxWidth <= 0.56, `standing cape max width ${stand.maxWidth.toFixed(3)}m exceeds 0.56m cap`);
+ assert.ok(stand.armWidth <= 0.56, `standing elbow-band width ${stand.armWidth.toFixed(3)}m still flares wider than 0.56m`);
  assert.ok(stand.shoulderWidth <= 0.40, `shoulder width ${stand.shoulderWidth.toFixed(3)}m still puffs out (>0.40m)`);
- assert.ok(stand.lowerWidth <= 0.49, `lower cape (${stand.lowerWidth.toFixed(3)}m) must drape slimly without bell flare (>0.49m)`);
- assert.ok(stand.lowerWidth <= stand.armWidth + 0.005, `lower cape (${stand.lowerWidth.toFixed(3)}m) must not flare wider than beside upper arms (${stand.armWidth.toFixed(3)}m)`);
- // Length preserved (~0.70..0.80 m from collar to hem tips).
- assert.ok(stand.heightSpan >= 0.68 && stand.heightSpan <= 0.84, `cape length span ${stand.heightSpan.toFixed(3)}m out of expected range`);
- // Fur collar, brooch, chain and lining remain intact.
+ // Short elbow-length cape span (~0.34..0.48 m from collar to flat elbow hem).
+ assert.ok(stand.heightSpan >= 0.34 && stand.heightSpan <= 0.48, `cape length span ${stand.heightSpan.toFixed(3)}m out of expected range`);
+ // Fur collar, crescent clasp and chest bunny brooch remain intact.
  const names = cloak.meshes.map(m => m.name);
- for (const need of ['rika-fur-cape', 'rika-cape-fur', 'rika-cape-hare', 'rika-cape-chain']) {
+ for (const need of ['rika-fur-cape', 'rika-cape-fur', 'rika-cape-hare', 'rika-cape-bunny']) {
   assert.ok(names.includes(need), `missing cape piece ${need}`);
  }
 

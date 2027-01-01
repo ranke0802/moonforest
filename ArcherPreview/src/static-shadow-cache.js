@@ -103,18 +103,22 @@ export function releaseCachedRenderLists(target){
 // `most` of them, or until nothing more has come for `wait` pictures. The two maps lie one over the other and only the nearest depth counts: which of them
 // somebody is drawn into makes no difference to the picture. Off: ?fast-still=0 (or ?fast=0).
 let patient=fastSwitch('still',value=>{patient=value;});
+let shadowSplitCache=fastSwitch('shadowsplit',value=>{shadowSplitCache=value;});
 export const stillCastersWait=()=>patient;
 export function setStillCastersWait(value){patient=!!value;}
+export function setStaticShadowSplit(value){shadowSplitCache=!!value;}
 export class StillCasters{
- constructor({wait=40,most=12}={}){this.wait=wait;this.most=most;this.drawn=[];this.waiting=[];this.count=0;this.since=-1;}
+ constructor({wait=40,most=12,split=false}={}){this.wait=wait;this.most=most;this.split=split;this.drawn=[];this.waiting=[];this.count=0;this.since=-1;}
  /** wanted: the still casters of this picture in the order of the map's list; due: the map is to be drawn anew anyway. True: draw it now, with `drawn` in it. Together
   *  `drawn` and `waiting` are always the wanted ones. */
  sort(wanted,due,frame){
   const {drawn,waiting}=this;let met=0,n=0;
   for(let i=0;i<wanted.length;i++){const mesh=wanted[i];if(met<drawn.length&&drawn[met]===mesh)met++;else waiting[n++]=mesh;}
   if(n!==this.count){this.count=n;this.since=frame;}
+  const waitLimit=this.split&&shadowSplitCache?Math.max(this.wait,90):this.wait;
+  const mostLimit=this.split&&shadowSplitCache?Math.max(this.most,16):this.most;
   // Somebody of those drawn has gone (or stands at another place of the list): anew.
-  if(!due&&met===drawn.length&&(n===0||patient&&n<=this.most&&frame-this.since<this.wait)){waiting.length=n;return false;}
+  if(!due&&met===drawn.length&&(n===0||patient&&n<=mostLimit&&frame-this.since<waitLimit)){waiting.length=n;return false;}
   for(let i=0;i<wanted.length;i++)drawn[i]=wanted[i];drawn.length=wanted.length;waiting.length=0;this.count=0;this.since=frame;return true;
  }
  forget(){const had=this.drawn.length>0;this.drawn.length=this.waiting.length=this.count=0;return had;}
@@ -143,7 +147,7 @@ export function installStaticShadowCache(lighting,{decorate}={}){
   map.createDepthStencilTexture(0,false,false,1,14,'MoonForestStaticShadowDepth');
   if(lighting.gameplayV03===true)installDepthOnly(cache);
   map.renderList=mainMap.renderList;
-  const casters=new StillCasters(),state={active:true,dirty:true,renders:0,copies:0,statics:casters.drawn,waiting:casters.waiting,position:new Vector3(NaN,0,0),direction:new Vector3(NaN,0,0),missing:false,levels:0};
+  const casters=new StillCasters({split:true}),state={active:true,dirty:true,renders:0,copies:0,statics:casters.drawn,waiting:casters.waiting,position:new Vector3(NaN,0,0),direction:new Vector3(NaN,0,0),missing:false,levels:0};
   map.getCustomRenderList=()=>state.statics;
   const isReady=cache.isReady.bind(cache);
   cache.isReady=(...args)=>{const ready=isReady(...args);if(!ready)state.missing=true;return ready;};
@@ -178,7 +182,10 @@ export function installStaticShadowCache(lighting,{decorate}={}){
     // map that is gone. The next draw redoes the cache anyway.
     if(!state.active||!scene.shadowsEnabled||!lighting.shadowsActive||!light.isEnabled()){forget();return;}
     const lists=lighting.shadowCasterLists?.();if(!lists){forget();return;}
-    if(!light.position.equals(state.position)||!light.direction.equals(state.direction)){state.dirty=true;state.position.copyFrom(light.position);state.direction.copyFrom(light.direction);}
+    const dirMoved=shadowSplitCache
+      ?(!Number.isFinite(state.direction.x)||Vector3.DistanceSquared(light.direction,state.direction)>1e-6)
+      :!light.direction.equals(state.direction);
+    if(!light.position.equals(state.position)||dirMoved){state.dirty=true;state.position.copyFrom(light.position);state.direction.copyFrom(light.direction);}
     if(!casters.sort(lists.statics,state.dirty,scene.getFrameId()))return;
     state.missing=false;
     map.render(false);state.renders++;releaseCachedRenderLists(map);

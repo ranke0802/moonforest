@@ -1,5 +1,6 @@
 import {Animatable,Animation,AnimationGroup,Quaternion,RuntimeAnimation,Vector3} from '@babylonjs/core';
 import {clipRowsOn,layGroup,layGroups,rowsHold,rowsOfGroup,sameJoints} from './clip-rows.js';
+import './v03/live-animatables.js';
 // group.goToFrame(frame,true) without Babylon's new Quaternion/Vector3 per LINEAR channel and frame (Quaternion.Slerp,
 // Vector3.Lerp): the same *ToRef math into one module scratch per type. RuntimeAnimation.setValue copies the value
 // into the runtime's own currentValue (or blends from it) before returning, so no channel keeps the scratch.

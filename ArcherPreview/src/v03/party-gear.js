@@ -11,8 +11,8 @@ import {speaker,t} from './i18n.js';
 import {SLOTS} from './character-menu-data.js';
 
 export const PEOPLE=Object.freeze({
- elena:Object.freeze({name:'엘레나',light:true,slots:Object.freeze(SLOTS.filter(slot=>slot!=='shield')),labels:Object.freeze({sword:'char.slot.emblem',armor:'char.slot.robe'})}),
- joachim:Object.freeze({name:'요아힘',light:false,slots:SLOTS,labels:Object.freeze({})}),
+ elena:Object.freeze({name:'엘레나',light:true,slots:Object.freeze(SLOTS.filter(slot=>slot!=='shield'&&slot!=='cloak')),labels:Object.freeze({sword:'char.slot.emblem',armor:'char.slot.robe'})}),
+ joachim:Object.freeze({name:'요아힘',light:false,slots:Object.freeze(SLOTS.filter(slot=>slot!=='cloak')),labels:Object.freeze({})}),
 });
 // The bare name inside a sentence; with the title where it stands as a name plate.
 export const personName=id=>PEOPLE[id]?t('party.name.'+id):null;

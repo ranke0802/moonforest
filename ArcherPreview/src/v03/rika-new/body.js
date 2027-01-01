@@ -30,6 +30,7 @@ import {WET_CAPE} from '../look/wet-cape.js';
 import {createSheathStraps} from './page/src/sheath-straps.js';
 import {createSlimSheath} from './sheath.js';
 import {createArmOver} from './arm-over.js';
+import {attachRikaStockings} from './stockings.js';
 import {createCollars} from './collars.js';
 import {nativeRikaCounts,nativeRikaOn} from '../native-rika-fast.js';
 
@@ -44,11 +45,11 @@ const NONE=Object.freeze([]),isInk=mesh=>mesh.metadata?.moonforestOutline===true
 export async function createNewRika({world,scene=world.scene,container,actor,carrier=null,sword=null,shield=null,scabbard=()=>null,run=()=>null,idle=null,camera=null,cape=true,signal=null}){
  await openRikaFiles({signal});const gone=()=>signal?.aborted||scene.isDisposed;if(gone())return null;
  // Before her programs are built (cast-direct.js add): lit up where she is hit, the player's sharpness, and that an arm which has come out of the cape is drawn before it (arm-over.js).
- const over=createArmOver(),dress=meshes=>{const skins=meshes.filter(m=>m.skeleton&&!isInk(m)&&m.getTotalVertices?.()>0);for(const m of skins)m.metadata={...m.metadata,moonforestPlayerFlash:true};if(camera)applyPlayerDetail({meshes:skins},camera,{v03Sharpen:true});over.wear(skins);};
+ const over=createArmOver();let stockings=null;const dress=meshes=>{const skins=meshes.filter(m=>m.skeleton&&!isInk(m)&&m.getTotalVertices?.()>0);for(const m of skins)m.metadata={...m.metadata,moonforestPlayerFlash:true};if(camera)applyPlayerDetail({meshes:skins},camera,{v03Sharpen:true});over.wear(skins);stockings?.dispose?.();stockings=attachRikaStockings(skins);};
  const place={scene,shadows:world.shadows,lighting:{registerMeshes(meshes){world.lighting?.registerMeshes?.(meshes);dress(meshes);}}};
  const rika=await alone(async()=>{try{return gone()?null:await addRika(place);}finally{OWN.skirt=OWN.noRoom=null;}});if(!rika)return null;
  // The skirt that lies on her thighs in a roll (page/skirt-wrap.js): no arm, a line as her sheath has it, and lit up with her.
- const wrap=rika.fit?.wrap??null;over.none([rika.fit?.lining?.mesh,rika.fit?.lining?.panel,wrap?.mesh]);if(wrap?.ink)wrap.ink.material=outlineMaterial(scene,/^moonforest-character-outline(?:-(.+)-exterior)?$/.exec(wrap.ink.material?.name?.replace(/\|.*$/,'')??'')?.[1]??false);
+ const wrap=rika.fit?.wrap??null;const nonLegMeshes=[rika.fit?.lining?.mesh,rika.fit?.lining?.panel,wrap?.mesh];over.none(nonLegMeshes);stockings?.none(nonLegMeshes);if(wrap?.ink)wrap.ink.material=outlineMaterial(scene,/^moonforest-character-outline(?:-(.+)-exterior)?$/.exec(wrap.ink.material?.name?.replace(/\|.*$/,'')??'')?.[1]??false);
  rika.collars=createCollars(rika.rig);const {record,root,rig}=rika,asset=record.encounter.asset,grow=RIKA_HEIGHT/WARRIOR_HEIGHT;let puppet,sheath=null;
  try{const [living]=await Promise.all([wearFace({scene,record,root,along:[rika.line?.mesh]}),createSlimSheath({scene,lighting:world.lighting,shadows:world.shadows,camera,signal}).then(made=>{sheath=made;},error=>console.warn('[new Rika] her sheath',error))]);over.lines(asset.meshes);over.hold(sword);await over.ready();rika.battle=living?.battle??null;/* what a fight does to her face: page/src/cast.js alive() */
   if(rika.battle?.mouth){const mouthRest=()=>!(rika.battle?.mouth?.jaw>1e-4);for(const m of asset.meshes)if(isInk(m)&&/-head\b/.test(m.parent?.material?.name??''))(m.metadata??={}).mouthRest=mouthRest;}
@@ -97,7 +98,7 @@ export async function createNewRika({world,scene=world.scene,container,actor,car
   if(x===D[o]&&y===D[o+1]&&z===D[o+2]&&a===D[o+3]&&b===D[o+4]&&c===D[o+5]&&d===D[o+6]&&e===D[o+7]&&f===D[o+8]&&g===D[o+9])continue;
   p.copyFromFloats(D[o],D[o+1],D[o+2]);q.copyFromFloats(D[o+3],D[o+4],D[o+5],D[o+6]);s.copyFromFloats(D[o+7],D[o+8],D[o+9]);n.markAsDirty();D[o]=x;D[o+1]=y;D[o+2]=z;D[o+3]=a;D[o+4]=b;D[o+5]=c;D[o+6]=d;D[o+7]=e;D[o+8]=f;D[o+9]=g;}}
  const PLAIN=Object.freeze({plain:true}),nothing={state:'',moving:false,sprinting:false,speed:0,back:false,strolls:false,airborne:false,jump:null,plunge:false,landed:9,rollT:null,rollWay:{x:0,z:1},guard:null,wasGuard:null,guardT:9,strikeT:null,ring:false,tap:false,attackT:null,drawing:null,drawT:0,inSheath:true,hilt:null,mouth:null,holds:[false,false],yaw:0,result:null,plain:true,scene:true,struck:null,caught:null,fight:false},NOBODY=[false,false];
- function throwAway(){for(const m of asset.meshes)try{world.shadows?.removeShadowCaster?.(m,false);}catch{/* it was none */}rika.cape?.dispose?.();rika.straps?.dispose();sheath?.dispose();rika.bust?.veil?.dispose();rika.line?.dispose();record.living?.dispose();record.cloth?.dispose();rika.fit?.wrap?.dispose();rika.fit?.lining?.dispose?.();asset.dispose();root.dispose();}
+ function throwAway(){for(const m of asset.meshes)try{world.shadows?.removeShadowCaster?.(m,false);}catch{/* it was none */}stockings?.dispose?.();stockings=null;rika.cape?.dispose?.();rika.straps?.dispose();sheath?.dispose();rika.bust?.veil?.dispose();rika.line?.dispose();record.living?.dispose();record.cloth?.dispose();rika.fit?.wrap?.dispose();rika.fit?.lining?.dispose?.();asset.dispose();root.dispose();}
  const bare=n=>{const s=scabbard?.()??null;puppet.carry({sword,anchor:s?.scabbardAnchor??null,harness:s?.beltHarnessMesh??null,shields});sheath?.hang(puppet.body.anchor);marks();return n;};
  const api={
   rika,record,root,rig,puppet,get meshes(){return all();},release,footing,cloak,straps,sheath,over,height:RIKA_HEIGHT,scale:rika.scale,ready:Promise.resolve(true),old,

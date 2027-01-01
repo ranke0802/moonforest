@@ -464,14 +464,15 @@ test('first run: logo → title → attract battle → new game without reload �
  assert.equal(h.document.querySelector('[data-action="load"]').disabled,false);
  h.shell.update(.016);await settle();
  assert.ok(h.log.includes('suspend:true'));
- assert.equal(h.log.includes(`summon:${TITLE_FOE.kind}:${TITLE_FOE.count}`),false,'title wolf loads after reveal instead of blocking it');
- // The menu waits, black, until the scene is drawn and streaming is quiet (under REVEAL_LIMIT=1.0s).
+ assert.ok(h.log.includes(`summon:${TITLE_FOE.kind}:${TITLE_FOE.count}`),'title wolf stages behind the loading veil so menu and scene reveal together');
+ // The menu waits, behind the loading veil, until the scene, actors and streaming are ready.
  h.state.pending=3;for(let i=0;i<50;i++)h.shell.update(.016);assert.equal(h.document.querySelector('.v03-title').classList.contains('scene-ready'),false);
  h.click('[data-action="new"]');await settle();assert.equal(h.shell.screen,'title','menu clicks wait for the reveal');
  h.state.pending=0;for(let i=0;i<80;i++)h.shell.update(.016);
  assert.ok(h.document.querySelector('.v03-title').classList.contains('scene-ready'));
+ assert.equal(h.document.querySelector('.v03-title').classList.contains('is-curtained'),false,'no black curtain behind the visible menu');
  await settle();
- assert.ok(h.log.includes(`summon:${TITLE_FOE.kind}:${TITLE_FOE.count}`),'alpha wolf enters in the background right after reveal');
+ assert.ok(h.log.includes(`summon:${TITLE_FOE.kind}:${TITLE_FOE.count}`),'alpha wolf is already ready when the menu reveals');
  for(let i=0;i<3;i++)h.shell.update(.016);
  assert.ok(h.battle.encounters.every(foe=>foe.ring.enabled===false),'U37: no attack-warning ring on the title picture');
  // Nothing is preselected (새로하기 is what the keys mark first), and 불러오기 on an empty
@@ -1109,12 +1110,13 @@ test('title keeps world population, extra sounds, score prefetch and camera orbi
  h.finishSplash();await settle();
  h.state.pending=2;
  h.shell.update(.016);await settle();
+ h.shell.update(.016); // compose fight camera behind the veil once
  const alphaBefore=h.camera.alpha;
  for(let i=0;i<60;i++)h.shell.update(.016);
  assert.equal(h.log.includes('prepareWorld'),false,'roaming world waits until reveal');
  assert.deepEqual(h.log.filter(row=>row.startsWith('prefetch:')),[],'opening score prefetch waits until reveal');
  assert.equal(soundsAdded,0,'extra 0.3 sounds wait until reveal');
- assert.equal(h.camera.alpha,alphaBefore,'title camera stays still while veiled');
+ assert.equal(h.camera.alpha,alphaBefore,'title camera stays steady while veiled');
  h.state.pending=0;await h.reveal();h.shell.update(.016);
  assert.equal(h.log.includes('prepareWorld'),true,'world priming starts after reveal');
  assert.ok(h.log.some(row=>row.startsWith('prefetch:')),'opening score prefetches after reveal');
@@ -1220,9 +1222,9 @@ test('the heroine is dressed behind the dream, the picture of a record or the wa
  const {tellEarlierChapters}=await import('../src/v03/chapter-trial.js'),{openNewGame}=await import('../src/v03/chapter-progress.js'),slowly=ms=>ms>=60000?new Promise(()=>{}):Promise.resolve(); // (needHero waits a minute at most)
  const records=(told=true)=>{const local=memory(),session=memory(),seed=createSaveSession({local,session,edition:E,now:()=>50});seed.commit({chapter:2,character:'warrior-plains',title:'x'});if(told)tellEarlierChapters(seed.journey,2);else openNewGame(seed.journey,2);return {local,session,seed};};
  const nobody=harness();assert.equal(nobody.shell.heroAway,false,'a first visit shows her');
- // The start is over (main.js startEnded: the rest of the map and the next screens' files come then) when the menu stands, and with the two when they do: until then the picture is black behind it.
+ // The start is over (main.js startEnded: the rest of the map and the next screens' files come then) when the menu AND actors reveal together — never over a black curtain.
  const over=h=>{const at=[];h.api.startEnded=()=>at.push([h.shell.screen,h.shell.worldUnseen]);return at;},first=over(nobody);nobody.finishSplash();await nobody.reveal();assert.deepEqual(first,[['title',false]]);
- {const {local,session}=records(),h=harness({local,session,wait:ms=>ms>=6000?new Promise(()=>{}):Promise.resolve()}),at=over(h);let come;h.shell.party.prepare=()=>new Promise(go=>{come=go;});h.finishSplash();await h.reveal();assert.equal(h.shell.worldUnseen,true,'the menu before the curtain');assert.deepEqual(at,[]);for(let i=0;i<4;i++){come?.();await settle(6);}assert.deepEqual(at[0],['title',false]);}
+ {const {local,session}=records(),h=harness({local,session,wait:ms=>ms>=6000?new Promise(()=>{}):Promise.resolve()}),at=over(h);let come;h.shell.party.prepare=()=>new Promise(go=>{come=go;});h.finishSplash();await settle();for(let i=0;i<15;i++){h.shell.update(.016);await settle(2);}assert.equal(h.document.querySelector('.v03-title').classList.contains('scene-ready'),false,'menu stays hidden behind loading veil while pair is loading');assert.equal(h.document.querySelector('.v03-title').classList.contains('is-curtained'),false,'never shows menu over black curtain');assert.equal(h.shell.worldUnseen,true,'world draw throttled behind loading veil while pair loads');assert.deepEqual(at,[]);for(let i=0;i<3;i++){come?.();await settle(6);}await h.reveal();assert.equal(h.document.querySelector('.v03-title').classList.contains('scene-ready'),true);assert.equal(h.document.querySelector('.v03-title').classList.contains('is-curtained'),false);assert.deepEqual(at[0],['title',false]);}
  // dressHero as main.js has it: there until she is dressed, the same for all who ask. seen: whether anything covered the picture when she was ready.
  const undressed=h=>{const at={asked:[],covered:[],trips:0};let job=null,done=true;at.again=()=>{at.asked.length=at.covered.length=0;job=null;done=false;at.trips=h.log.filter(l=>l.startsWith('travel:')).length;};at.again();
   h.api.dressHero=()=>{if(done)return undefined;at.asked.push(h.shell.screen);return job??=(async()=>{await settle(3);const layer=h.document.querySelector('.v03-opening');at.covered.push(!layer.hidden&&!layer.classList.contains('is-releasing'));at.travelled=h.log.filter(l=>l.startsWith('travel:')).length-at.trips;done=true;})();};return at;};
