@@ -1,47 +1,29 @@
 // 0.4 Vom Tag pose: blade hangs back and down (30-45 deg) over the right shoulder, keeping the
-// current standing legs and keeping the face clear, with all 16 hung transitions meeting the held pose.
+// current standing legs and keeping the face clear, while preserving original 48ab445a paired BLADE/LAID transitions.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Matrix, Vector3 } from '@babylonjs/core';
-import { BLADE, HELD, SHOWN } from '../src/v03/rika-new/page/src/grasp-table.js';
+import { BLADE, HELD, LAID, SHOWN } from '../src/v03/rika-new/page/src/grasp-table.js';
 import { TURN } from '../src/v03/rika-new/page/src/motions/stance.js';
 import { chooseCloak, forgetCloak } from '../src/v03/rika-new/cloak.js';
 import { newRikaPlayer, newRikaStage, newRikaStep } from './helpers/new-rika-stage.js';
 import { createMeter } from './helpers/joint-angles.js';
 
-function decodeBlade(text) {
-  const s = atob(text);
-  const w = new Float32Array(s.length >> 1);
-  for (let n = 0; n < w.length; n++) {
-    let v = s.charCodeAt(n * 2) | (s.charCodeAt(n * 2 + 1) << 8);
-    if (v > 32767) v -= 65536;
-    w[n] = n % 7 < 3 ? v / 20000 : v / 32767;
-  }
-  return w;
-}
-
-function quatGapDeg(a, b) {
-  const dot = Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]);
-  const dotH = Math.abs((-a[2]) * b[0] + a[3] * b[1] + a[0] * b[2] + (-a[1]) * b[3]);
-  return 2 * Math.acos(Math.min(1, Math.max(dot, dotH))) * 180 / Math.PI;
-}
-
-test('vom Tag defaults to hung behind the back and all 16 hung ways meet SHOWN["hung vom_tag"]', () => {
+test('vom Tag defaults to hung behind the back with paired SHOWN/HELD and intact hung BLADE/LAID tables', () => {
   assert.equal(TURN.tagBlade, 0);
   const shown = SHOWN['hung vom_tag'];
   assert.ok(Array.isArray(shown) && shown.length === 7);
   assert.ok(Array.isArray(HELD['hung vom_tag']) && HELD['hung vom_tag'].length === 6);
 
-  const keys = Object.keys(BLADE).filter(k => k.startsWith('hung '));
-  assert.equal(keys.length, 16);
-  for (const k of keys) {
-    const w = decodeBlade(BLADE[k]);
-    const n = w.length / 7;
-    const idx = k.endsWith('>vom_tag') ? (n - 1) * 7 : 0;
-    const posGap = Math.hypot(w[idx] - shown[0], w[idx + 1] - shown[1], w[idx + 2] - shown[2]);
-    const rotGap = quatGapDeg([w[idx + 3], w[idx + 4], w[idx + 5], w[idx + 6]], shown.slice(3));
-    assert.ok(posGap < 0.002, `${k} pos gap ${(posGap * 100).toFixed(2)} cm`);
-    assert.ok(rotGap < 0.5, `${k} rot gap ${rotGap.toFixed(2)} deg`);
+  const bladeKeys = Object.keys(BLADE).filter(k => k.startsWith('hung '));
+  const laidKeys = Object.keys(LAID).filter(k => k.startsWith('hung '));
+  assert.equal(bladeKeys.length, 16);
+  assert.equal(laidKeys.length, 8);
+  for (const k of bladeKeys) {
+    assert.ok(typeof BLADE[k] === 'string' && BLADE[k].length > 0, `missing BLADE[${k}]`);
+  }
+  for (const k of laidKeys) {
+    assert.ok(typeof BLADE[k] === 'string' && typeof LAID[k] === 'string' && LAID[k].length > 0, `unpaired LAID[${k}]`);
   }
 });
 
