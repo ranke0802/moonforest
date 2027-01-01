@@ -4,6 +4,20 @@
 주소: `moonforest-0.4.html`(0.3은 `moonforest-0.3.html`). 저장은 `moonforest-0.4` 공간을 쓰고, 0.3 기록은 처음 한 번만 복사한다(0.3 기록은 그대로).
 공용 `src`의 0.4 동작은 `src/v03/edition.js` 분기 뒤에 둔다.
 
+## 2027-01-01: 구조 개선 1~4번(직행 경로 타일 안정화·리카 천·뼈 텍스처·지면 업로드) 및 시험 안정화
+
+- **`v04-cave-ride` 간헐 실패 수정(`tests/v04-cave-ride.test.js`)**: Babylon `Observable._deferUnregister` 비동기 정리 타이머가 종료 시점과 겹쳐 간헐 실패하던 레이스를 결정적으로 플러시하도록 고쳤다(검사 항목·한도 유지, 20/20 통과).
+- **항목 1 — 직행 경로 타일 깊이 무효화·합성 전 클리어·2프레임 블러 필터(`v03/look/sky-straight.js`, `v03/look/sky-final.js`, `tests/v04-look-last.test.js`, 끄기 `?fast-straightfix=0`)**:
+  - `copyTexSubImage2D` 직전과 전체화면 합성 직후 `gl.invalidateFramebuffer(FRAMEBUFFER, [DEPTH, STENCIL])`를 호출하고, 불투명 합성 직전 `LOAD_OP_CLEAR`를 넣어 모바일 타일 GPU의 4× MSAA 깊이/컬러 왕복 정체를 제거했다. 빛줄기만 있을 때도 `LOAD_OP_LOAD` 가산 블렌드 대신 클리어 후 불투명 합성으로 통일했다.
+  - `sky-final.js`의 `motion(dt)`에 2프레임 연속 변위·각속도 하한(`Math.min`)을 적용해 `onAfterRender` 위상 지터로 느린 공전 중 92% 프레임에 오발되던 가짜 모션 블러를 없애고, 실제 질주·회피·빠른 회전 모션 블러와 빛줄기·색감은 그대로 유지했다.
+- **항목 2(1단계) — 리카 동적 천/끈/치마/칼집 CPU 및 정점 업로드 절감(`v03/rika-cloth-fast.js`, `v03/cloth-trail.js`, `v03/rika-new/cloak.js`, `v03/rika-new/page/*`, `tests/v04-rikacloth.test.js`, 끄기 `?fast-rikacloth=0`)**:
+  - `skirtFit`이 덮어쓰던 리카 중복 치마 시뮬레이션(`record.cloth.skirt`)을 생략하고, `cloak.js`의 대기/안개 계산을 프레임당 1회 캐시했다.
+  - `sheath-rest.js`의 25회 조상 행렬 강제 순회를 단일 위상 정렬 갱신(`createJointLine`)으로 통합하고, 정지 호흡 구간에서 망토·치마·칼집 끈·칼집의 중복 시뮬레이션과 `bufferSubData` 업로드를 억제했다(이동·회전·전투 첫 프레임 즉시 기동).
+- **항목 3 — 스켈레톤 뼈 행렬 텍스처 인플레이스 `gl.texSubImage2D` 전환(`bone-tex-subimage.js`, `main.js`, `tests/v04-bonetex.test.js`, 끄기 `?fast-bonetex=0`)**:
+  - `ThinEngine.prototype.updateRawTexture`가 매 프레임 `gl.texImage2D`로 GPU 텍스처 저장소를 재할당하던 경로를 동일 핸들·크기·포맷에서 `gl.texSubImage2D` 인플레이스 갱신으로 전환하고, 내용이 비트 동일한 1D float 업로드는 건너뛴다(최초 생성·리사이즈·컨텍스트 복구 시 자동 `texImage2D` 폴백).
+- **항목 4 — 지면 `lay()` 회전 히스테리시스 및 중복 GPU 업로드 생략(`v03/look/ground-lay-fast.js`, `ground-grass.js`, `ground-bloom.js`, `ground-stones.js`, `ground-pick.js`, `ground-list.js`, `tests/v04-groundlay.test.js`, 끄기 `?fast-groundlay=0`)**:
+  - 프러스텀 여유폭과 일치하도록 풀(`2.56°`)·꽃(`3.7°`)·돌(`3.5°`)의 회전 재계산 임계값을 정합시키고, `ground-list.js` `1024×N` 텍스처 및 돌 인스턴스 버퍼 내용이 직전과 같으면 `texSubImage2D`/`thinInstanceBufferUpdated`를 생략한다.
+
 ## 2027-01-01: 기본 해상도 125%→100% 정책 및 무손실 전면 가속
 
 - **기본 해상도 125% 시작·자동 100% 하한 및 무손실 자동 가드(`render-policy.js`, `render-scale-settings.js`, `v03/thermal-guard.js`, `adaptive-performance.js`, `main.js`, `v03/look/game.js`)**:
