@@ -169,10 +169,11 @@ test('standing fur cape hugs shoulders, stays below max width cap, does not bell
  const stand = capeBoundsLocal(rika, made);
  t.diagnostic(`standing cape: maxW=${stand.maxWidth.toFixed(3)}m shoulderW=${stand.shoulderWidth.toFixed(3)}m armW=${stand.armWidth.toFixed(3)}m lowerW=${stand.lowerWidth.toFixed(3)}m span=${stand.heightSpan.toFixed(3)}m hemZ=${stand.hemZ.toFixed(3)}m`);
 
- // Upper bound on standing cape width (was 0.654..0.721 m before fix) and no bell flare below upper arms.
- assert.ok(stand.maxWidth <= 0.58, `standing cape max width ${stand.maxWidth.toFixed(3)}m exceeds 0.58m cap`);
- assert.ok(stand.shoulderWidth <= 0.41, `shoulder width ${stand.shoulderWidth.toFixed(3)}m still puffs out (>0.41m)`);
- assert.ok(stand.lowerWidth <= 0.50, `lower cape (${stand.lowerWidth.toFixed(3)}m) must drape slimly without bell flare (>0.50m)`);
+ // Upper bound on standing cape width (was 0.654..0.721 m before fix; FIX4 C-06/07/10 tightens elbow band <=0.55m with 0mm elbow sleeve bleed) and no bell flare below upper arms.
+ assert.ok(stand.maxWidth <= 0.55, `standing cape max width ${stand.maxWidth.toFixed(3)}m exceeds 0.55m cap`);
+ assert.ok(stand.armWidth <= 0.55, `standing elbow-band width ${stand.armWidth.toFixed(3)}m still flares wider than 0.55m`);
+ assert.ok(stand.shoulderWidth <= 0.40, `shoulder width ${stand.shoulderWidth.toFixed(3)}m still puffs out (>0.40m)`);
+ assert.ok(stand.lowerWidth <= 0.49, `lower cape (${stand.lowerWidth.toFixed(3)}m) must drape slimly without bell flare (>0.49m)`);
  assert.ok(stand.lowerWidth <= stand.armWidth + 0.005, `lower cape (${stand.lowerWidth.toFixed(3)}m) must not flare wider than beside upper arms (${stand.armWidth.toFixed(3)}m)`);
  // Length preserved (~0.70..0.80 m from collar to hem tips).
  assert.ok(stand.heightSpan >= 0.68 && stand.heightSpan <= 0.84, `cape length span ${stand.heightSpan.toFixed(3)}m out of expected range`);
@@ -220,6 +221,9 @@ test('standing fur cape hugs shoulders, stays below max width cap, does not bell
  assert.ok(afterStop.maxWidth <= 0.58, `after stopping, cape must settle back under 0.58m (got ${afterStop.maxWidth.toFixed(3)}m)`);
  assert.ok(afterStop.lowerWidth <= 0.50, `after stopping, lower cape must settle back under 0.50m (got ${afterStop.lowerWidth.toFixed(3)}m)`);
  runMove('draw-and-attack', 100, () => { p.attack(); });
+ // FIX4 C-09: while holding the sword, arm-over depth pull must start past the shoulder cap (>=0.58)
+ // so Rika's white right puff sleeve never punches through the dark cape shoulder yoke.
+ assert.ok(made.over[0] > 0 && made.over[1] >= 0.575, `drawn sword right-arm depth-pull start ${made.over[1].toFixed(3)} must stay >=0.58 below shoulder yoke`);
  runMove('roll', 90, () => { p.move.y = 1.0; p.dodge(); });
  runMove('settle', 75, () => { p.move.y = 0; });
 
