@@ -1442,6 +1442,7 @@ export function setupV03(api){
   // then (uploads keep moving) so the ambush wolf's preparation and the
   // prologue's own animation get the frame time.
   prepareGreatAttack,greatAttackFrame,resetGreatAttackFx,prepareHitMarks,
+  rebindPlayerAuras(){if(starfallAura)starfallAura.bind(api.getPlayer?.()??null);},
   get bossSkillVfx(){return bossSkillVfx;},
   // A blow is on its way and shown (foresight-fx.js).
   get warningUp(){return (foresight?.live??0)>0;},

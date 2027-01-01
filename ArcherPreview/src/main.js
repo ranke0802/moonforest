@@ -1580,12 +1580,16 @@ async function loadCharacter() {
     // rather than revealing the exported bind pose until a simulation tick.
     animator.update(0);
     // ?rika=new: another body over this one, which goes on doing all the work (v03/rika-new/). Not to be had, she is as she was. (Chapter 2 plays others.)
-    const body=container,wears=isV2()&&world.gameplayV03&&wantsNewRika(),wear=async()=>{let made=null;try{
+    const body=container,wears=isV2()&&world.gameplayV03&&wantsNewRika();
+    if(wears)(actor.metadata??={}).rikaNewPending=true;
+    const wear=async()=>{let made=null;try{
       const {playNewRika}=await import('./v03/rika-new/frame.js');made=await playNewRika({world,actor,container,sword:swordNode,shield:shieldNode,get:{result:()=>combatResult,controller:()=>controller,scabbard:()=>warriorScabbard,longsword:()=>world.v03Longsword,moved:()=>lastMoveDistance,roll:()=>rollDirection,dt:()=>meleeAimDt,gaze:()=>playerGaze,animator:()=>animator,other:()=>!!world.v03?.party?.on,fight:()=>boss?.combatCount>0||!!world.villageDoppelganger?.active,scene:()=>!!(world.v03?.story?.sceneActive||world.v03?.story?.dialogueOpen)}});
       // (with her scenes, or not at all: half of her would stop the load)
-      if(made){const {attachScenes}=await import('./v03/rika-new/stage.js');if(container===body){attachScenes({world,actor,container,played:made});world.newRika=made;return;}}
+      if(made){const {attachScenes}=await import('./v03/rika-new/stage.js');if(container===body){attachScenes({world,actor,container,played:made});world.newRika=made;if(actor.metadata)actor.metadata.rikaNewPending=false;world.v03?.rebindPlayerAuras?.();return;}}
       made?.dispose();
-    }catch(error){made?.dispose();console.warn('[new Rika]',error);}};
+      if(actor.metadata?.rikaNewPending)actor.metadata.rikaNewPending=false;
+      world.v03?.rebindPlayerAuras?.();
+    }catch(error){made?.dispose();if(actor.metadata?.rikaNewPending)actor.metadata.rikaNewPending=false;world.v03?.rebindPlayerAuras?.();console.warn('[new Rika]',error);}};
     // without a new body her old skin's pictures, without a sheath of hers the paint of the game's own; her cape, and the sword and shield of the record: nobody sees her put them on
     townServices?.putOn?.();
     const finish=()=>Promise.all([world.newRika?.rika?.cloak?.hung,equipment?.whole?.(),bare&&!world.newRika?oldSkin.clothe({scene:world.scene,container:body,source:bare}):null,bare&&!world.newRika?.rika?.sheath?warriorScabbard?.paint?.():null]);

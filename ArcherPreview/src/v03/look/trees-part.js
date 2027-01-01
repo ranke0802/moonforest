@@ -47,7 +47,7 @@ export function createTrees(ctx){
  function watch(){let n=0;for(let i=0;i<waiting.length;i++){const record=waiting[i];if(record.meshes.length)cover(record);else waiting[n++]=record;}waiting.length=n;}
  function hide(){
   // (every place of ours, also one on which nothing new was planted)
-  waiting=[];for(const {record} of places){if(!record)continue;cover(record);if(!record.meshes.length)waiting.push(record);}
+  waiting=[];for(const {record} of places){if(!record)continue;cover(record);if(!record.meshes.length&&!record.noMesh)waiting.push(record);}
   // (its petals are the motes' matter: trees-motes.js)
   if(cherries)for(const mesh of cherries)if(!mesh.isDisposed()&&!veiled.has(mesh)&&!/^v04-cherry-(petals|fallen)/.test(mesh.name)){veiled.set(mesh,[mesh.layerMask,mesh.isVisible]);mesh.layerMask=0;if(mesh.name==='v04-cherry-shade')mesh.isVisible=false;}
  }

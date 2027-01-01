@@ -12,6 +12,8 @@ import {CAVE_LABORATORY_CLIP_GLSL,activeLaboratoryClip} from './cave-laboratory-
 import {lootRarity} from './loot-rarity.js';
 import {readCoverage} from './tree-occlusion.js';
 import {drawMergeCounts,drawMergeOn} from './v03/draw-merge-fast.js';
+import {landIsNew} from './v03/look/sky-old.js';
+import {singleWorldOn} from './v03/single-world-fast.js';
 
 const vertexSource=(tinted,fragmentFog)=>`precision highp float;
 attribute vec3 position;attribute vec3 normal;
@@ -424,9 +426,11 @@ export class VillageOutlines {
           ?(thermalHot?{budget:22000,limit:12}:{budget:34000,limit:18})
           :{budget:110000,limit:56})
         :undefined;
+      const skipUnseen=singleWorldOn()&&landIsNew(this.world);
       for(const entry of this.entries){
         if(skipMono&&!entry.rubbleInk&&!entry.tinted)continue;
         const {record,mesh}=entry;
+        if(skipUnseen&&record.unseen===true&&!entry.rubbleInk&&!entry.tinted)continue;
         if(record.fogVisible===false||record.backdropReplaced===true||!record.root.isEnabled()||!mesh.isInFrustum(planes))continue;
         entry.coverage=projectedSceneryCoverage(projection,mesh.getBoundingInfo().boundingSphere);
         const minForEntry=entry.tinted?this.minimumCoverage:effMinCov;

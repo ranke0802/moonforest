@@ -11,6 +11,7 @@ import '@babylonjs/core/Shaders/ShadersInclude/morphTargetsVertexGlobal.js';
 import '@babylonjs/core/Shaders/ShadersInclude/morphTargetsVertex.js';
 import {VFX_GLSL_HUE_RAMP} from './vfx-palette.js';
 import {acquireVfxAtlas,releaseVfxAtlas} from './vfx-atlas.js';
+import {singleWorldCounts,singleWorldOn} from './single-world-fast.js';
 
 // Starfall charge: the whole warrior glows the way the sword does.
 // 1. One additive shell per visible part shares the part's GPU geometry and skeleton
@@ -198,7 +199,7 @@ export function createStarfallAura({scene,cave=!!scene.metadata?.caveFogRuntime,
   if(cave){bindCaveFogMaterial(scene,haloMaterial);haloMaterial.onBindObservable.add(()=>bindCaveFogMaterial(scene,haloMaterial,readyShaderEffect(haloMaterial._activeEffect)));}
   halo.material=haloMaterial;halo.alphaIndex=-1000;
 
-  let root=null,spine=null,rootObserver=null,shells=[],sources=[],shown=false,disposed=false,preparing=null;
+  let root=null,spine=null,rootObserver=null,shells=[],sources=[],shown=false,disposed=false,preparing=null,boundRika=null,deferredRoot=null;
   let mode='idle',action=null,level=1,charge=0,chargeAt=0,fullAt=-1,eventAt=0,from=0,peak=0,strength=0,white=0;
   const haloReady=prepareModelShaders({meshes:[halo]},{includeInstanceVariants:false,keepPrograms:false})
     .catch(error=>{if(!disposed&&!scene.isDisposed)console.warn('[MoonForest] starfall halo preparation',error);});
@@ -207,7 +208,7 @@ export function createStarfallAura({scene,cave=!!scene.metadata?.caveFogRuntime,
     reset();
     if(root&&rootObserver)root.onDisposeObservable.remove(rootObserver);
     for(const shell of shells)if(!shell.isDisposed())shell.dispose(true,false);
-    shells=[];sources=[];root=null;spine=null;rootObserver=null;preparing=null;
+    shells=[];sources=[];root=null;spine=null;rootObserver=null;preparing=null;boundRika=null;
   }
   function makeShell(source){
     const shell=new Mesh(AURA_NAME_PREFIX+source.name,scene,source,source,true,false);
@@ -227,13 +228,29 @@ export function createStarfallAura({scene,cave=!!scene.metadata?.caveFogRuntime,
     return shell;
   }
   // Called whenever the Starfall is prepared (load, map change, equipment, skill).
-  // Only a different player root rebuilds; the same one costs one comparison.
+  // Only a different player root (or attaching New Rika) rebuilds; the same one costs one comparison.
+  function needsRebind(next){
+    if(disposed||!next||next.isDisposed?.())return false;
+    if(singleWorldOn()&&next.metadata?.rikaNewPending===true&&!next.metadata?.rikaNew)return false;
+    const nextRika=next.metadata?.rikaNew??null;
+    return next!==root||boundRika!==nextRika||!shells.length;
+  }
   function bind(next){
-    if(disposed||next===root&&shells.length)return preparing;
+    if(disposed)return null;
+    if(!next||next.isDisposed?.()){deferredRoot=null;unbind();return null;}
+    if(singleWorldOn()&&next.metadata?.rikaNewPending===true&&!next.metadata?.rikaNew){
+      if(deferredRoot!==next){deferredRoot=next;unbind();singleWorldCounts.auraDeferred++;}
+      return null;
+    }
+    const nextRika=next.metadata?.rikaNew??null;
+    if(next===root&&boundRika===nextRika&&shells.length)return preparing;
+    const rebound=nextRika&&(root===next||deferredRoot===next);
+    deferredRoot=null;
     unbind();
     const found=auraSourceMeshes(next);if(!found.length)return null;
-    root=next;spine=spineOf(next);sources=found;shells=found.map(makeShell);
-    rootObserver=next.onDisposeObservable.addOnce(()=>{rootObserver=null;unbind();});
+    root=next;boundRika=nextRika;spine=spineOf(next);sources=found;shells=found.map(makeShell);
+    if(rebound)singleWorldCounts.auraRebound++;
+    rootObserver=next.onDisposeObservable.addOnce(()=>{rootObserver=null;deferredRoot=null;unbind();});
     const owned=shells;
     preparing=Promise.all([haloReady,prepareModelShaders({meshes:owned},{includeInstanceVariants:false,keepPrograms:false})])
       .catch(error=>{if(!disposed&&!scene.isDisposed&&owned===shells)console.warn('[MoonForest] starfall aura preparation',error);});
@@ -302,6 +319,8 @@ export function createStarfallAura({scene,cave=!!scene.metadata?.caveFogRuntime,
   // cast: the GreatAttackCast of this frame, or null when it was cleared.
   function update(cast){
     if(disposed)return;
+    const target=root??deferredRoot;
+    if(target&&needsRebind(target))bind(target);
     const t=now()/1000;
     if(!cast){if(mode==='charge'){from=strength;mode='cancel';eventAt=t;}tick();return;}
     if(cast.phase==='impact'||cast.phase==='recovery'){
@@ -331,7 +350,7 @@ export function createStarfallAura({scene,cave=!!scene.metadata?.caveFogRuntime,
     let vertices=0;for(const shell of shells)vertices+=shell.getTotalVertices();
     return {mode,strength:mode==='idle'?0:strength,shells:shells.length,draws:shown?shells.length+1:0,vertices,haloVertices:halo.getTotalVertices(),drawnVertices:shown?vertices+halo.getTotalVertices():0};
   }
-  return {scene,cave,material,halo,bind,update,tick,reset,dispose,inspect,
+  return {scene,cave,material,halo,bind,needsRebind,update,tick,reset,dispose,inspect,
     get active(){return mode!=='idle';},
     get strength(){return mode==='idle'?0:strength;},
     get root(){return root;},
