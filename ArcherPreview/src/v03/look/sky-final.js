@@ -25,6 +25,9 @@ import {doneFor} from './sky-done.js';
 import {createStraight} from './sky-straight.js';
 import {canvasHasSamples,createJoined} from './sky-joined.js';
 import {joinedWanted} from './canvas.js';
+import {followFast} from '../../fast-switch.js';
+
+let straightFix=true;followFast('straightfix',value=>{straightFix=value;});
 
 const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t);};
 // Crispness inside a program sees one neighbour an axis where the pass saw two: as much more of it.
@@ -53,7 +56,7 @@ export function createFinal({scene,engine,camera,map,options,light,touch,season=
  if(!finalPossible(engine))return null;
  const done=doneFor(engine),n=GRADE_SIZE,data=new Uint8Array(n*n*n*4),g={},want={};let slice=0,due=0,table=null,disposed=false;
  fillGrade(gradeFor({},g),data);table=new RawTexture3D(data,n,n,n,Constants.TEXTUREFORMAT_RGBA,scene,false,false,Texture.BILINEAR_SAMPLINGMODE);table.name='look-grade';table.wrapU=table.wrapV=table.wrapR=Texture.CLAMP_ADDRESSMODE;
- const n0={share:[0,0,0,0],turn:[0,0,1,0],going:[0,0,0,1],hero:[.5,.5,8,3],sunAt:[0,0,0,1],rays:[1,.93,.78]},was={x:0,y:0,z:0,fx:0,fy:0,fz:1,seen:false},live={blur:0,rays:0,speed:0,leap:true};let span=0,shown=true,idle=0,steady=false;
+ const n0={share:[0,0,0,0],turn:[0,0,1,0],going:[0,0,0,1],hero:[.5,.5,8,3],sunAt:[0,0,0,1],rays:[1,.93,.78]},was={x:0,y:0,z:0,fx:0,fy:0,fz:1,seen:false,at:0,far:0,turned:0,dt:0},live={blur:0,rays:0,speed:0,leap:true};let span=0,shown=true,idle=0,steady=false;
  // For whoever comes after the colour. curve: from which light on a place counts as sky once the table has been over it, and how much a little light on a middle grey gains by it (sky-straight.js).
  // grounds: how dark, middling and bright the picture usually is under the light of this hour, before the table and after it, for what is clear (sky-done.js): earth and grass, thin grass and road, dry road and blossom; snow makes the
  // last two white. Compared with a fifth, the middle and four fifths of the picture by day, in the evening, at night and in the rain, 2026-12-30: at most .1 beside it.
@@ -95,18 +98,25 @@ export function createFinal({scene,engine,camera,map,options,light,touch,season=
   const eye=camera.globalPosition,at=camera.target,wm=camera.getWorldMatrix().m,fov=Math.tan(camera.fov/2),aspect=engine.getAspectRatio(camera);
   // right-handed scene: the camera looks along -z of its own matrix
   const sign=scene.useRightHandedSystem?-1:1;F.set(sign*wm[8],sign*wm[9],sign*wm[10]).normalize();R.set(wm[0],wm[1],wm[2]).normalize();U.set(wm[4],wm[5],wm[6]).normalize();
-  let leap=!was.seen||!(dt>0&&dt<.2);
+  const now=straightFix?performance.now():0,realDt=straightFix&&was.at>0?(now-was.at)/1000:dt;if(straightFix)was.at=now;
+  // Use the real wall interval when a long frame was clamped to dt (<= 0.05s), while keeping synthetic Node loops on dt.
+  const effDt=straightFix&&realDt>=dt*.5&&realDt<1?Math.max(dt,realDt):dt;
+  let leap=!was.seen||!(effDt>0&&effDt<.2);
   if(!leap){
-   D.set(eye.x-was.x,eye.y-was.y,eye.z-was.z);const far=D.length(),v=far/dt;
+   D.set(eye.x-was.x,eye.y-was.y,eye.z-was.z);const far=D.length(),v1=far/effDt;
    // how far a thing far off has moved in the picture since the last frame
-   const px=was.fx*R.x+was.fy*R.y+was.fz*R.z,py=was.fx*U.x+was.fy*U.y+was.fz*U.z,pz=was.fx*F.x+was.fy*F.y+was.fz*F.z,turned=Math.acos(clamp(pz,-1,1)),rate=turned/dt,open=(1/64)/dt;   // the shutter stands open a 64th of a second
+   const px=was.fx*R.x+was.fy*R.y+was.fz*R.z,py=was.fx*U.x+was.fy*U.y+was.fz*U.z,pz=was.fx*F.x+was.fy*F.y+was.fz*F.z,turned=Math.acos(clamp(pz,-1,1)),rate1=turned/effDt,open=(1/64)/effDt;   // the shutter stands open a 64th of a second
    // a cut of a told scene, a door, an arrival: nothing has moved there, the new picture stands clear at once
-   leap=v>60||far>2.5||rate>14||turned>.6;
-   const need=options.on('blur')?Math.max(smooth(5.0,7.6,v),.85*smooth(1.7,3.6,rate)):0;live.speed=v;live.blur+=(need-live.blur)*Math.min(1,dt*(need>live.blur?12:7));if(live.blur<.01&&need===0)live.blur=0;
+   leap=v1>60||far>2.5||rate1>14||turned>.6;
+   // 2-frame window absorbs 1-frame phase jitter (e.g. camera moved in onAfterRender during a 34ms frame, divided by next 16ms frame) without weakening steady sprint, gallop, dodge or fast-turn blur.
+   const v=straightFix&&was.dt>0?Math.min(v1,(far+was.far)/(effDt+was.dt)):v1;
+   const rate=straightFix&&was.dt>0?Math.min(rate1,(turned+was.turned)/(effDt+was.dt)):rate1;
+   const need=options.on('blur')?Math.max(smooth(5.0,7.6,v),.85*smooth(1.7,3.6,rate)):0;live.speed=v;live.blur+=(need-live.blur)*Math.min(1,effDt*(need>live.blur?12:7));if(live.blur<.01&&need===0)live.blur=0;
    n0.turn[0]=pz>.2?-px/pz/(2*fov*aspect)*open:0;n0.turn[1]=pz>.2?-py/pz/(2*fov)*open:0;
    n0.going[0]=Vector3.Dot(D,R)*open;n0.going[1]=Vector3.Dot(D,U)*open;n0.going[2]=Vector3.Dot(D,F)*open;
+   was.far=far;was.turned=turned;was.dt=effDt;
   }
-  live.leap=leap;if(leap){live.blur=live.speed=0;n0.turn[0]=n0.turn[1]=n0.going[0]=n0.going[1]=n0.going[2]=0;}
+  live.leap=leap;if(leap){live.blur=live.speed=0;was.far=was.turned=was.dt=0;n0.turn[0]=n0.turn[1]=n0.going[0]=n0.going[1]=n0.going[2]=0;}
   was.x=eye.x;was.y=eye.y;was.z=eye.z;was.fx=F.x;was.fy=F.y;was.fz=F.z;was.seen=true;
   n0.turn[2]=Math.max(.4,eye.y-(map.terrain?.heightAt?.(eye.x,eye.z)??0));n0.turn[3]=F.y;n0.going[3]=Math.sqrt(Math.max(0,1-F.y*F.y));
   const who=focus?.()??at,dx=who.x-eye.x,dy=who.y+.9-eye.y,dz=who.z-eye.z,ahead=Math.max(.3,dx*F.x+dy*F.y+dz*F.z);n0.hero[0]=.5+(dx*R.x+dy*R.y+dz*R.z)/ahead/(2*fov*aspect);n0.hero[1]=.5+(dx*U.x+dy*U.y+dz*U.z)/ahead/(2*fov);n0.hero[2]=2*fov*aspect*ahead/.62;n0.hero[3]=2*fov*ahead/1.12;
@@ -126,7 +136,7 @@ export function createFinal({scene,engine,camera,map,options,light,touch,season=
  }
  return {
   name:'final',get rays(){return worn?old.first:null;},get pass(){return worn?old.last:null;},straight,get programs(){return done?.inspect()??null;},table,numbers:n0,state:live,curve,grounds,see,
-  mapChanged(next){if(next)map=next;due=0;was.seen=false;},
+  mapChanged(next){if(next)map=next;due=0;was.seen=false;was.at=was.far=was.turned=was.dt=0;},
   get samples(){return worn?old.first.samples:joined?4:straight?.samples??1;},
   // The trial of sky-joined.js, where the canvas has samples: on and off at once, to look at one and the same instant.
   get joined(){return joined?.on===true;},set joined(v){if(!joined||!!v===joined.on)return;joined.on=!!v;old.wear(!v);worn=!v;},get joining(){return joined;},

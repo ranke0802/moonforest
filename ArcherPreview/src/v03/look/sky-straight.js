@@ -12,11 +12,15 @@ import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {BEAMS,QUAD,RAYS,SMEAR} from './sky-last-glsl.js';
 import {givePicture} from './sky-canvas.js';
+import {fastSwitch} from '../../fast-switch.js';
 
 export const AGE=Object.freeze({most:12,least:2,sun:.012,way:.25});   // of the small picture of the rays: frames it may live, frames it has to; how far the sun may move in the picture, how far the eye in metres
 const HANDS=['share','pixel','turn','going','hero','rays','slip'];
+let straightFix=fastSwitch('straightfix',value=>{straightFix=value;});
 export function createStraight({scene,engine,camera,options,done,n0,samples=4,own=false,curve}){
- const gl=engine._gl,quads=new EffectRenderer(engine),make=(name,text,uniforms,samplers=[])=>new EffectWrapper({engine,name,vertexShader:QUAD,fragmentShader:text,uniformNames:uniforms,samplerNames:['textureSampler',...samplers]});
+ const gl=engine._gl,DEEP=[gl?.DEPTH??0x1801,gl?.STENCIL??0x1802],quads=new EffectRenderer(engine),make=(name,text,uniforms,samplers=[])=>new EffectWrapper({engine,name,vertexShader:QUAD,fragmentShader:text,uniformNames:uniforms,samplerNames:['textureSampler',...samplers]});
+ const letDeep=()=>{if(straightFix&&typeof gl?.invalidateFramebuffer==='function')gl.invalidateFramebuffer(gl.FRAMEBUFFER,DEEP);};
+ const clearCanvas=()=>{if(!straightFix)return;engine.setColorWrite(true);engine.setDepthWrite(true);engine.clear(scene.clearColor,true,true,true);engine.setDepthWrite(false);};
  const rays=make('look-rays',RAYS,['sunAt','reads','bright']),beams=make('look-beams',BEAMS,['share','rays','slip']),smear=own?null:make('look-smear',SMEAR,HANDS,['scene']);
  const count={frames:0,whole:0,copies:0,rays:0,beams:0,smears:0},was={x:0,y:0,ex:0,ey:0,ez:0,age:0,good:false},slip=[0,0];
  let picture=null,small=null,way=null,disposed=false,due=false,inside=false;
@@ -41,7 +45,7 @@ export function createStraight({scene,engine,camera,options,done,n0,samples=4,ow
  }
  // The finished picture out of the canvas, as it lies there (three colours: a canvas without opacity has no fourth to give).
  function copy(){
-  const w=engine.getRenderWidth(),h=engine.getRenderHeight();picture=fit(picture,w,h,Constants.TEXTUREFORMAT_RGB);engine._bindTextureDirectly(gl.TEXTURE_2D,picture.texture,true);gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,0,0,w,h);engine._bindTextureDirectly(gl.TEXTURE_2D,null);count.copies++;return picture.texture;
+  const w=engine.getRenderWidth(),h=engine.getRenderHeight();picture=fit(picture,w,h,Constants.TEXTUREFORMAT_RGB);letDeep();engine._bindTextureDirectly(gl.TEXTURE_2D,picture.texture,true);gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,0,0,w,h);engine._bindTextureDirectly(gl.TEXTURE_2D,null);count.copies++;return picture.texture;
  }
  function lay(){
   if(!(gain()>.002)||!small||!beams.isReady())return;
@@ -87,9 +91,14 @@ export function createStraight({scene,engine,camera,options,done,n0,samples=4,ow
   if(disposed||at!==camera)return;inside=false;count.frames++;if(way)return;
   if(keep){if(plain)count.whole++;if(again){again=asked=false;format++;const old=keep;samples=old.samples;camera.detachPostProcess(old);keep=null;old.dispose(camera);keep=carrier();}return;}
   ask();const smearing=n0.share[2]>0&&smear.isReady();
-  if(smearing){const source=copy();if(due)shine(source);engine.restoreDefaultFramebuffer();quad(smear,effect=>{effect._bindTexture('scene',source);hands(effect);});count.smears++;back();return;}
+  if(smearing){const source=copy();if(due)shine(source);engine.restoreDefaultFramebuffer();clearCanvas();quad(smear,effect=>{effect._bindTexture('scene',source);hands(effect);});letDeep();count.smears++;back();return;}
   if(!(n0.share[1]>0)){count.whole++;return;}
-  if(due){shine(copy());engine.restoreDefaultFramebuffer();}else count.whole++;lay();back();
+  if(due){
+   const source=copy();shine(source);engine.restoreDefaultFramebuffer();
+   // After a mid-frame copy on a 4x MSAA default canvas, clear + opaque composite (share.z = 0, exact same screen-mode beam math as BEAMS) avoids a full 4x MSAA tile LOAD_OP_LOAD on mobile tile GPUs.
+   if(straightFix&&small&&smear.isReady()){clearCanvas();quad(smear,effect=>{effect._bindTexture('scene',source);hands(effect);});letDeep();if(gain()>.002)count.beams++;back();return;}
+  }else count.whole++;
+  lay();back();
  });
  return {
   straight:true,count,own,
