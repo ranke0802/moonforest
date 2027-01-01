@@ -187,7 +187,12 @@ export class SceneLighting {
     this.shadowLodEnabled=false;
     if(village&&gameplayV03){
       const prevSelector=scene.customLODSelector;
-      const fallback=(mesh,camera)=>camera?.isShadowLodCamera?selectShadowLod(mesh):(prevSelector?prevSelector(mesh,camera):mesh.getLOD(camera));
+      const fallback=(mesh,camera)=>{
+        if(camera?.isShadowLodCamera)return selectShadowLod(mesh);
+        const oneInk=mesh?.metadata?.oneInk;
+        if(oneInk!==undefined&&camera){const body=oneInk.standFor(mesh,camera);if(body!==undefined)return body;}
+        return prevSelector?prevSelector(mesh,camera):mesh.getLOD(camera);
+      };
       fallback._moonforestShadowLodFallback=true;
       scene.customLODSelector=fallback;
       scene.onDisposeObservable.addOnce(()=>{if(scene.customLODSelector===fallback)scene.customLODSelector=prevSelector;});

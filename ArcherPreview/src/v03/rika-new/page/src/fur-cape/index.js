@@ -19,6 +19,7 @@ import {createTrim} from './trim.js';
 import {createHang} from './hang.js';
 import {createArmOver} from '../../../arm-over.js';
 import {unpack} from './pack.js';
+import {rikaClothOn,rikaClothStats} from '../../../../rika-cloth-fast.js';
 
 const short=n=>n.replace(/^.*mixamorig:/,'');
 // ---- paint. Everything is lit over the shoulder of whoever looks, in flat steps, as her skin is painted; colours as they are seen.
@@ -55,8 +56,9 @@ export function createFurCape({scene,rika,shadows=null,sheath=()=>null,sword=()=
   const cloth=createCloth({ring:B.ring,held:B.held}),sheet=createSheet(cloth),{C,R}=cloth,falls=data.drapes,each=C*(R-2)*3,hang=createHang(data.joints,falls.shapes.map(i=>({shape:falls.data.subarray(i*each,i*each+each),arms:falls.arms.slice(i*24,i*24+24),chest:falls.chest.slice(i*9,i*9+9)})),C,R,cloth.down),drapes=hang,wear=hang,trim=createTrim({sheet,C,shut:B.rest});
   // her joints, by name; the way each has from where it was bound
   const skin=rika.record.encounter.asset.meshes.find(m=>m.skeleton&&m.getTotalVertices()&&!m.metadata?.moonforestOutline),bones=skin.skeleton.bones,own=data.joints.map(n=>{const b=bones.find(x=>short(x.name)===n);if(!b)throw new Error('fur-cape.json is of another model: '+n);return b;}),nodes=own.map(b=>b.getTransformNode?.()??b._linkedTransformNode),nj=nodes.length,chest=data.joints.indexOf('Spine2');
-  const bound=[...new Set([...B.bound,chest])],back=bound.map(i=>own[i].getAbsoluteInverseBindMatrix().clone()),W=new Float64Array(nj*12),M=new Float64Array(nj*12),mat=new Matrix(),line=createJointLine(root,nodes);
+  const bound=[...new Set([...B.bound,chest])],back=bound.map(i=>own[i].getAbsoluteInverseBindMatrix().clone()),W=new Float64Array(nj*12),M=new Float64Array(nj*12),lastW=new Float64Array(nj*12+9).fill(NaN),mat=new Matrix(),line=createJointLine(root,nodes);
   const put=(O,o,m)=>{O[o]=m[0];O[o+1]=m[1];O[o+2]=m[2];O[o+3]=m[4];O[o+4]=m[5];O[o+5]=m[6];O[o+6]=m[8];O[o+7]=m[9];O[o+8]=m[10];O[o+9]=m[12];O[o+10]=m[13];O[o+11]=m[14];};
+  let capeAcc=0,stepCount=0,lastMarks=null,marksDirty=true;
   const n=B.count,K=new Float64Array((n+4)*9),SK=new Float64Array(84),H=new Float64Array(C*R*3),aim=new Float64Array(C*3*B.ridge),yoke=new Float64Array(C*3),neck=new Float64Array(3),closure=cloth.pin.subarray((2*C-2)*3,(2*C+2)*3),env={skirt:B.hasSkirt?SK:null,arm:B.arm,ties:drapes.tie,limb:B.limb,sideU:drapes.sideU,sideF:drapes.sideF,home:H,pose:null,shut:1,wx:0,wy:0,wz:0,floor:.012},pommel=new Float64Array(3);
   // more bodies: the sheath from its throat down, the hilt before it or in her hands, and the free pieces of the two straps the sheath hangs from (sheath-straps.js, if she has them)
   const rod=(i,m,x0,y0,z0,x1,y1,z1,ra,rb,slip)=>{const o=(n+i)*9;K[o]=x0*m[0]+y0*m[4]+z0*m[8]+m[12];K[o+1]=x0*m[1]+y0*m[5]+z0*m[9]+m[13];K[o+2]=x0*m[2]+y0*m[6]+z0*m[10]+m[14];K[o+3]=x1*m[0]+y1*m[4]+z1*m[8]+m[12];K[o+4]=x1*m[1]+y1*m[5]+z1*m[9]+m[13];K[o+5]=x1*m[2]+y1*m[6]+z1*m[10]+m[14];K[o+6]=ra;K[o+7]=rb;K[o+8]=slip;},away=i=>{const o=(n+i)*9;K.fill(0,o,o+9);K[o+1]=K[o+4]=-60;K[o+4]-=.1;K[o+6]=K[o+7]=.01;};
@@ -64,8 +66,10 @@ export function createFurCape({scene,rika,shadows=null,sheath=()=>null,sword=()=
   // is the sword in her hand? (its guard, .40 up its own axis, sits at the sheath's mouth, -.029 there, while it is in it)
   const armed=(s,w)=>{if(!w)return inHand=false;if(!s)return inHand=true;const a=s.getWorldMatrix().m,b=w.getWorldMatrix().m,x=a[4]*-.029+a[12]-b[4]*.40-b[12],y=a[5]*-.029+a[13]-b[5]*.40-b[13],z=a[6]*-.029+a[14]-b[6]*.40-b[14],d=x*x+y*y+z*z,far=inHand?.03:.07;return inHand=d>far*far;};
   // where she is and what she does
-  function read(dt){
-   line.freshen();for(let i=0;i<nj;i++)put(W,i*12,nodes[i].getWorldMatrix().m);bound.forEach((j,i)=>{back[i].multiplyToRef(nodes[j].getWorldMatrix(),mat);put(M,j*12,mat.m);});home.copyFrom(root.position);
+  function read(dt,freshed=false){
+   if(!freshed){line.freshen();for(let i=0;i<nj;i++)put(W,i*12,nodes[i].getWorldMatrix().m);}
+   for(let i=0;i<bound.length;i++){const j=bound[i];back[i].multiplyToRef(nodes[j].getWorldMatrix(),mat);put(M,j*12,mat.m);}
+   home.copyFrom(root.position);
    B.place(W,rika.scale,K,SK);const s=rika.mode==='clip'?null:sheath(),w=rika.mode==='clip'?null:sword();
    if(s){s.computeWorldMatrix(true);rod(0,s.getWorldMatrix().m,0,.07,-.007,-.004,-.455,-.007,.040,.028,.2);}else away(0);if(w){w.computeWorldMatrix(true);rod(1,w.getWorldMatrix().m,0,.40,0,0,1.09,0,.026,.026,.1);}else away(1);
    const straps=s?rika.straps:null,G=straps?.shape;for(let q=0;q<2;q++){if(!G?.positions||!(G.rings?.[q]>8)){away(2+q);continue;}const m=straps.mesh.getWorldMatrix().m,o=(n+2+q)*9;for(let e=0;e<2;e++){const c=(G.first[q]+(e?8:3)*12)*3,P=G.positions,x=(P[c]+P[c+18])/2,y=(P[c+1]+P[c+19])/2,z=(P[c+2]+P[c+20])/2;for(let k=0;k<3;k++)K[o+e*3+k]=x*m[k]+y*m[4+k]+z*m[8+k]+m[12+k];}K[o+6]=K[o+7]=.017;K[o+8]=.2;}
@@ -87,14 +91,44 @@ export function createFurCape({scene,rika,shadows=null,sheath=()=>null,sword=()=
   // where she is shown for the picture alone (the two side by side) her cape is shown too; the light goes with the eye
   const draw=()=>{const seen=on&&made?.ready;if(seen)root.position.subtractToRef(home,node.position);arms?.from(seen?over_:null);if(!seen)return;const cam=scene.activeCamera,m=cam.getWorldMatrix().m,l=Math.hypot(m[8],m[9],m[10])*(scene.useRightHandedSystem?-1:1),r=Math.hypot(m[0],m[1],m[2]);lamp.set(m[0]/r*-.52+m[4]*.50-m[8]/l*.42,m[1]/r*-.52+m[5]*.50-m[9]/l*.42+.25,m[2]/r*-.52+m[6]*.50-m[10]/l*.42);ahead.set(m[8]/l,m[9]/l,m[10]/l);const eye=cam.globalPosition,at=env.pose?.at,most=FULL;if(at)napeAt.set(at[0]+node.position.x,at[1]+node.position.y,at[2]+node.position.z);
    for(const q of [black,hare,chain]){const s=q.material;s.setVector3('lamp',lamp);s.setVector3('ahead',ahead);s.setVector3('eyeAt',eye);s.setVector3('nape',napeAt);s.setFloat('pullMost',most);paint?.bind(s,nodes[chest]);}
-   const pixel=2*Math.tan(cam.fov/2)/scene.getEngine().getRenderHeight();chain.material.setFloat('pixel',pixel);if(fresh)Matrix.FromArrayToRef(trim.seat,0,seat);if(fine.show([black,lines.meshes[0]],pixel,Vector3.Distance(eye,napeAt)))fresh=true;coat.look({lamp,ahead,eye,nape:napeAt,pixel,most});lines.look({eye,nape:napeAt,pixel,seat,most});
-   if(!fresh)return;fresh=false;writeVertices(black,VertexBuffer.PositionKind,fine.P);writeVertices(black,VertexBuffer.NormalKind,fine.N);deeps.update(marks);writeVertices(chain,VertexBuffer.PositionKind,G.P);writeVertices(chain,VertexBuffer.NormalKind,G.T);for(let i=0;i<G.n;i++)cm[i*2+1]=G.L[i];links.update(cm);lines.follow();hare.material.setMatrix('seat',seat);};
+   const pixel=2*Math.tan(cam.fov/2)/scene.getEngine().getRenderHeight();chain.material.setFloat('pixel',pixel);if(fresh)Matrix.FromArrayToRef(trim.seat,0,seat);if(fine.show([black,lines.meshes[0]],pixel,Vector3.Distance(eye,napeAt))){fresh=true;marksDirty=true;}coat.look({lamp,ahead,eye,nape:napeAt,pixel,most});lines.look({eye,nape:napeAt,pixel,seat,most});
+   if(!fresh)return;fresh=false;writeVertices(black,VertexBuffer.PositionKind,fine.P);writeVertices(black,VertexBuffer.NormalKind,fine.N);
+   if(!rikaClothOn()||marksDirty||!lastMarks){(lastMarks??=new Float32Array(marks.length)).set(marks);marksDirty=false;deeps.update(marks);}
+   else{let dirty=false;for(let i=2;i<marks.length;i+=4){if(Math.abs(marks[i]-lastMarks[i])>.003||Math.abs(marks[i+1]-lastMarks[i+1])>.025){dirty=true;break;}}if(dirty){lastMarks.set(marks);deeps.update(marks);}}
+   writeVertices(chain,VertexBuffer.PositionKind,G.P);writeVertices(chain,VertexBuffer.NormalKind,G.T);for(let i=0;i<G.n;i++)cm[i*2+1]=G.L[i];links.update(cm);lines.follow();hare.material.setMatrix('seat',seat);};
   const arms=dress?createArmOver():null;if(arms){arms.late(rika.record.encounter.asset.meshes.filter(m=>m.skeleton&&m.getTotalVertices()&&!m.metadata?.moonforestOutline));const w=sword();if(w)arms.hold(w);}
   const whole=Promise.all([...meshes.map(q=>q.material.forceCompilationAsync(q)),arms?.ready()]).catch(e=>console.warn('fur cape',e));
   return {node,whole,ready:false,meshes,over,get nape(){return napeWorld();},draw,gone(){shadows?.removeShadowCaster(black,false);for(const q of meshes){const m=q.material;q.dispose();m.dispose();}node.dispose();},cloth,sheet,trim,wear,K,W,M,body:B,env,
    // hung on her as she stands now, in the shape worked out for it
-   reset(){wear.rest();read(0);read(0);cloth.set(H);cloth.step(1/60,K,n+4,env);trim.rest();shown(0);was.copyFrom(home);},
-   step(dt){if(!(dt>0))return;if(dt>.4||Vector3.DistanceSquared(root.position,was)>4){this.reset();return;}const t0=performance.now();read(dt);cloth.step(dt,K,n+4,env);shown(dt);was.copyFrom(home);
+   reset(){capeAcc=0;stepCount=0;lastW[0]=NaN;marksDirty=true;wear.rest();read(0);read(0);cloth.set(H);cloth.step(1/60,K,n+4,env);trim.rest();shown(0);was.copyFrom(home);},
+   step(dt){if(!(dt>0))return;if(dt>.4||Vector3.DistanceSquared(root.position,was)>4){this.reset();return;}
+    const t0=performance.now();
+    // Skip full cloth sim + sheet + trim + fine + 148KB GPU uploads on settled micro-motion idle frames (< 1.8mm joint change, max 75ms cadence).
+    let freshed=false;
+    if(rikaClothOn()&&stepCount>=2&&lastW[0]===lastW[0]){
+     line.freshen();freshed=true;
+     let diff=Math.max(Math.abs(root.position.x-lastW[nj*12]),Math.abs(root.position.y-lastW[nj*12+1]),Math.abs(root.position.z-lastW[nj*12+2]));
+     for(let i=0;i<nj;i++){const o=i*12,m=nodes[i].getWorldMatrix().m;put(W,o,m);
+      for(let k=0;k<9;k++){const d=Math.abs(W[o+k]-lastW[o+k])*.2;if(d>diff)diff=d;}
+      for(let k=9;k<12;k++){const d=Math.abs(W[o+k]-lastW[o+k]);if(d>diff)diff=d;}
+     }
+     const s=rika.mode==='clip'?null:sheath(),w=rika.mode==='clip'?null:sword();
+     const sp=s?.getAbsolutePosition?.(),wp=w?.getAbsolutePosition?.();
+     const sx=sp?sp.x:0,sy=sp?sp.y:0,sz=sp?sp.z:0,wx=wp?wp.x:0,wy=wp?wp.y:0,wz=wp?wp.z:0;
+     const ds=Math.max(Math.abs(sx-lastW[nj*12+3]),Math.abs(sy-lastW[nj*12+4]),Math.abs(sz-lastW[nj*12+5]),Math.abs(wx-lastW[nj*12+6]),Math.abs(wy-lastW[nj*12+7]),Math.abs(wz-lastW[nj*12+8]));
+     if(ds>diff)diff=ds;
+     const p=env.pose,armsSettled=!p||((p.out[0]<=.001||p.out[0]>=.999)&&(p.out[1]<=.001||p.out[1]>=.999));
+     // Idle breath cadence (~12Hz while standing settled within 6mm; wakes on frame 1 of any walk/turn/combat).
+     if(diff<.006&&armsSettled&&cloth.isQuiet()&&trim.isQuiet()&&capeAcc+dt<.085){
+      capeAcc+=dt;rikaClothStats.capeSkips++;return;
+     }
+    }
+    const useDt=Math.min(.1,dt+capeAcc);capeAcc=0;stepCount++;rikaClothStats.capeSteps++;
+    read(useDt,freshed);cloth.step(useDt,K,n+4,env);shown(useDt);was.copyFrom(home);
+    lastW.set(W,0);lastW[nj*12]=root.position.x;lastW[nj*12+1]=root.position.y;lastW[nj*12+2]=root.position.z;
+    const s=rika.mode==='clip'?null:sheath(),w=rika.mode==='clip'?null:sword();
+    const sp=s?.getAbsolutePosition?.(),wp=w?.getAbsolutePosition?.();
+    lastW[nj*12+3]=sp?sp.x:0;lastW[nj*12+4]=sp?sp.y:0;lastW[nj*12+5]=sp?sp.z:0;lastW[nj*12+6]=wp?wp.x:0;lastW[nj*12+7]=wp?wp.y:0;lastW[nj*12+8]=wp?wp.z:0;
     const ms=performance.now()-t0;now.ms+=ms;now.frames++;if(ms>now.most)now.most=ms;}};
  }
  const show=()=>{if(!made)return;const seen=on&&made.ready;if(seen)made.reset();made.node.setEnabled(seen);};

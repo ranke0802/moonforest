@@ -41,7 +41,7 @@ test('prologue reveal keyframes never expose top black gap and 0.3 diagnostics s
 test('adaptive Lv 1-4 preserve mid/small object shadows and shadow distance covers 18m',()=>{
  for(let lv=1;lv<=4;lv++){
   assert.equal(ADAPTIVE_LEVELS[lv].shadowMajorOnly,false,`Lv ${lv} must not drop non-major object shadows`);
-  assert.ok(ADAPTIVE_LEVELS[lv].shadowLimit>=24,`Lv ${lv} shadowLimit should stay >= 24`);
+  assert.ok(ADAPTIVE_LEVELS[lv].shadowLimit===null||ADAPTIVE_LEVELS[lv].shadowLimit>=24,`Lv ${lv} shadowLimit should stay unlimited or >= 24`);
  }
  const policy=readFileSync(new URL('../src/village-shadow-policy.js',import.meta.url),'utf8');
  assert.match(policy,/distance<18\+\(retained\?2:0\)/);

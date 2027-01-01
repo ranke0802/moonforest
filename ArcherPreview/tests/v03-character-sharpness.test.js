@@ -188,15 +188,18 @@ test('equipped sword & shield outlines match protagonist body outline thickness 
   }
 });
 
-test('mobile thermal guard defends >=1.30 DPR resolution floor across all stages while offsetting with tighter background cull', () => {
-  assert.ok(THERMAL_PROFILES.auto0.maxTouchPixelRatio >= 1.50);
-  assert.ok(THERMAL_PROFILES.auto1.maxTouchPixelRatio >= 1.40);
-  assert.ok(THERMAL_PROFILES.auto2.maxTouchPixelRatio >= 1.30);
+test('mobile thermal guard preserves uncapped auto DPR floor (>=100%) and zero automatic detail/shadow cuts', () => {
+  for (const p of [THERMAL_PROFILES.auto0, THERMAL_PROFILES.auto1, THERMAL_PROFILES.auto1fill, THERMAL_PROFILES.auto2, THERMAL_PROFILES.auto2b, THERMAL_PROFILES.auto2c, THERMAL_PROFILES.auto2d]) {
+    assert.equal(p.maxTouchPixelRatio, Infinity);
+    assert.ok(p.renderScaleMul >= 0.80 && p.renderScaleMul <= 1.0, `125% -> 100% multiplier bounds (${p.renderScaleMul})`);
+    assert.equal(p.meadowScale, 1.0);
+    assert.equal(p.detailCullCap, 0);
+    assert.equal(p.shadowRefresh, null);
+    assert.equal(p.actorShadowRange, null);
+    assert.equal(p.skipPollen, false);
+    assert.equal(p.lean, 0);
+  }
   assert.ok(THERMAL_PROFILES.cool.maxTouchPixelRatio >= 1.30);
-  assert.ok(THERMAL_PROFILES.auto0.detailCullCap <= 44);
-  // 2026-12-30: the unseen first; small things on the ground go only once the phone is hot.
-  assert.ok(THERMAL_PROFILES.auto1.detailCullCap <= 44 && THERMAL_PROFILES.auto1.actorShadowRange <= 18);
-  assert.ok(THERMAL_PROFILES.auto2.detailCullCap <= 32 && THERMAL_PROFILES.auto2b.detailCullCap <= 24 && THERMAL_PROFILES.auto2.actorShadowRange <= 12);
 });
 
 test('approved soft-cloth cape tuning is active in 0.3 cape-spring.js', () => {

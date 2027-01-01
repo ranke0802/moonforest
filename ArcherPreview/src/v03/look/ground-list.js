@@ -12,6 +12,7 @@ import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
 import '@babylonjs/core/Meshes/thinInstanceMesh.js';
 import {RUNS} from '../../ground-squares.js';
 import {strip} from './kept-strip.js';
+import {groundLayOn,groundLayStats} from './ground-lay-fast.js';
 
 /** places in a row of the picture, and a place that is nothing */
 export const ROW=1024,NOTHING=0xffffffff;
@@ -57,7 +58,26 @@ export function listMesh({scene,engine,name,list,kinds,corners,index,material,te
  };
  mesh[RUNS]={draw};mesh._draw=function(sub,mode,many){if(mode!==0||!many||strip.from===0&&strip.to===1)return native.call(this,sub,mode,many);this._internalMeshDataInfo._onBeforeDrawObservable?.notifyObservers(this);draw(sub,many);return this;};
  /** The list is closed: as many pieces as it has, and its rows into the picture. */
- part.send=picture=>{const n=list.pieces,rows=Math.ceil(n*list.piece/ROW);mesh.thinInstanceCount=n;if(mesh.isEnabled(false)!==n>0)mesh.setEnabled(n>0);if(n&&picture._texture&&engine._gl)engine.updateTextureData(picture._texture,views[rows]??=list.numbers.subarray(list.at,list.at+rows*ROW),0,list.row,ROW,rows);};const views=[];   // (one for every number of rows, made when it is first needed)
+ let prevRows=-1,prevRes=null,prevCopy=null;
+ part.send=picture=>{
+  const n=list.pieces,rows=Math.ceil(n*list.piece/ROW);
+  mesh.thinInstanceCount=n;if(mesh.isEnabled(false)!==n>0)mesh.setEnabled(n>0);
+  if(!n||!picture._texture||!engine._gl)return;
+  const view=views[rows]??=list.numbers.subarray(list.at,list.at+rows*ROW);
+  const res=picture._texture._hardwareTexture?.underlyingResource??null;
+  if(groundLayOn()&&res&&res===prevRes&&prevRows===rows&&prevCopy&&prevCopy.length>=view.length){
+   let i=0;const len=view.length;while(i<len&&prevCopy[i]===view[i])i++;
+   if(i===len){groundLayStats.texSkips++;return;}
+  }
+  engine.updateTextureData(picture._texture,view,0,list.row,ROW,rows);
+  if(groundLayOn()){
+   groundLayStats.texUploads++;
+   if(res){if(!prevCopy||prevCopy.length<view.length)prevCopy=new Uint32Array(view.length);prevCopy.set(view);prevRows=rows;prevRes=res;}
+   else{prevRows=-1;prevRes=null;}
+  }else{
+   prevRows=-1;prevRes=null;
+  }
+ };const views=[];   // (one for every number of rows, made when it is first needed)
  return part;
 }
 /** For how many strips of the kept land the lists are put in order: told at every draw of one; when nobody draws strips any more, near ones first again. changed(): they have to be made anew. */

@@ -41,6 +41,10 @@ test('it turns twice round in every room, counts pictures a second in the first 
  const [speed,memory]=p.text();assert.match(speed,/^새 동굴: 한 장 평균 9\.\d ms, 가장 무거운 장 31\.0 ms \(1초에 (49|50)장, 가장 긴 멈춤 84 ms\)$/);assert.match(memory,/^새 동굴: 그림 메모리 .+ MB, 들어오는 데 14초 \(새로 받은 것 23 MB\)$/);
  for(const r of p.ride.inspect().rooms)assert.ok(r.gaps>250&&r.costs>200,JSON.stringify(r));
  // nothing of it stays: no observer, no fence, the game has its sticks and its beasts back
+ // Babylon 9 Observable.remove() defers array splice to setTimeout(..., 0); verify zero active observers
+ // immediately and zero retained observers once the deferred unregister timer completes.
+ assert.deepEqual([p.engine.onBeginFrameObservable,p.camera.getScene().onAfterRenderObservable,p.engine.onEndFrameObservable].map(o=>o.observers.filter(x=>!x._willBeUnregistered).length),before);
+ await new Promise(r=>setTimeout(r,0));
  assert.deepEqual(p.watched(),before);assert.equal(p.alive.size,0);assert.equal('v03Cinema' in p.document.documentElement.dataset,false);assert.deepEqual(p.rests,[true,false]);assert.deepEqual(p.held,[true,false]);
  p.press('숫자 복사');await new Promise(r=>setImmediate(r));assert.equal(p.copied.length,1);assert.ok(p.copied[0].startsWith(speed+'\n'+memory+'\n'));for(const name of p.jumps)assert.ok(p.copied[0].includes(name));assert.match(p.copied[0],/SM-S911N/);assert.ok(p.button('복사했습니다'));
  p.press('예전 동굴도 재기');const went=new URL(p.view.went);assert.deepEqual(['preview','cave','ride'].map(k=>went.searchParams.get(k)),['cave','old','1']);

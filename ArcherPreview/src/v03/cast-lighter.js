@@ -16,6 +16,7 @@ import {fewerTriangles,lighterMesh} from '../mesh-simplify.js';
 import {fastSwitch} from '../fast-switch.js';
 import {inTurn} from './in-turn.js';
 import {joiningShades} from './one-shade.js';
+import {joiningInks} from './one-ink.js';
 
 export const CAST_LIGHTER=Object.freeze({far:7,paint:.003,distant:26,coarse:.012,shadow:.010,smallest:6000,middle:.52,reach:1.45});
 const wanted=()=>{try{return new URLSearchParams(globalThis.location?.search??'').get('castlod')!=='0';}catch{return true;}};
@@ -65,7 +66,7 @@ const known=new Map();
 // (settled, for tests). dispose(): before the model itself goes.
 // drawn: false makes the shadow's copy only (the hero, who is always near).
 export function lightenCast(world,record,height,{key=null,cull=true,drawn:pictured=true}={}){
- const model=record.encounter.asset,made=[],inked=[],levels=[],shades=[];let gone=false,entire=false,ones=null;
+ const model=record.encounter.asset,made=[],inked=[],levels=[],shades=[];let gone=false,entire=false,ones=null,oneInks=null;
  // The interior lines are found in a pass of its own from the model itself: a copy in the picture would not lie on it. While
  // that switch is on (it is off unless the player turns it on) such a model stays whole at every distance.
  const whole=on=>{for(const [drawn,level,from] of inked){level.distanceOrScreenCoverage=on?1e9:from;drawn._sortLODLevels();}},unfollow=followInteriorInk(whole);
@@ -95,14 +96,21 @@ export function lightenCast(world,record,height,{key=null,cull=true,drawn:pictur
   // A little at a time: he may have come in while the game goes on.
   if(!entire&&world.shadows){const joined=await inTurn(joiningShades(world.shadows,bodies.filter(mesh=>!mesh.isDisposed())),()=>new Promise(go=>setTimeout(go,0)),{slice:2});if(gone||entire)joined.dispose();else ones=joined;}
  }
- const settled=castLighterFor(world)?copies().catch(error=>console.warn('[MoonForest 0.4] cast copies',error)):Promise.resolve();
- return {settled,get made(){return made.length;},get joined(){return ones?.made.length??0;},
+ async function joinOutlines(){
+  if(gone||!pictured||!world?.gameplayV03||world.scene?.isDisposed)return;
+  const hulls=(model.meshes??[]).filter(mesh=>isRuntimeOutline(mesh)&&!mesh.isDisposed());
+  if(!hulls.length)return;
+  const joined=await inTurn(joiningInks(world.scene,hulls),()=>new Promise(go=>setTimeout(go,0)),{slice:2});
+  if(gone||world.scene?.isDisposed)joined.dispose();else oneInks=joined;
+ }
+ const settled=(castLighterFor(world)?copies().catch(error=>console.warn('[MoonForest 0.4] cast copies',error)):Promise.resolve()).then(()=>joinOutlines().catch(error=>console.warn('[MoonForest 0.4] one-ink',error)));
+ return {settled,get made(){return made.length;},get joined(){return ones?.made.length??0;},get joinedInk(){return oneInks?.made.length??0;},
   // on: the model itself at every distance. The copies are lists over the corners as they stand; cloth laid out another way (ride-cloth.js) would be cut across.
   entire(on){if(on===entire)return;entire=on;for(const [drawn,level,from] of levels){level.distanceOrScreenCoverage=on?1e9:from;drawn._sortLODLevels();}for(const [mesh,copy] of shades)mesh.metadata.shadowStandIn=on?null:copy;},
   // on: for the picture alone the model itself at every distance; its shadow stays the copy's. (A part of the net is drawn by itself for a moment: the new Rika's skirt in a roll, beside the skirt of the copy.)
   near(on){for(const [drawn,level,from] of levels){level.distanceOrScreenCoverage=on||entire?1e9:from;drawn._sortLODLevels();}},
   dispose(){
-   gone=true;unfollow();ones?.dispose();ones=null;
+   gone=true;unfollow();oneInks?.dispose();oneInks=null;ones?.dispose();ones=null;
    // Babylon keeps a disposed level in its master's list, and beyond that distance draws it: nothing. A body that lives on (the ribbon is
    // tied, bare-arm.js) was then a head and a sword from seven metres on (user, 2026-12-24).
    for(const [drawn,level] of levels)if(level&&!drawn.isDisposed())drawn.removeLODLevel(level.mesh);

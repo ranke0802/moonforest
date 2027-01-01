@@ -1,5 +1,6 @@
 // (copied from the comparison page by sync.sh: do not change here)
 import {writeVertices} from '../../../vertex-write.js';
+import {rikaClothOn,rikaClothStats} from '../../rika-cloth-fast.js';
 // A short leather skirt over her own thighs. skirt-legs.js (the game's) gives the strips their weight, their lag and the wind; this looks once more, with the legs' real outside
 // instead of round beads, and leans each strip out about its waist line by just as much as it still needs. Only cloth_sk* joints are turned.
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
@@ -85,7 +86,7 @@ export function createSkirtFit({nodes,bones,measured,legs,unit=1,spec=FIT}){
  if(lining)for(let i=0;i<lining.R;i++){const f=i*N/lining.R,i0=Math.floor(f)%N,i1=(i0+1)%N,t=f-Math.floor(f),a=strips[i0],b=strips[i1],h=measured.heights[2]+LINING.panel,ang=f*2*Math.PI/N,rad=s=>{const r1=measured.knee[s.i],r2=measured.hem[s.i];return r1+(r2-r1)*clamp((s.y0-Math.cos(s.A1)*s.L1-h)/(Math.cos(s.A2)*s.L2),0,1);},r=rad(a)+(rad(b)-rad(a))*t-LINING.within,q0=new Vector3(mx+Math.sin(ang)*r,h,mz+Math.cos(ang)*r);
   rim.push([a,b,t,...[a,b].map(s=>q0.subtract(s.b0).applyRotationQuaternion(Quaternion.Inverse(s.bindB))),q0]);}
  // the panel, laid in the hips' own frame as they are bound; the joint itself carries it into the world. By the strips' angles; held (a roll) by where their joints really are
- const spotH=new Float64Array(3);
+ const spotH=new Float64Array(3),lastSpots=lining?new Float32Array(lining.spots.length).fill(NaN):null;
  function close(size,byJoints){const {spots,R,rings,V}=lining;let sx=0,sy=0,sz=0;const lx=hips.restP.x*unit,ly=hips.restP.y*unit,lz=hips.restP.z*unit;
   if(byJoints)for(const s of strips){s.a.computeWorldMatrix(true);s.b.computeWorldMatrix();}
   for(let i=0;i<R;i++){const r=rim[i],a=r[0],b=r[1],t=r[2],o=i*3;
@@ -96,6 +97,8 @@ export function createSkirtFit({nodes,bones,measured,legs,unit=1,spec=FIT}){
   const mdx=sx/R,mdy=sy/R,mdz=sz/R,under=k=>{const far=Math.sqrt((spots[k]-mx)**2+(spots[k+2]-mz)**2),low=LINING.middle+Math.max(0,far-.075)*1.6;if(spots[k+1]>low)spots[k+1]=low;};
   for(let r=1;r<rings;r++){const g=LINING.rings[r-1];for(let i=0;i<R;i++){const k=(r*R+i)*3,o=i*3;spots[k]=mdx+(spots[o]-mdx)*g;spots[k+1]=mdy+(spots[o+1]-mdy)*g;spots[k+2]=mdz+(spots[o+2]-mdz)*g;under(k);}}
   const k=(V-1)*3;spots[k]=mdx;spots[k+1]=mdy;spots[k+2]=mdz;under(k);
+  if(rikaClothOn()&&lastSpots&&lastSpots[0]===lastSpots[0]){let diff=0;for(let i=0;i<spots.length;i++){const d=Math.abs(spots[i]-lastSpots[i]);if(d>diff)diff=d;}if(diff<.0003)return;}
+  if(lastSpots)lastSpots.set(spots);
   // (it hangs on the hips' own joint, below: wherever she is put between two updates, it goes with her)
   writeVertices(lining.panel,'position',spots);}
  // how far (metres) a place of the world lies outside the cloth as it hangs now, negative inside; null: above the waist or past the hem (checks)
@@ -198,16 +201,43 @@ export function createSkirtFit({nodes,bones,measured,legs,unit=1,spec=FIT}){
   for(const s of strips){Quaternion.RotationAxisToRef(s.axis,(s.a1-s.A1)*s.sg,lean);lean.multiplyToRef(s.qa,qA);back.multiplyToRef(qA,s.a.rotationQuaternion);s.a.rotationQuaternion.normalize();s.a.markAsDirty();Quaternion.RotationAxisToRef(s.axis,(s.b1-s.A2)*s.sg,lean);lean.multiplyToRef(s.bindB,qB);Quaternion.InverseToRef(qA,q);q.multiplyToRef(qB,s.b.rotationQuaternion);s.b.rotationQuaternion.normalize();s.b.markAsDirty();}
  }
  const wrap=lining?createSkirtWrap({src:lining.src,lining,at,mx,mz,unit}):null;// held: laid on the legs corner by corner (skirt-wrap.js)
+ const lastPose=new Float64Array(NJ*12+10).fill(NaN),prevA=new Float64Array(N).fill(NaN),prevB=new Float64Array(N).fill(NaN);let skirtAcc=0,skirtStepDelta=1;
+ const writeStrips=()=>{for(const s of strips){Quaternion.RotationAxisToRef(s.axis,(s.a1-s.A1)*s.sg,lean);lean.multiplyToRef(s.qa,qA);back.multiplyToRef(qA,s.a.rotationQuaternion);s.a.rotationQuaternion.normalize();s.a.markAsDirty();Quaternion.RotationAxisToRef(s.axis,(s.b1-s.A2)*s.sg,lean);lean.multiplyToRef(s.bindB,qB);Quaternion.InverseToRef(qA,q);q.multiplyToRef(qB,s.b.rotationQuaternion);s.b.rotationQuaternion.normalize();s.b.markAsDirty();}};
  let wraps=true,way=null;return {lining,wrap,set wraps(v){wraps=v;},M:M_,strips,sides,need,cols,skin,HANG,outside,caps:{capA,capB,limA,limB,a:a_,b:b_,toA,toB,A1,A2,give,fa,fb},get asked(){return asks;},get worst(){return worst;},theta,get hold(){return hold;},set hold(v){hold=clamp(v,0,1);},get lap(){return lap;},set lap(v){v=clamp(v,0,1);if(v!==lap){lap=v;cut();}},HOLD,cut,update(seconds,size){if(held){held=false;for(const s of strips){s.b.position.copyFrom(s.keep);s.b.scaling.setAll(1);}}
   carried.freshen();
   // the body's own frame as it is bound, carried by the hips
   hips.node.absoluteRotationQuaternion.multiplyToRef(back,qh);Quaternion.InverseToRef(qh,ih);H.copyFrom(hips.node.getAbsolutePosition());
-  if(lining){see(size);hang(seconds,size);}
+  if(lining){
+   see(size);
+   // Skip near() + 12-pass yieldTo() + panel bufferSubData when hips/legs/sheath barely moved and strip angles settled.
+   if(rikaClothOn()&&!(hold>.001)&&live&&!fresh&&seconds>0&&seconds<.1&&lastPose[0]===lastPose[0]){
+    let diff=0;
+    for(let i=0;i<NJ*12;i++){const d=Math.abs(M_[i]-lastPose[i])*(i%12<9?.2:1);if(d>diff)diff=d;}
+    const dH=Math.max(Math.abs(H.x-lastPose[60]),Math.abs(H.y-lastPose[61]),Math.abs(H.z-lastPose[62]));if(dH>diff)diff=dH;
+    const dQ=Math.max(Math.abs(qh.x-lastPose[63]),Math.abs(qh.y-lastPose[64]),Math.abs(qh.z-lastPose[65]),Math.abs(qh.w-lastPose[66]))*.25;if(dQ>diff)diff=dQ;
+    const an=anchor??(nodes.body?.anchor??null),ap=an&&an.isEnabled()?an.getAbsolutePosition():null;
+    const ax=ap?ap.x:0,ay=ap?ap.y:0,az=ap?ap.z:0;
+    const dA=Math.max(Math.abs(ax-lastPose[67]),Math.abs(ay-lastPose[68]),Math.abs(az-lastPose[69]));if(dA>diff)diff=dA;
+    const settled=Math.abs(sx)<.04&&Math.abs(sz)<.04&&Math.abs(fell)<.04&&skirtStepDelta<.0025;
+    if(diff<.006&&settled&&skirtAcc+seconds<.085){
+     skirtAcc+=seconds;rikaClothStats.skirtSkips++;
+     wrap?.off();writeStrips();return;
+    }
+   }
+   const stepSec=seconds>0?Math.min(.1,seconds+skirtAcc):seconds;skirtAcc=0;rikaClothStats.skirtSteps++;
+   lastPose.set(M_,0);lastPose[60]=H.x;lastPose[61]=H.y;lastPose[62]=H.z;lastPose[63]=qh.x;lastPose[64]=qh.y;lastPose[65]=qh.z;lastPose[66]=qh.w;
+   const an=anchor??(nodes.body?.anchor??null),ap=an&&an.isEnabled()?an.getAbsolutePosition():null;
+   lastPose[67]=ap?ap.x:0;lastPose[68]=ap?ap.y:0;lastPose[69]=ap?ap.z:0;
+   prevA.set(a_);prevB.set(b_);
+   hang(stepSec,size);
+   let sd=0;for(let i=0;i<N;i++){const da=Math.abs(a_[i]-prevA[i]),db=Math.abs(b_[i]-prevB[i]);if(da>sd)sd=da;if(db>sd)sd=db;}
+   skirtStepDelta=sd;
+  }
   if(!(hold>.001))way=null;else way??=!!wrap&&wraps&&wrap.ready();if(way&&wraps){close(size,false);
    // her own joints of the cloth go back to how it is cut: belt and straps lie quiet on her hips, and from there the net goes over to her legs. (The swinging itself, a_ and b_, goes on: as it lets go she has it back,
    // and has it wholly when half of the way is left: the skirt as it is cut knows nothing of a thigh that is up)
    const quiet=smooth01((hold-.5)/.45);for(const s of strips){back.multiplyToRef(s.qa,q);Quaternion.SlerpToRef(s.a.rotationQuaternion,q,quiet,s.a.rotationQuaternion);Quaternion.SlerpToRef(s.b.rotationQuaternion,s.rel,quiet,s.b.rotationQuaternion);s.a.markAsDirty();s.b.markAsDirty();}
    wrap.lay(hold,M_,seconds);wrap.lid(hold,M_,lining.spots);}
   else{wrap?.off();if(hold>.001){held=true;lay(hold,size);}if(lining)close(size,hold>.001);}
- },rest(){hold=0;wrap?.off();if(lap){lap=0;cut();}came=null;sx=sz=fell=0;live=false;fresh=true;va.fill(0);vb.fill(0);}};
+ },rest(){hold=0;wrap?.off();if(lap){lap=0;cut();}came=null;sx=sz=fell=0;live=false;fresh=true;va.fill(0);vb.fill(0);lastPose[0]=NaN;prevA.fill(NaN);prevB.fill(NaN);skirtStepDelta=1;skirtAcc=0;if(lastSpots)lastSpots[0]=NaN;}};
 }

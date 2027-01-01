@@ -117,6 +117,21 @@ test('a list written by another release proves itself first: nothing is built be
  assert.equal(await c.lists.settle(),21);const d=made(storage,{release:'moonforestV3-two.js'});assert.equal(await d.lists.begin('start'),21,'written anew by this release');
 });
 
+test('a proven list with many hits survives a brief localized mismatch burst without discarding remaining queued shaders',async()=>{
+ const rows=Array.from({length:40},(_,n)=>[...pair(n),programHash(...pair(n))]),game={trusted:()=>true,shipped:async()=>({list:pack(rows)}),release:'r1'};
+ const a=made(caches(),game);assert.equal(await a.lists.begin('start'),40);
+ // 20 valid hits prove the list matches this device.
+ for(let n=0;n<20;n++)a.queue.onAsk(...pair(n));
+ // 6 consecutive misses from one subsystem must NOT mark the list stale and drop the other 20 valid shaders.
+ for(let n=0;n<6;n++)a.queue.onAsk(...pair(100+n));
+ assert.equal(a.lists.stats.stale,false,'proven list survives 6-shader localized burst');assert.equal(a.queue.dropped,0);
+ for(let n=20;n<30;n++)a.queue.onAsk(...pair(n));
+ assert.equal(a.lists.stats.hits,30);
+ // A genuinely sustained dead tail (2 * STALE consecutive misses) still drops cleanly.
+ for(let n=0;n<STALE*2;n++)a.queue.onAsk(...pair(200+n));
+ assert.equal(a.lists.stats.stale,true);assert.equal(a.queue.dropped,1);
+});
+
 test('what the place before had and nobody asked for goes with it, but for what the next one knows, too; that is not built twice',async()=>{
  const storage=caches(),write=async(place,list)=>{const a=made(storage);await a.lists.begin(place);for(const n of list)a.queue.onAsk(...pair(n));await a.lists.settle();a.lists.dispose();};
  await write('one',[0,1,2]);await write('two',[2,5]);

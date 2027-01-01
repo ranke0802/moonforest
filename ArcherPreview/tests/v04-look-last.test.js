@@ -14,6 +14,7 @@ import {createFinal} from '../src/v03/look/sky-final.js';
 import {canvasSmooths} from '../src/v03/look/canvas.js';
 import {AGE} from '../src/v03/look/sky-straight.js';
 import {GRADE_SIZE} from '../src/v03/look/sky-grade.js';
+import {setFast} from '../src/fast-switch.js';
 
 const HEAD='#version 300 es\n#define WEBGL2 \n',OUT='layout(location = 0) out vec4 glFragColor;\n';
 const paint=HEAD+'precision highp float;in vec2 v;\n'+OUT+'void main(void) {if(v.x<0.){glFragColor=vec4(0.);return;}glFragColor=vec4(v,0.,1.);}';
@@ -69,7 +70,7 @@ test('who smooths the edges: the canvas, but not on the iPhone and the iPad',()=
  const phone={userAgent:'Mozilla/5.0 (Linux; Android 14; SM-S911N) Chrome/140',platform:'Linux armv81',maxTouchPoints:5},iphone={userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)',platform:'iPhone',maxTouchPoints:5},ipad={userAgent:'Mozilla/5.0 (Macintosh)',platform:'MacIntel',maxTouchPoints:5},mac={...ipad,maxTouchPoints:0};
  for(const nav of [phone,iphone,ipad,mac])for(const straight of [false,true])assert.equal(canvasSmooths(false,{nav,straight}),true,'without the new look always');
  assert.deepEqual([phone,iphone,ipad,mac].map(nav=>canvasSmooths(true,{nav,straight:true})),[true,false,false,true]);assert.equal(canvasSmooths(true,{nav:phone,straight:false}),false,'the last pass smooths them');
- assert.deepEqual(['','?fast-last=1','?fast-last=0','?fast=0&fast-last=1'].map(straightWanted),[false,true,false,false],'a trial until the phones have shown it');
+ assert.deepEqual(['','?fast-last=1','?fast-last=0','?fast=0','?fast=0&fast-last=1','?fast-samples=1'].map(straightWanted),[true,true,false,false,false,false],'straight zero-pass finishing is default ON with explicit opt-outs');
  assert.ok(AGE.least>=2&&AGE.most<=15,'the small picture of the rays: not in every frame, and never older than a quarter of a second');
 });
 // The real scene, camera and passes of the engine, without a screen; the graphics chip is the one above.
@@ -123,4 +124,41 @@ test('what is clear is worked out over the usual grounds of the hour: dark befor
  const day=tell(10);assert.ok(sum(day.dark)<sum(day.mid)&&sum(day.mid)<sum(day.bright),say(day));for(const [name,own] of [['dark',[.30,.40,.29]],['mid',[.55,.58,.40]],['bright',[.82,.76,.73]]])for(let i=0;i<3;i++)assert.ok(Math.abs(day[name][i]-own[i])<.14,say(day));
  assert.ok(day.darkDone.some((v,i)=>Math.abs(v-day.dark[i])>.004),'after the table they are other numbers');
  const night=tell(23,{skyNight:1,sunTint:[.40,.46,.66],shadowTint:[.40,.52,.80],groundShadowTint:[.34,.44,.70]});assert.ok(sum(night.mid)<sum(day.mid)*.75,say(night));end();doneFor(engine).dispose();
+});
+test('straightfix: tile depth/stencil invalidation wraps canvas copies, jittery slow orbits never false-blur, and real sprint/fast-turn blur stays intact',()=>{
+ const {engine,scene,camera,final,log,end}=stage(true);
+ // 1. Depth/stencil invalidation around copyTexSubImage2D & full-screen composite
+ for(let i=0;i<20;i++)final.update(1/30);
+ final.numbers.share[1]=.38;final.numbers.sunAt.splice(0,3,.5,.8,.3);
+ log.length=0;scene.activeCamera=camera;
+ scene.onBeforeDrawPhaseObservable.notifyObservers(scene);scene.onAfterDrawPhaseObservable.notifyObservers(scene);scene.onAfterCameraRenderObservable.notifyObservers(camera);
+ const invOn=log.filter(l=>l[0]==='invalidateFramebuffer').length;
+ const copyOn=log.filter(l=>l[0]==='copyTexSubImage2D').length;
+ assert.equal(copyOn,1,'due ray frame copies once');
+ assert.ok(invOn>=2,'invalidates depth/stencil before copy and after full-screen composite');
+ // 2. Toggle off via fastSwitch('straightfix', false) restores legacy path
+ setFast('straightfix',false);
+ log.length=0;final.numbers.share[2]=.6;
+ scene.onBeforeDrawPhaseObservable.notifyObservers(scene);scene.onAfterDrawPhaseObservable.notifyObservers(scene);scene.onAfterCameraRenderObservable.notifyObservers(camera);
+ assert.equal(log.filter(l=>l[0]==='invalidateFramebuffer').length,0,'straightfix=false disables invalidation');
+ setFast('straightfix',true);
+ // 3. Motion velocity: alternating 34ms / 16ms frame jitter during a steady 4.1 m/s orbit must NOT falsely trigger blur
+ camera.radius=13.08;camera.beta=1.25;camera.alpha=0;camera.getViewMatrix(true);
+ final.mapChanged();
+ const step=(dt,dAlpha)=>{camera.alpha+=dAlpha;camera.getViewMatrix(true);final.update(dt);final.see(false);};
+ // Seed initial sample
+ step(1/60,0);
+ let peakSlowBlur=0;
+ // Simulate bench.js phase shift: frame n-1 took 34ms so frame n sees 34ms of displacement divided by 16ms dt
+ for(let i=0;i<24;i++){
+  const prevDt=i%2===0?.034:.016,curDt=i%2===0?.016:.034;
+  step(curDt,(Math.PI*2/20)*prevDt);
+  peakSlowBlur=Math.max(peakSlowBlur,final.state.blur);
+ }
+ assert.equal(peakSlowBlur,0,'4.1 m/s orbit with 34ms/16ms phase jitter must not false-blur');
+ // 4. Real fast turn (3.2 rad/s) MUST still trigger strong motion blur
+ let peakFastTurnBlur=0;
+ for(let i=0;i<20;i++){step(1/60,3.2/60);peakFastTurnBlur=Math.max(peakFastTurnBlur,final.state.blur);}
+ assert.ok(peakFastTurnBlur>.5,'real fast turn (3.2 rad/s) keeps strong motion blur: '+peakFastTurnBlur.toFixed(3));
+ end();doneFor(engine).dispose();
 });

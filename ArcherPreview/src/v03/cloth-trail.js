@@ -14,6 +14,7 @@ import {createArmAnatomy,createGownFall,createLeash,createPlaitSeat} from './arm
 import {createSleeves} from './sleeves.js';
 import {createPlates} from './plates.js';
 import {createArmRoom} from './arm-room.js';
+import {rikaClothOn,rikaClothStats} from './rika-cloth-fast.js';
 
 // length: joint to end. front/back/side: how far the end may leave its place,
 // in metres, seen from the body. pull: spring; air: share of the body's speed
@@ -99,7 +100,7 @@ export function createClothTrail(scene,nodes,root,{specs=CLOTH,random=Math.rando
    node.markAsDirty();node.computeWorldMatrix();
   }};
   // legs move the skirt, the skirt gives the arms their way, and only then what hangs on the arms
-  skirt?.update(seconds);gown?.update();spread?.(seconds);room?.update(seconds);swing(false);anatomy?.update();drape?.update();arms?.update(seconds);
+  if(skirt){if(rikaClothOn()&&skirt.overriddenByFit)rikaClothStats.deadSkirtSkips++;else skirt.update(seconds);}gown?.update();spread?.(seconds);room?.update(seconds);swing(false);anatomy?.update();drape?.update();arms?.update(seconds);
   // The bag swings from where it hangs, not from where the robe pushed it a frame ago: that made it swing, the swing pushed it again, and kneeling it shook without end
   // (user 2026-12-28, watching the film: up to 7 cm, three times a second).
   leash?.rest();swing(true);leash?.update();braid?.update(seconds);seat?.update();sleeves?.update(seconds);plates?.update();

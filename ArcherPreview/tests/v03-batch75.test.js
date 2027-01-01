@@ -78,5 +78,5 @@ test('safeQueryBounds scalar check and adaptive Lv4-6 detailRange match expected
   const near = { normal: { x: 0, y: 0, z: 1 }, d: 5 };
   assert.equal(safeQueryBounds(min, max, { x: 1, y: 1, z: 1 }, near), false);
   assert.equal(safeQueryBounds(min, max, { x: 0, y: 0, z: -5 }, near), true);
-  assert.deepEqual(ADAPTIVE_LEVELS.slice(4).map(l => l.detailRange), [45, 40, 35]);
+  assert.deepEqual(ADAPTIVE_LEVELS.slice(4).map(l => l.detailRange), [0, 0, 0]);
 });

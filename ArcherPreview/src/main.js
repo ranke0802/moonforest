@@ -15,6 +15,7 @@ import './program-twins.js'; // two programs that differ by a word nobody reads 
 import './plugin-names.js'; // a program's text does not depend on what was made first (?fast-names=0)
 import './draw-lane.js'; // a draw that is like the last one sends only what differs (?fast-lane=0)
 import {dialogOpen,setText} from './dom-write.js';import './still-pose-skip.js'; // a skeleton whose joints stand where they stood keeps its palette (?posekeep=0)
+import './bone-tex-subimage.js'; // RawTexture / bone matrix textures update in place via gl.texSubImage2D (?fast-bonetex=0)
 import './same-shape.js'; // all meshes are laid out alike in the memory (?fast-shape=0)
 import './whole-numbers.js'; // a marked node keeps a small whole number: no new box in the memory for each reading of it (?fast-numbers=0)
 import './resting-clips.js'; // clips that are paused are not visited on every frame (?fast-rest=0)
@@ -850,10 +851,12 @@ function syncNearPicture(dt){
 }
 function applyRenderQuality() {
   if (!engine) return;
-  let ratio = renderPixelRatio(window.devicePixelRatio, qualityMode, touchDevice,renderScaleControl.value,versionRoute.edition?{gpuTier,adaptiveLevel:adaptivePerformance.level}:null)*adaptivePerformance.settings.scale;
+  const scaleOpts=versionRoute.edition?{gpuTier,adaptiveLevel:adaptivePerformance.level}:null;
+  let ratio = renderPixelRatio(window.devicePixelRatio, qualityMode, touchDevice,renderScaleControl.value,scaleOpts)*adaptivePerformance.settings.scale;
   const thermal=thermalGuard?.profile??null;
   if(touchDevice&&thermal){
-    ratio=Math.max(.75,Math.min(touchRatioLimit(thermal,renderScaleControl.value),ratio*thermal.renderScaleMul));
+    const floor=thermal.label==='cool-lock'||renderScaleControl.value<100?.75:renderPixelRatio(window.devicePixelRatio,qualityMode,touchDevice,100,scaleOpts);
+    ratio=Math.max(floor,Math.min(touchRatioLimit(thermal,renderScaleControl.value),ratio*thermal.renderScaleMul));
   }
   if(nearPicture)ratio=Math.max(ratio,Math.min(window.devicePixelRatio||1,NEAR_RATIO));
   const viewportKey=`${canvas.clientWidth}:${canvas.clientHeight}:${ratio}`;

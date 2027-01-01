@@ -125,9 +125,9 @@ test('VillageGroundShade stays clean without baked ground shadow blobs and adapt
   assert.equal(shade.getClassName(),'MoonforestVillageGroundShade');
   assert.doesNotMatch(shade.getCustomCode('fragment').CUSTOM_FRAGMENT_BEFORE_FOG,/villageBakedShadow/);
   scene.render();
-  assert.equal(ADAPTIVE_LEVELS.at(-1).shadows,false);
-  assert.equal(ADAPTIVE_LEVELS.at(-1).contactShadows,true);
-  assert.equal(ADAPTIVE_LEVELS.at(-1).msaaSamples,2);
+  assert.equal(ADAPTIVE_LEVELS.at(-1).shadows,true);
+  assert.equal(ADAPTIVE_LEVELS.at(-1).contactShadows,false);
+  assert.equal(ADAPTIVE_LEVELS.at(-1).msaaSamples,4);
   assert.equal(ADAPTIVE_LEVELS[0].msaaSamples,4);
 });
 

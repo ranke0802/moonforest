@@ -36,14 +36,15 @@ test('0.3 thermal guard defaults to auto on mobile, max on PC, and steps through
     onChange: (profile, mode, reason) => changes.push({ stage: profile.stage, mode, reason }),
   });
 
-  // Minute-0 mobile cool state: 60 FPS active, 45 FPS in talks and standing still, 1.52 DPR cap, 100% lush grass, 44m detailCull
+  // Minute-0 mobile cool state: 60 FPS active, 45 FPS in talks and standing still, uncapped 125% DPR, 100% lush grass, zero detail cuts
   assert.equal(guard.mode, 'auto');
   assert.equal(guard.stage, 0);
   assert.equal(guard.profile.activeFpsCap, 60);
   assert.equal(guard.profile.idleFpsCap, 45);
-  assert.equal(guard.profile.maxTouchPixelRatio, 1.52);
+  assert.equal(guard.profile.maxTouchPixelRatio, Infinity);
+  assert.equal(guard.profile.renderScaleMul, 1.0);
   assert.equal(guard.profile.meadowScale, 1.0);
-  assert.equal(guard.profile.detailCullCap, 44);
+  assert.equal(guard.profile.detailCullCap, 0);
 
   const advance = (seconds, opts) => {
     const steps = Math.ceil(seconds / 0.02);
@@ -53,23 +54,22 @@ test('0.3 thermal guard defaults to auto on mobile, max on PC, and steps through
     }
   };
 
-  // Sustained warm workload (>=10.5 ms for 10s+) -> Stage 1 warm (still 60 FPS, the same picture: only what nobody sees)
+  // Sustained warm workload (>=10.5 ms for 10s+) -> Stage 1 warm (still 60 FPS, 125%->120%, zero visual cuts)
   advance(12, { active: true, workMs: 12.5, adaptiveLevel: 2 });
   assert.equal(guard.stage, 1, 'enters warm stage after sustained load');
   assert.equal(guard.profile.activeFpsCap, 60, 'warm stage preserves 60 FPS');
-  for (const key of ['renderScaleMul', 'maxTouchPixelRatio', 'meadowScale', 'detailCullCap', 'skipPollen']) assert.equal(guard.profile[key], THERMAL_PROFILES.auto0[key], key + ' is as in the cool stage');
-  assert.ok(guard.profile.lean > 0);
-  assert.equal(guard.profile.shadowRefresh, 2);
+  assert.equal(guard.profile.renderScaleMul, 0.96);
+  for (const key of ['maxTouchPixelRatio', 'meadowScale', 'detailCullCap', 'skipPollen', 'lean', 'shadowRefresh', 'actorShadowRange']) assert.equal(guard.profile[key], THERMAL_PROFILES.auto0[key], key + ' never degrades visually');
 
   // Domain Expansion pauses thermal stepping so 2P fight does not trigger mid-cut transitions
   advance(15, { active: true, workMs: 18, adaptiveLevel: 5, domainActive: true });
   assert.equal(guard.stage, 1, 'ignores frames while 2P Domain Expansion owns the scene');
 
-  // Sustained hot workload (>=14.5 ms / Lv 4 for 12s+) -> Stage 2 hot (45 FPS, the picture as sharp as before)
+  // Sustained hot workload (>=14.5 ms / Lv 4 for 12s+) -> Stage 2 hot (45 FPS, 112.5% down to 100% floor, zero visual cuts)
   advance(14, { active: true, workMs: 16.4, adaptiveLevel: 4 });
   assert.equal(guard.stage, 2, 'enters hot cool-down stage under sustained throttling');
   assert.equal(guard.profile.activeFpsCap, 45, 'never under 45 (the author, 2026-12-30)');
-  assert.equal(guard.profile.renderScaleMul, 1, 'the size of the picture is the last thing to go');
+  assert.equal(guard.profile.renderScaleMul, 0.90);
   assert.equal(guard.profile.meadowScale, 1);
 
   // Sustained light workload (<10.5 ms for 26s+) -> recovers smoothly Stage 2 -> 1 -> 0
@@ -259,6 +259,13 @@ test('iPhone GPU-bound slowdown with low CPU workMs enters Stage 1 warm proactiv
   assert.equal(gpuBound.profile.activeFpsCap, 60, 'warm stage keeps 60 fps cap while trimming DPR & shadow refresh');
   assert.equal(gpuBound.inspect().history.at(-1).reason, 'gpu-bound');
 
+  // CPU-bound S23 slowdown (high workMs 18 ms + slow interval 28 ms at Lv 4) must NOT trigger gpu-bound auto1fill
+  const cpuBound = createThermalGuard({ touchDevice: true, storage: memoryStorage(), now: () => clock });
+  advance30(cpuBound, 12, { active: true, workMs: 18.0, adaptiveLevel: 4, displayCapSlots: 1 });
+  assert.equal(cpuBound.stage, 1);
+  assert.notEqual(cpuBound.inspect().history.at(-1).reason, 'gpu-bound', 'CPU-bound S23 must not misclassify as gpu-bound');
+  assert.equal(cpuBound.profile, THERMAL_PROFILES.auto1);
+
   // 30 Hz Low Power Mode display cap (displayCapSlots = 2) stays cool at Stage 0
   const capped = createThermalGuard({ touchDevice: true, storage: memoryStorage(), now: () => clock });
   advance30(capped, 16, { active: true, workMs: 6.0, adaptiveLevel: 4, displayCapSlots: 2 });
@@ -302,12 +309,22 @@ test('a phone that cools through a long talk is let go in the first seconds of p
   pace = 6; run(200, { active: false }); run(4); assert.equal(guard.stage, 2, 'behind the loading cover no time is counted');
 });
 
-// The author, 2026-12-30: "뜨거워지면 30프레임으로 낮추지말고 45프레임까지로 해."
-test('nothing the heat guard does is slower than 45 pictures a second, menus included; the picture gets smaller only at the very end', () => {
+// The author, 2027-01-01: "최초 125%~ 줄여서 100% 정도로" & never under 45 FPS, zero visual cuts in auto stages.
+test('nothing the heat guard does is slower than 45 pictures a second, and auto resolution steps monotonically within 125% -> 100% without visual cuts', () => {
   for (const [name, p] of Object.entries(THERMAL_PROFILES)) for (const key of Object.keys(p).filter(key => /FpsCap$/.test(key))) assert.ok(p[key] === null || p[key] >= 45, name + '.' + key);
   const { auto0, auto1, auto2, auto2b, auto2c, auto2d } = THERMAL_PROFILES, steps = [auto0, auto1, auto2, auto2b, auto2c, auto2d];
-  assert.deepEqual(steps.map(p => p.renderScaleMul), [1, 1, 1, 1, .94, .9]);
-  for (let i = 1; i < steps.length; i++) for (const [key, way] of [['activeFpsCap', -1], ['maxTouchPixelRatio', -1], ['detailCullCap', -1], ['lean', 1]]) assert.ok((steps[i][key] - steps[i - 1][key]) * way >= 0, `step ${i} gives ${key} back`);
+  assert.deepEqual(steps.map(p => p.renderScaleMul), [1, 0.96, 0.90, 0.86, 0.82, 0.80]);
+  for (let i = 1; i < steps.length; i++) {
+    assert.ok(steps[i].activeFpsCap <= steps[i - 1].activeFpsCap, `step ${i} gives activeFpsCap back`);
+    assert.ok(steps[i].renderScaleMul <= steps[i - 1].renderScaleMul, `step ${i} gives renderScaleMul back`);
+  }
+  for (const p of steps) {
+    assert.equal(p.maxTouchPixelRatio, Infinity);
+    assert.equal(p.meadowScale, 1);
+    assert.equal(p.detailCullCap, 0);
+    assert.equal(p.skipPollen, false);
+    assert.equal(p.lean, 0);
+  }
 });
 
 test('still hot, it goes one step further a minute; cooled, one step back at a time, and it is let go only when the phone is as quick as it was', () => {

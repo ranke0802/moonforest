@@ -7,6 +7,7 @@
 import {Vector3,Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {characterAir} from '../../character-air.js';
 import {CAPE_WIND_PRESETS} from '../cape-cloth-sim.js';
+import {rikaClothOn} from '../rika-cloth-fast.js';
 
 export const CLOAKS=Object.freeze(['none','purple','fur']),CLOAK_KEY='moonforest:rika-cloak:v1';
 // LONGEST: nobody waits longer than this for a cape (ms).
@@ -43,13 +44,22 @@ export function createCloak({scene,world=null,rika,shadows=null,sheath=()=>null,
   if(id===air.id&&Math.abs(h-air.heavy)<.03)return;air.id=id;air.heavy=h;const p=WINDS[id];sim.setEnvironment({...p,windSpeed:p.windSpeed*h,flutterBoost:p.flutterBoost*h});
   }
  // ---- hour, weather, mist and rain on the black cape's paint: numbers of its materials, written in place
- const tones=new Map(),from=new Vector3(),lin=v=>Math.pow(Math.max(0,v),2.2),paint={
+ // Cache characterAir + fogNow once per frame (renderId) instead of recomputing 9-10x across cloth, fur, hare, chain and 5 ink meshes.
+ const tones=new Map(),from=new Vector3(),lin=v=>Math.pow(Math.max(0,v),2.2),cachedAir=[1,1,1,1],cachedFog=[0,0,0,0];let cachedRenderId=-1,cachedJoint=null;
+ const paint={
   text(name,vertex,fragment){const [v,f]=rain?.text(name,vertex,fragment)??[vertex,fragment];return [v,airText(f)];},
   uniforms:['characterAir','fogNow',...rain?.uniforms??[]],
   bind(material,joint){
    rain?.bind(material,joint);let t=tones.get(material);if(!t){t={air:new Vector4(1,1,1,1),fog:new Vector4(0,0,0,0)};tones.set(material,t);material.setVector4('characterAir',t.air);material.setVector4('fogNow',t.fog);}
-   const a=characterAir(scene,joint);t.air.copyFromFloats(a[0],a[1],a[2],a[3]);
-   const eye=scene.activeCamera?.globalPosition;if(scene.fogEnabled&&scene.fogMode===3&&eye){rika.root.position.subtractToRef(eye,from);const c=scene.fogColor;t.fog.copyFromFloats(lin(c.r),lin(c.g),lin(c.b),clamp((from.length()-scene.fogStart)/Math.max(.01,scene.fogEnd-scene.fogStart)));}else t.fog.w=0;
+   const rid=scene.getRenderId?.()??-1;
+   if(!rikaClothOn()||rid!==cachedRenderId||joint!==cachedJoint){
+    cachedRenderId=rid;cachedJoint=joint;
+    const a=characterAir(scene,joint);cachedAir[0]=a[0];cachedAir[1]=a[1];cachedAir[2]=a[2];cachedAir[3]=a[3];
+    const eye=scene.activeCamera?.globalPosition;
+    if(scene.fogEnabled&&scene.fogMode===3&&eye){rika.root.position.subtractToRef(eye,from);const c=scene.fogColor;cachedFog[0]=lin(c.r);cachedFog[1]=lin(c.g);cachedFog[2]=lin(c.b);cachedFog[3]=clamp((from.length()-scene.fogStart)/Math.max(.01,scene.fogEnd-scene.fogStart));}else cachedFog[3]=0;
+   }
+   t.air.copyFromFloats(cachedAir[0],cachedAir[1],cachedAir[2],cachedAir[3]);
+   t.fog.copyFromFloats(cachedFog[0],cachedFog[1],cachedFog[2],cachedFog[3]);
   },
  };
  const MAKE={

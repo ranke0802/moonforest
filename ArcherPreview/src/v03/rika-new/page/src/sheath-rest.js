@@ -7,6 +7,8 @@
 // that hand is laid on its real outer face, with room for her fingers between it and the skirt.
 // leave() gives the game's own place back.
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {createJointLine} from '../../../../pose-matrices.js';
+import {rikaClothOn} from '../../../rika-cloth-fast.js';
 const D=Math.PI/180,clamp=(v,a,b)=>v<a?a:v>b?b:v,smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 export const REST=Object.freeze({
  // half its width and depth so far from the mouth (metres on her), then the guard, grip and pommel before it when the sword is in it: from, to, half width, half depth
@@ -26,7 +28,14 @@ export const REST=Object.freeze({
  low:{pflug_left:[-.030,-.034],alber:[-.030,-.022]},ground:.022});
 export function createSheathRest({rig,meshes,scale=()=>1,spec=REST}){
  const V=()=>new Vector3(),Q=()=>new Quaternion(),hips=rig.joint('Hips'),short=n=>n.replace(/^.*mixamorig:/,'');let A=null;
- const find=()=>A=rig.body.anchor,line=n=>{const l=[];for(let k=n;k;k=k.parent)l.unshift(k);for(const k of l){k.markAsDirty?.();k.computeWorldMatrix(true);}};
+ const walkBuf=[],find=()=>A=rig.body.anchor,line=n=>{walkBuf.length=0;for(let k=n;k;k=k.parent)walkBuf.push(k);for(let i=walkBuf.length-1;i>=0;i--){const k=walkBuf[i];k.markAsDirty?.();k.computeWorldMatrix(true);}};
+ let boneLine=null,boneLineTop=null;
+ const refreshBones=()=>{
+  if(!rikaClothOn()){for(const o of bones)line(o.node);return;}
+  let top=hips?.node;while(top?.parent)top=top.parent;
+  if(!boneLine||boneLineTop!==top){boneLineTop=top;boneLine=top&&bones.length?createJointLine(top,bones.map(o=>o.node)):null;}
+  if(boneLine?.whole)boneLine.freshen();else for(const o of bones)line(o.node);
+ };
  // ---- the places: the outermost of skirt and belt on her left, of the shirt over them, and of the left leg, one in each small field
  const bones=[],bone=new Map(),P=[];for(const m of meshes){const sk=m.skeleton;if(!sk||m.metadata?.moonforestOutline===true||m.getTotalVertices()<100)continue;const p=m.getVerticesData('position'),j=m.getVerticesData('matricesIndices'),w=m.getVerticesData('matricesWeights'),names=sk.bones.map(b=>short(b.name)),cells=new Map(),at=n=>rig.joint(n)?.restP,n=p.length/3,U=at('LeftUpLeg'),K=at('LeftLeg'),F=at('LeftFoot');
   for(let i=0;i<n;i++){let cloth=0,leg=0,trunk=0;for(let k=0;k<4;k++){const g=w[i*4+k];if(!g)continue;const nm=names[j[i*4+k]];if(/^cloth_sk/.test(nm))cloth+=g;else if(/^Left(UpLeg|Leg|Foot|Toe)/.test(nm))leg+=g;else if(/^(Hips|Spine|Spine1)$/.test(nm))trunk+=g;}
@@ -42,7 +51,7 @@ export function createSheathRest({rig,meshes,scale=()=>1,spec=REST}){
  const LONG=spec.hull.at(-1)[0],B0=-.32,STEP=.015,NB=Math.ceil((LONG-B0)/STEP)+1,N2=NB*2,need=new Float64Array(N2),where=new Float64Array(N2),side=new Float64Array(N2),was=new Float64Array(N2);
  const half=[0,0],hull=s=>{const H=spec.hull;let i=1;while(i<H.length-1&&H[i][0]<s)i++;const a=H[i-1],b=H[i],t=clamp((s-a[0])/(b[0]-a[0]),0,1);half[0]=a[1]+(b[1]-a[1])*t;half[1]=a[2]+(b[2]-a[2])*t;return half;};
  // t: metres out at the mouth; y: radians, the point out; r: radians about its own length, its lower edge out; s: radians steeper; and how fast. fix: what a guard moves its mouth by
- const st={t:0,y:0,s:0,r:0,vt:0,vy:0,vs:0,vr:0},done={t:0,y:0,s:0,r:0,x:0,l:0},low=V(),base={p:V(),q:Q(),on:false},v={p:V(),v:V(),a:V(),on:false};let first=true,on=true,live=false,deepest=0,held=false,pressed=0;const next={t:0,y:0,s:0,r:0,x:0,l:0},same=(a,b)=>{for(const k in next)a[k]=b[k];};
+ const st={t:0,y:0,s:0,r:0,vt:0,vy:0,vs:0,vr:0},done={t:0,y:0,s:0,r:0,x:0,l:0},low=V(),base={p:V(),q:Q(),on:false},v={p:V(),v:V(),a:V(),on:false};let first=true,on=true,live=false,deepest=0,held=false,pressed=0,sheathAcc=0,lastSheathed=null;const lastSheathIn=new Float64Array(10).fill(NaN);const next={t:0,y:0,s:0,r:0,x:0,l:0},same=(a,b)=>{for(const k in next)a[k]=b[k];};
  const q=Q(),q1=Q(),q2=Q(),a=V(),b=V(),c=V(),e=V(),inv=new Matrix(),X=Vector3.RightReadOnly,Zz=new Vector3(0,0,1);
  // the correction as a turn and a way in the anchor's own axes (across x, to the hilt y, to her z)
  const Yy=Vector3.UpReadOnly,q3=Q(),turnOf=(o,out)=>{Quaternion.RotationAxisToRef(Zz,o.s,q1);Quaternion.RotationAxisToRef(X,o.y,q2);q1.multiplyToRef(q2,q3);Quaternion.RotationAxisToRef(Yy,o.r,q2);return q3.multiplyToRef(q2,out);};
@@ -92,9 +101,20 @@ export function createSheathRest({rig,meshes,scale=()=>1,spec=REST}){
   // as soon as the game has set it: where it hung in the picture before, from there on
   before(){const n=find();if(!n||!n.isEnabled())return;n.rotationQuaternion??=Quaternion.FromEulerVector(n.rotation);(n.metadata??={}).press=pressed;n.metadata.guard=held;base.p.copyFrom(n.position);base.q.copyFrom(n.rotationQuaternion);base.on=true;base.up=n.parent;done.on=false;if(!on||!live)return;line(n);const k=unit(n);same(done,next);lay(n,done,k);done.on=true;n.computeWorldMatrix(true);},
   leave(){if(!base.on||!A)return;base.on=false;if(A.parent!==base.up)return;A.position.copyFrom(base.p);A.rotationQuaternion.copyFrom(base.q);A.markAsDirty();},
-  rest(){this.leave();for(const k in st)st[k]=0;for(const k in next)next[k]=done[k]=0;low.setAll(0);first=true;live=false;v.on=false;palm=along=rightly=pressed=0;},
+  rest(){this.leave();for(const k in st)st[k]=0;for(const k in next)next[k]=done[k]=0;low.setAll(0);first=true;live=false;v.on=false;palm=along=rightly=pressed=sheathAcc=0;lastSheathIn[0]=NaN;lastSheathed=null;},
   update(dt,s,busy=false){
-   const n=find(),held1=s.palm??0;s.palm=0;if(!n||!n.isEnabled()||!base.on||!on)return;line(n);const k=unit(n),size=scale();p0.copyFrom(n.getAbsolutePosition());q0.copyFrom(n.absoluteRotationQuaternion);palm+=clamp(held1-palm,-dt/spec.hold.quick,dt/spec.hold.quick);for(const o of bones){line(o.node);o.inv.multiplyToRef(o.node.getWorldMatrix(),o.M);}
+   const n=find(),held1=s.palm??0;s.palm=0;if(!n||!n.isEnabled()||!base.on||!on)return;line(n);const k=unit(n),size=scale();p0.copyFrom(n.getAbsolutePosition());q0.copyFrom(n.absoluteRotationQuaternion);palm+=clamp(held1-palm,-dt/spec.hold.quick,dt/spec.hold.quick);
+   // Skip heavy 350-vertex ask() + 4-substep spring solve on settled idle frames (< 2mm hip/anchor delta, max 75ms cadence).
+   const hPos=hips.node.getAbsolutePosition(),hRot=hips.node.absoluteRotationQuaternion;
+   if(rikaClothOn()&&!first&&live&&done.on&&!busy&&palm<=.001&&along<=.001&&rightly<=.001&&dt>0&&dt<.1&&lastSheathed===!!s.inSheath&&lastSheathIn[0]===lastSheathIn[0]){
+    const d=Math.max(Math.abs(p0.x-lastSheathIn[0]),Math.abs(p0.y-lastSheathIn[1]),Math.abs(p0.z-lastSheathIn[2]),Math.abs(hPos.x-lastSheathIn[3]),Math.abs(hPos.y-lastSheathIn[4]),Math.abs(hPos.z-lastSheathIn[5]),Math.max(Math.abs(hRot.x-lastSheathIn[6]),Math.abs(hRot.y-lastSheathIn[7]),Math.abs(hRot.z-lastSheathIn[8]),Math.abs(hRot.w-lastSheathIn[9]))*.25);
+    const settled=Math.abs(st.vt)<.025&&Math.abs(st.vy)<.06&&Math.abs(st.vs)<.06&&Math.abs(st.vr)<.06&&low.lengthSquared()<1e-7;
+    if(d<.006&&settled&&sheathAcc+dt<.085){sheathAcc+=dt;return;}
+   }
+   const stepDt=dt>0?Math.min(.1,dt+sheathAcc):dt;sheathAcc=0;lastSheathed=!!s.inSheath;
+   lastSheathIn[0]=p0.x;lastSheathIn[1]=p0.y;lastSheathIn[2]=p0.z;lastSheathIn[3]=hPos.x;lastSheathIn[4]=hPos.y;lastSheathIn[5]=hPos.z;lastSheathIn[6]=hRot.x;lastSheathIn[7]=hRot.y;lastSheathIn[8]=hRot.z;lastSheathIn[9]=hRot.w;
+   dt=stepDt;
+   refreshBones();for(let i=0;i<bones.length;i++){const o=bones[i];o.inv.multiplyToRef(o.node.getWorldMatrix(),o.M);}
    if(done.on)lift(n,done,k);n.computeWorldMatrix(true);
    // ---- its slant: weight, and what sets it swinging
    const m=n.getWorldMatrix().m,yl=1/Math.hypot(m[4],m[5],m[6]),dy=m[5]*yl,flat=Math.sqrt(Math.max(1e-6,1-dy*dy)),slant=Math.atan2(dy,flat)/D,hx=-m[4]*yl/flat,hz=-m[6]*yl/flat,S=spec.swing,up=hips.node.absoluteRotationQuaternion;Quaternion.InverseToRef(hips.restQ,q);up.multiplyToRef(q,q1);Vector3.UpReadOnly.rotateByQuaternionToRef(q1,c);

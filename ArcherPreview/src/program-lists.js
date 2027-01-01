@@ -82,9 +82,14 @@ export function createProgramLists({queue,trusted=()=>false,storage=(()=>{try{re
  queue.onAsk=(v,f)=>{
   const key=programHash(v,f);alive.add(key);spare.delete(key);if(!list)return key;
   stats.asked++;const known=list.known.has(key);
-  if(known){stats.hits++;list.fits?.();}else if(!list.asked.has(key)&&list.fresh.length<MOST)list.fresh.push([v,f,key,0,list.menu?1:0]);
+  if(known){stats.hits++;list.missStreak=0;list.fits?.();}else{list.missStreak=(list.missStreak??0)+1;if(!list.asked.has(key)&&list.fresh.length<MOST)list.fresh.push([v,f,key,0,list.menu?1:0]);}
   list.asked.add(key);list.last.push(known);if(list.last.length>STALE)list.last.shift();
-  if(!stats.stale&&list.known.size&&list.last.length>=STALE&&list.last.filter(Boolean).length<=FITTING&&spare.size+(stats.offered?0:1)>0){stats.stale=true;queue.drop();spare.clear();list.end?.();}
+  // Once a list has already achieved healthy hits (e.g. >= STALE hits and >= 1/3 hit rate), do not discard
+  // dozens of remaining valid pre-built shaders over a brief localized mismatch burst; drop only on a sustained
+  // miss streak (2 * STALE consecutive misses).
+  const proven=stats.hits>=STALE&&stats.hits*3>=stats.asked;
+  const staleNow=list.last.length>=STALE&&list.last.filter(Boolean).length<=FITTING&&(!proven||list.missStreak>=STALE*2);
+  if(!stats.stale&&list.known.size&&staleNow&&spare.size+(stats.offered?0:1)>0){stats.stale=true;queue.drop();spare.clear();list.end?.();}
   return key;
  };
  queue.isLater=key=>list?.late.has(key)===true;
@@ -94,7 +99,7 @@ export function createProgramLists({queue,trusted=()=>false,storage=(()=>{try{re
   stats,
   begin(place,{slice:most=sliceMs}={}){
    list?.end?.();
-   const mine=++turn,own=list={place,known:new Map(),fresh:[],asked:new Set(),late:new Set(),menu:false,book:null,fits:null,last:[]};queue.light=false;
+   const mine=++turn,own=list={place,known:new Map(),fresh:[],asked:new Set(),late:new Set(),menu:false,book:null,fits:null,last:[],missStreak:0};queue.light=false;
    Object.assign(stats,{place,from:null,known:0,later:0,offered:0,asked:0,hits:0,stale:false});
    return (async()=>{
     const started=now(),[book,from]=await read(place);if(mine!==turn)return 0;

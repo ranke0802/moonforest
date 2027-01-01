@@ -1,9 +1,8 @@
-// 100 by default since 2026-12-29 (user: "캐릭터와 점점 멀어질 수록 해상도 흐려지고"): at 85 a full HD monitor was drawn at 1632x918 and stretched, and a phone at 1.27 of its CSS pixels.
-// Over 100: more than the quality level gives, for whoever wants the figures far off as clear as the near ones and has the machine for it.
+// 125 by default since 2027-01-01 (author: "최초 125%~ 줄여서 100% 정도로"): starts crisp at 125% and automatic thermal stepping lowers at most to 100% (never below 100% unless the player explicitly picks 75%/85% or cool mode).
 export const RENDER_SCALE_PERCENTAGES=Object.freeze([75,85,100,125,150]);
-export const defaultRenderScale=()=>100;
-// What a phone may draw at most (thermal-guard.js) goes up with a choice over 100; one whose picture had to be made smaller for heat keeps its limit.
-export const touchRatioLimit=(thermal,percent=100)=>thermal.maxTouchPixelRatio*((thermal.stage<2||thermal.renderScaleMul>=1)&&percent>100?percent/100:1);
+export const defaultRenderScale=()=>125;
+// What a phone may draw at most (thermal-guard.js) goes up with a choice over 100; explicit 'cool' mode keeps its finite cap while auto modes stay uncapped (maxTouchPixelRatio = Infinity) so 125%->100% works cleanly.
+export const touchRatioLimit=(thermal,percent=defaultRenderScale())=>thermal.maxTouchPixelRatio*((thermal.stage<2||thermal.renderScaleMul>=1)&&percent>100?percent/100:1);
 export function normalizeRenderScale(value,touchDevice=false){
   const percent=Number(value);
   return RENDER_SCALE_PERCENTAGES.includes(percent)?percent:defaultRenderScale(touchDevice);
