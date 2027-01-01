@@ -1,5 +1,6 @@
 // (copied from the comparison page by sync.sh: do not change here)
 import {writeVertices} from '../../../../vertex-write.js';
+import {rikaClothOn,rikaClothStats} from '../../../rika-cloth-fast.js';
 // Her sheath hangs from the slanting belt by two flat straps of the belt's own leather: a short one to the loop at its throat, a longer one to the loop below. Each comes out from behind the belt, lies
 // over it, goes free to the sheath's upper edge, over it, slantwise through the loop and once round. Laid anew in every frame between two places that move by themselves: the belt goes with the skirt's
 // joints, the loops with the sheath. The strap's length stays: straight when the sheath swings away, sagging when it comes back. No simulation; only the sag follows a little late.
@@ -92,6 +93,7 @@ export function createSheathStraps({scene,rika,anchor,harness,cloth=()=>null,spe
  const meshes=rika.record.encounter.asset.meshes,body=meshes.find(m=>m.skeleton&&m.getTotalVertices()&&m.metadata?.moonforestOutline!==true&&/body/i.test(m.material?.name??'')),own=meshes.find(m=>m.metadata?.moonforestOutline===true&&m.material);if(!body)return null;
  const bones=body.skeleton.bones,root=rika.root,shape=createStrapShape(spec),names=[...new Set(spec.list.flatMap(o=>Object.keys(o.belt.w)))],J=names.map(n=>{const b=bones.find(x=>short(x.name)===n);return b?{node:b.getTransformNode()??rika.joint(n),inv:b.getAbsoluteInverseBindMatrix().clone(),M:new Matrix()}:null;});if(J.some(x=>!x))return null;
  const ties=spec.list.map(o=>({b:o.belt,w:Object.entries(o.belt.w).map(([n,w])=>[J[names.indexOf(n)],w]),p:F64(3),n:F64(3),l:F64(3)})),hand=[rika.joint('LeftHand'),rika.joint('LeftHandMiddle1')],back=new Matrix(),there=new Matrix(),m=F64(16),q=F64(3),down=F64(3),held=F64(3),at=new Vector3();let taken=null,mesh=null,ink=null,scale=1,lies=null;
+ const lastIn=F64(16+3+3+ties.length*9).fill(NaN);let strapAcc=0;
  // Of the game's harness nothing is drawn: it only carries the straps. (Its tongue closed the slit of the old sheath; this one is shut.)
  function empty(H){const had=H.getIndices(),seen=new Set(taken?.seen??[]);for(const c of [H,...H.getChildMeshes(true)])if(c!==mesh&&c.isVisible)seen.add(c);H.setIndices([]);for(const c of seen)c.isVisible=false;taken=()=>{taken=null;if(H.isDisposed())return;H.setIndices(had);for(const c of seen)if(!c.isDisposed())c.isVisible=true;};taken.seen=seen;}
  function build(under){
@@ -101,15 +103,29 @@ export function createSheathStraps({scene,rika,anchor,harness,cloth=()=>null,spe
  // the skirt's outside, asked in the straps' own space
  const outside=(x,y,z)=>{q[0]=x;q[1]=y;q[2]=z;moved(there,q,q);at.copyFromFloats(q[0],q[1],q[2]);return lies.outside(at,scale);};
  const line=n=>{if(n.parent)line(n.parent);n.computeWorldMatrix(true);};
- return {get mesh(){return mesh;},shape,spec,rest(){shape.rest();},show(on){if(mesh)mesh.setEnabled(on);},dispose(){ink?.dispose(true,false);mesh?.dispose(true,false);mesh=ink=null;taken?.();},
+ return {get mesh(){return mesh;},shape,spec,rest(){shape.rest();lastIn[0]=NaN;strapAcc=0;},show(on){if(mesh)mesh.setEnabled(on);},dispose(){ink?.dispose(true,false);mesh?.dispose(true,false);mesh=ink=null;taken?.();},
   // last of all that moves her: skirt, sheath and hand stand where they will be drawn
   update(dt){
-   const A=anchor(),H=harness();if(!A||!H)return;if(!mesh||mesh.isDisposed()||mesh.parent!==H){mesh?.dispose();build(H);}if(H.getTotalIndices()>0)empty(H);if(!H.isEnabled())return;
+   const A=anchor(),H=harness();if(!A||!H)return;if(!mesh||mesh.isDisposed()||mesh.parent!==H){mesh?.dispose();build(H);lastIn[0]=NaN;strapAcc=0;}if(H.getTotalIndices()>0)empty(H);if(!H.isEnabled())return;
    // everything in the harness's own space, but in metres of the model
    root.computeWorldMatrix(true);line(A);line(H);const h=H.getWorldMatrix(),k=scale=rika.scale??1,s=k/Math.hypot(h.m[0],h.m[1],h.m[2]);mesh.scaling.setAll(s);Matrix.ScalingToRef(s,s,s,there);there.multiplyToRef(h,there);there.invertToRef(back);
    for(const j of J){line(j.node);j.inv.multiplyToRef(j.node.getWorldMatrix(),j.M);j.M.multiplyToRef(back,j.M);}
    const a=A.getWorldMatrix().m;for(let i=0;i<3;i++){q[0]=a[i*4];q[1]=a[i*4+1];q[2]=a[i*4+2];turned(back,q,q);unit(q);m[i*4]=q[0];m[i*4+1]=q[1];m[i*4+2]=q[2];}q[0]=a[12];q[1]=a[13];q[2]=a[14];moved(back,q,q);m[12]=q[0];m[13]=q[1];m[14]=q[2];
    down[0]=0;down[1]=-1;down[2]=0;turned(back,down,down);unit(down);const g0=hand[0].getAbsolutePosition(),g1=hand[1].getAbsolutePosition();held[0]=g0.x*.4+g1.x*.6;held[1]=g0.y*.4+g1.y*.6;held[2]=g0.z*.4+g1.z*.6;moved(back,held,held);lies=cloth();const ask=lies?.outside?outside:null;
-   for(let i=0;i<ties.length;i++){const t=ties[i],{p,n,l,b}=t;p[0]=p[1]=p[2]=n[0]=n[1]=n[2]=l[0]=l[1]=l[2]=0;for(const [j,w] of t.w){moved(j.M,b.p,q);p[0]+=q[0]*w;p[1]+=q[1]*w;p[2]+=q[2]*w;turned(j.M,b.n,q);n[0]+=q[0]*w;n[1]+=q[1]*w;n[2]+=q[2]*w;turned(j.M,b.l,q);l[0]+=q[0]*w;l[1]+=q[1]*w;l[2]+=q[2]*w;}unit(n);unit(l);shape.lay(i,t,m,down,dt,ask,held);}
+   for(let i=0;i<ties.length;i++){const t=ties[i],{p,n,l,b}=t;p[0]=p[1]=p[2]=n[0]=n[1]=n[2]=l[0]=l[1]=l[2]=0;for(const [j,w] of t.w){moved(j.M,b.p,q);p[0]+=q[0]*w;p[1]+=q[1]*w;p[2]+=q[2]*w;turned(j.M,b.n,q);n[0]+=q[0]*w;n[1]+=q[1]*w;n[2]+=q[2]*w;turned(j.M,b.l,q);l[0]+=q[0]*w;l[1]+=q[1]*w;l[2]+=q[2]*w;}unit(n);unit(l);}
+   // Skip strap rebuild + 15.4KB vertex upload when harness-local sheath/belt/hand inputs are within 0.5mm and sag has settled.
+   if(rikaClothOn()&&mesh.metadata.painted&&dt>0&&lastIn[0]===lastIn[0]){
+    let diff=0,at_=0;
+    for(let i=0;i<16;i++){const d=Math.abs(m[i]-lastIn[at_++]);if(d>diff)diff=d;}
+    for(let i=0;i<3;i++){const d=Math.abs(down[i]-lastIn[at_++]);if(d>diff)diff=d;}
+    for(let i=0;i<3;i++){const d=Math.abs(held[i]-lastIn[at_++]);if(d>diff)diff=d;}
+    for(let i=0;i<ties.length;i++){const t=ties[i];for(let c=0;c<3;c++){const d1=Math.abs(t.p[c]-lastIn[at_++]),d2=Math.abs(t.n[c]-lastIn[at_++]),d3=Math.abs(t.l[c]-lastIn[at_++]);if(d1>diff)diff=d1;if(d2>diff)diff=d2;if(d3>diff)diff=d3;}}
+    let settled=true;
+    for(let i=0;i<ties.length;i++){const st=shape.state[i],o=shape.list[i],want=Math.min(spec.most,Math.sqrt(.375*st.far*Math.max(0,o.long-st.far)));if(st.sag===null||Math.abs(st.sag-want)>.00025){settled=false;break;}}
+    if(diff<.006&&settled&&strapAcc+dt<.085){strapAcc+=dt;rikaClothStats.strapSkips++;return;}
+   }
+   const stepDt=dt>0?Math.min(.1,dt+strapAcc):dt;strapAcc=0;rikaClothStats.strapSteps++;
+   {let at_=0;for(let i=0;i<16;i++)lastIn[at_++]=m[i];for(let i=0;i<3;i++)lastIn[at_++]=down[i];for(let i=0;i<3;i++)lastIn[at_++]=held[i];for(let i=0;i<ties.length;i++){const t=ties[i];for(let c=0;c<3;c++){lastIn[at_++]=t.p[c];lastIn[at_++]=t.n[c];lastIn[at_++]=t.l[c];}}}
+   for(let i=0;i<ties.length;i++)shape.lay(i,ties[i],m,down,stepDt,ask,held);
    if(!mesh.metadata.painted){mesh.metadata.painted=true;mesh.updateVerticesData('uv',shape.uvs);mesh.updateVerticesData('color',shape.colors);}writeVertices(mesh,'position',shape.positions);writeVertices(mesh,'normal',shape.normals);}};
 }

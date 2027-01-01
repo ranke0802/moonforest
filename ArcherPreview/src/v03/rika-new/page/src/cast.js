@@ -78,6 +78,7 @@ export async function addRika(world){
  // Without a sheet for her lids she does not blink, but she breathes.
  record.living??=createLiving({scene:world.scene,nodes,root,lids:null});record.living.lead();record.cloth?.lead();
  const bones=bonesOf(asset),bust=createShirt({nodes,root,bones,meshes:asset.meshes,draw:shadeSkin(world.scene)}),puff=null,/* the shirt as cloth, and the chest under it (shirt.js) */hold=legCorners(model),fit=skirt?createSkirtFit({nodes,bones,measured:skirt,legs:hold.corners,unit:hold.unit}):null,limits=createArmLimits({bones,hinge:meta.hinge??HINGES[spec.id]??null}),made=actor({id:'rika',record,scale:HEIGHT.rika/native,height:HEIGHT.rika,bust,puff,fit,limits});
+ if(fit&&record.cloth?.skirt)record.cloth.skirt.overriddenByFit=true;
  const line=has('face-line.json')?await jawLine(world.scene,JSON.parse(text('face-line.json')),bones,skinned(record.encounter.asset)[0]):null;
  if(faces)made.battle=await wearFace({scene:world.scene,record,root,along:[line?.mesh]});
  return Object.assign(made,{line,meta,native,floor:size.lo,skirt,hinge:meta.hinge??HINGES[spec.id]??null,grip:meta.grip??undefined,blinks:!!(lids||faces)});

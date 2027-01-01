@@ -183,7 +183,13 @@ export function createCloth({ring,held,spec=CLOTH}){
   const k=1-Math.exp(-dt/(spec.sink[0]+(spec.sink[1]-spec.sink[0])*fast)),k0=known?1-Math.exp(-dt/(push||spec.rise[0]+(spec.rise[1]-spec.rise[0])*fast+spec.rise[2]*(1-stir))):1;for(let r=1;r<R;r++)for(let c=0;c<C;c++){const i=r*C+c,a=c?i-1:i,b=c<C-1?i+1:i,u=r>1?i-C:i,d=r<R-1?i+C:i,m=(soft[i]*4+soft[a]+soft[b]+soft[u]+soft[d])/8,w=m>W[i]?m:W[i];if(speed){if(!known){O[i]=w;speed[i]=0;continue;}const d=O[i]-w,q=(speed[i]+spec.sweep*d)*dt,e=Math.exp(-spec.sweep*dt);speed[i]=(speed[i]-spec.sweep*q)*e;O[i]=w+(d+q)*e;continue;}O[i]+=(w-O[i])*(w>=O[i]?k0:k);}}
  // hung on her as she stands now
  function set(at){X.set(at);TV.fill(0);taken=false;lag.fill(0);rate.fill(0);S.fill(0);S5.fill(0);SA_.fill(0);D5.fill(0);air.fill(0);known=0;started=true;}
- return {covers,outA,lag,rate,air,C,R,N,X,V,pin,held,ang,len,tip,down,wide,flat,step,set,spec,free,next,next2,next3,out,inSkirt,leather,lift:S,lift5:S5,liftA:SA_,get skirted(){return hasSkirt;},get limb(){return limb;},get home(){return atHome;},get lain(){return lain;},get sideU(){return sideU;},get sideF(){return sideF;},get rods(){return K;},get bodies(){return bodies;},way,get started(){return started;},calm(){}};
+ function isQuiet(){
+  if(!started||known<2||stir>=.03||fast>=.01)return false;
+  if(Math.abs(air[0])+Math.abs(air[1])+Math.abs(air[2])>.003)return false;
+  for(let i=FREE*5;i<N*5;i++)if(Math.abs(rate[i])>.025||Math.abs(lag[i])>.006)return false;
+  return true;
+ }
+ return {covers,outA,lag,rate,air,C,R,N,X,V,pin,held,ang,len,tip,down,wide,flat,step,set,isQuiet,spec,free,next,next2,next3,out,inSkirt,leather,lift:S,lift5:S5,liftA:SA_,get skirted(){return hasSkirt;},get limb(){return limb;},get home(){return atHome;},get lain(){return lain;},get sideU(){return sideU;},get sideF(){return sideF;},get rods(){return K;},get bodies(){return bodies;},way,get started(){return started;},calm(){}};
 }
 // ---- what is drawn: between the reckoned places a soft curve through four, held off her once more, and the folds on it
 export const FOLDS=Object.freeze({
