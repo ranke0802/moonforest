@@ -10,11 +10,15 @@
 const D=Math.PI/180,clamp=(v,a,b)=>v<a?a:v>b?b:v,mix=(a,b,k)=>a+(b-a)*k,sq=Math.sqrt,smooth=(a,b,v)=>{const t=v<=a?0:v>=b?1:(v-a)/(b-a);return t*t*(3-2*t);},min1=v=>v<1?v:1;
 export const CLOTH=Object.freeze({
  half:20,rows:12,fine:2,
- // the cut, laid flat: at which column of a side, at which angle from the middle of her front (deg), how far from the neck (m) the hem has a corner; between two corners it runs straight.
- // Front edge, front tip, side tip, tip behind, and the notch in the middle of the back.
- cut:[[0,9,.34],[4,38,.62],[10,93,.58],[16,146,.78],[20,180,.60]],round:.07,/* (four fifths of what it was until 30 Dec 17:20) */
- // how much cloth lies round her at a distance s from the neck, as a share of a flat circle: over the shoulders (to s1), below them; and how wide it stands by itself
- full:[.78,.14,.74],hangs:[.60,.14,.30],
+ // Short elbow-length A-line shoulder cape (2027-01-02, user rika-design-0102.jpg):
+ // Asymmetric front opening (covers Rika's right chest wider, opens toward her left from the center moon clasp)
+ // and an even, flat hem at elbow height with gentle vertical drapes across the back (no pointed tips, no back notch).
+ cut:[[0,13,.318],[4,42,.358],[10,92,.404],[16,144,.382],[20,180,.368]],
+ cutR:[[0,13,.318],[4,42,.358],[10,92,.404],[16,144,.382],[20,180,.368]],
+ cutL:[[0,38,.312],[4,66,.354],[10,100,.404],[16,146,.382],[20,180,.368]],
+ round:.06,
+ // how much cloth lies round her at a distance s from the neck, as a share of a flat circle: snug over shoulders, neat A-line flare below
+ full:[.68,.13,.76],hangs:[.54,.13,.38],
  // the last row that goes with her chest; what hangs below it swings
  from:4,
  // the pendulum: its length against the cloth's own (longer: slower), its damping (1: comes back without swinging over), the quickest a short piece may be (1/s)
@@ -42,9 +46,19 @@ export const CLOTH=Object.freeze({
  // how far the drawn cloth stays off her arms (m)
  limb:.005,
 });
-// angle (deg from the front, + by her left) and length of each column; tip: 1 where the hem has a corner that hangs down
-export function cutOf(spec=CLOTH){const h=spec.half,C=2*h+1,ang=new Float64Array(C),len=new Float64Array(C),tip=new Uint8Array(C),T=spec.cut,o=spec.round;for(let k=0;k<=h;k++){let i=0;while(i<T.length-2&&k>=T[i+1][0])i++;const [k0,a0,l0]=T[i],[k1,a1,l1]=T[i+1],a=mix(a0,a1,(k-k0)/(k1-k0)),A=(a-a0)*D,B=(a1-a)*D,r0=l0+o,r1=l1+o,l=r0*r1*Math.sin(A+B)/(r1*Math.sin(B)+r0*Math.sin(A)+(A+B<1e-6?1:0))-o;// the straight line between two corners, seen from the neck
-  ang[C-1-k]=a;ang[k]=-a;len[C-1-k]=len[k]=l;}for(let i=1;i<T.length-1;i++)tip[T[i][0]]=tip[C-1-T[i][0]]=1;return {ang,len,C,tip};}
+// angle (deg from the front, + by her left) and length of each column; tip: 0 for smooth flat A-line hem (no sharp corner tips)
+export function cutOf(spec=CLOTH){
+ const h=spec.half,C=2*h+1,ang=new Float64Array(C),len=new Float64Array(C),tip=new Uint8Array(C),o=spec.round;
+ const sampleSide=(T,k)=>{let i=0;while(i<T.length-2&&k>=T[i+1][0])i++;const [k0,a0,l0]=T[i],[k1,a1,l1]=T[i+1],t=(k-k0)/Math.max(1e-6,k1-k0),a=mix(a0,a1,t),l=mix(l0,l1,t);return [a,l];};
+ const TR=spec.cutR??spec.cut,TL=spec.cutL??spec.cut;
+ for(let k=0;k<=h;k++){
+  const [aR,lR]=sampleSide(TR,k),[aL,lL]=sampleSide(TL,k);
+  ang[k]=-aR;len[k]=lR;
+  if(k<h){ang[C-1-k]=aL;len[C-1-k]=lL;}
+ }
+ void o;
+ return {ang,len,C,tip};
+}
 // ring: the neck's line at rest, one place for each column (bind pose, m); held: [index of particle …] kept where `pin` says (all of row 0, the yoke, and the front edges down to the brooch)
 export function createCloth({ring,held,spec=CLOTH}){
  const {ang,len,C,tip}=cutOf(spec),R=spec.rows,N=C*R,X=new Float64Array(N*3),V=new Float64Array(N*3),free=new Uint8Array(N).fill(1),pin=new Float64Array(held.length*3),down=new Float64Array(C),flat=new Float64Array(N),wide=new Float64Array(N);for(const i of held)free[i]=0;
@@ -196,18 +210,20 @@ export function createCloth({ring,held,spec=CLOTH}){
 // ---- what is drawn: between the reckoned places a soft curve through four, held off her once more, and the folds on it
 export const FOLDS=Object.freeze({
  // where the hollows between them run (columns), how high each may stand (m), how much of what the surplus asks, how quickly they follow and turn (1/s)
- at:[1.5,5.4,9.1,12.8,16.6,20.2,23.6,27.3,31.1,34.7,38.5],most:.009,share:.90,own:.85,/* (of these so much less where the fall itself has its rolls: hang.js) */from:.25,over:.28,follow:8,swing:14,round:.80});
+ // Gentle back vertical pleats (center back columns ~13..27) while keeping the front & side A-line clean.
+ at:[1.5,5.4,9.1,12.8,16.2,19.0,21.0,23.8,27.2,31.1,34.7,38.5],most:.0080,share:.88,own:.82,from:.15,over:.20,follow:8,swing:14,round:.82});
 // of each drawn place, on the flat cut: how far from the edge (m), and where along the edge (m) that is: for the stitches
 export function edgeOf(cloth,C2,R2){const {C,R,ang,len}=cloth,F=cloth.spec.fine,at=(u,v)=>{const c=Math.min(C-2,u|0),f=u-c,a=(ang[c]>0&&ang[c+1]<0||ang[c]<0&&ang[c+1]>0?(ang[c]<0?ang[c]*(1-f)+(ang[c+1]-360)*f:ang[c]*(1-f)+(ang[c+1]+360)*f):ang[c]*(1-f)+ang[c+1]*f)*D,s=.07+(len[c]*(1-f)+len[c+1]*f)*v;return [Math.sin(a)*s,Math.cos(a)*s];},line=[],from=[0];
- for(let r=2;r<R2;r++)line.push(at(0,r/(R2-1)));for(let c=1;c<C2;c++)line.push(at(c/F,1));for(let r=R2-2;r>1;r--)line.push(at(C-1,r/(R2-1)));for(let i=1;i<line.length;i++)from.push(from[i-1]+Math.hypot(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1]));
- const E=new Float32Array(C2*R2),L=new Float32Array(C2*R2);for(let r=0;r<R2;r++)for(let c=0;c<C2;c++){const [x,y]=at(c/F,r/(R2-1));let best=1e9,l=0;for(let i=1;i<line.length;i++){const [ax,ay]=line[i-1],dx=line[i][0]-ax,dy=line[i][1]-ay,t=clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy+1e-12),0,1),d=Math.hypot(x-ax-dx*t,y-ay-dy*t);if(d<best){best=d;l=from[i-1]+(from[i]-from[i-1])*t;}}E[r*C2+c]=best;L[r*C2+c]=l;}return {E,L};}
+ for(let r=2;r<R2;r++)line.push(at(0,r/(R2-1)));const hemStartIdx=line.length-1;for(let c=1;c<C2;c++)line.push(at(c/F,1));const hemEndIdx=line.length-1;for(let r=R2-2;r>1;r--)line.push(at(C-1,r/(R2-1)));for(let i=1;i<line.length;i++)from.push(from[i-1]+Math.hypot(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1]));
+ const hemA=from[hemStartIdx],hemB=from[hemEndIdx],hemMid=(hemA+hemB)*.5,hemHalf=(hemB-hemA)*.5;
+ const E=new Float32Array(C2*R2),L=new Float32Array(C2*R2);for(let r=0;r<R2;r++)for(let c=0;c<C2;c++){const [x,y]=at(c/F,r/(R2-1));let best=1e9,l=0;for(let i=1;i<line.length;i++){const [ax,ay]=line[i-1],dx=line[i][0]-ax,dy=line[i][1]-ay,t=clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy+1e-12),0,1),d=Math.hypot(x-ax-dx*t,y-ay-dy*t);if(d<best){best=d;l=from[i-1]+(from[i]-from[i-1])*t;}}E[r*C2+c]=best;L[r*C2+c]=hemHalf-Math.abs(l-hemMid);}return {E,L};}
 export function createSheet(cloth,folds=FOLDS,give=null){// give(n): [places, ways] to write into
  const {C,R,X,flat,down,tip}=cloth,F=cloth.spec.fine,C2=(C-1)*F+1,R2=(R-1)*F+1,n=C2*R2,[P,N]=give?give(n):[new Float32Array(n*3),new Float32Array(n*3)],high=new Float32Array(C*R),deep=new Float32Array(n),tall=new Float32Array(n),tight=new Float32Array(C*R),half=(C-1)/2,I=[];
  for(let r=0;r<R2-1;r++)for(let c=0;c<C2-1;c++){const a=r*C2+c,b=a+1,d=a+C2,e=d+1;if((r+c)&1)I.push(a,b,d,b,e,d);else I.push(a,e,d,a,b,e);}
  const W=[...Array(F)].map((_,i)=>{const t=i/F,t2=t*t,t3=t2*t;return [(-t+2*t2-t3)/2,(2-5*t2+3*t3)/2,(t+4*t2-3*t3)/2,(t3-t2)/2];});
  // each drawn place on its fold: 0 in the hollow, 1 on the back; the hollows wander a little on their way down
  const back=new Float32Array(n),H=folds.at,rnd=i=>{const s=Math.sin(i*127.1+11.7)*43758.5453;return s-Math.floor(s);};
- for(let r=0;r<R2;r++)for(let c=0;c<C2;c++){const v=r/(R2-1),u=clamp(c/F+.55*Math.sin(v*3.6+c*.16)*Math.sin(Math.PI*c/(C2-1))*v,0,C-1);let g=-1;for(let i=0;i<H.length-1;i++)if(u>=H[i]&&u<=H[i+1])g=i;if(g<0)continue;const w=(u-H[g])/(H[g+1]-H[g]),skew=.12*(rnd(g+3)-.5),w1=clamp(w+skew*Math.sin(Math.PI*w),0,1);const aDeg=Math.abs(cloth.ang[Math.min(C-1,Math.round(c/F))]),sideDamp=1-.75*smooth(42,72,aDeg)*(1-smooth(112,138,aDeg));back[r*C2+c]=Math.sin(Math.PI*w1)**folds.round*(.82+.30*rnd(g+1))*sideDamp;}
+ for(let r=0;r<R2;r++)for(let c=0;c<C2;c++){const v=r/(R2-1),u=clamp(c/F+.35*Math.sin(v*3.2+c*.14)*Math.sin(Math.PI*c/(C2-1))*v,0,C-1);let g=-1;for(let i=0;i<H.length-1;i++)if(u>=H[i]&&u<=H[i+1])g=i;if(g<0)continue;const w=(u-H[g])/(H[g+1]-H[g]),skew=.10*(rnd(g+3)-.5),w1=clamp(w+skew*Math.sin(Math.PI*w),0,1);const aDeg=Math.abs(cloth.ang[Math.min(C-1,Math.round(c/F))]),backBoost=.22+.78*smooth(125,160,aDeg);back[r*C2+c]=Math.sin(Math.PI*w1)**folds.round*(.85+.25*rnd(g+1))*backBoost;}
  function lay(){
   if(F===2){
    for(let r=0;r<R;r++){const row=r*2*C2,low=clamp((r-R*.55)/(R*.35),0,1);for(let c=0;c<C;c++){const p=(r*C+c)*3,o=(row+c*2)*3;P[o]=X[p];P[o+1]=X[p+1];P[o+2]=X[p+2];if(c===C-1)break;const g=o+3,fl0=low>0&&(tip[c]||c===half),fl1=low>0&&(tip[c+1]||c+1===half);for(let e=0;e<3;e++){const b=X[p+e],d=X[p+3+e];let a=c?X[p-3+e]:2*b-d,h=c<C-2?X[p+6+e]:2*d-b;if(fl0)a+=(2*b-d-a)*low;if(fl1)h+=(2*d-b-h)*low;P[g+e]=-.0625*(a+h)+.5625*(b+d);}}}

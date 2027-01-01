@@ -31,11 +31,11 @@ export const HANG=Object.freeze({
  // turn, out: how far back (deg) and how far out (m) the edge goes, at five heights from the shoulder down to the hem (at the point nothing of it); deep: how much of the rolls stands there; roll: for each column its share of the way from
  // the edge to the point at the hem, and how far out it lies (m); point: so much higher hangs the point behind on that side (m: on her left it looked out below the corner like a rag beside the sheath)
  fall:[
-  {turn:[0,3,1,2,12],out:[0,.008,.002,-.016,-.028],deep:[0,.50,1,.95,.90],roll:[[.22,-.028],[.075,-.016],[0,.008],[.055,.026],[.16,.025],[.255,.006],[.33,-.003],[.41,.015],[.50,.023],[.58,.011],[.635,-.001],[.69,.008],[.75,.012],[.81,.006],[.88,0],[.94,0]],point:0},
-  {turn:[0,-3,-2,3,11],out:[0,.002,.010,.002,-.028],deep:[0,.35,.85,1,.95],roll:[[.18,-.022],[.035,-.009],[0,.018],[.105,.030],[.205,.016],[.28,-.004],[.36,.010],[.455,.022],[.535,.013],[.59,-.002],[.655,.007],[.72,.011],[.77,.004],[.82,0],[.88,.004],[.94,.002]],point:.030}],
- tall:.47,// from the shoulder to the hem (m)
- // its hem is one line with the hem of her back: from the long point behind round to a soft corner at the edge, each column so much above where the point hangs by itself (m)
- hem:[.188,.134,.099,.095,.092,.088,.084,.080,.075,.070,.065,.060,.054,.047,.037,.022,.003],
+  {turn:[0,2,1,2,8],out:[0,.005,.001,-.010,-.016],deep:[0,.45,.90,.90,.85],roll:[[.20,-.020],[.07,-.012],[0,.006],[.05,.020],[.15,.018],[.25,.004],[.33,-.002],[.41,.012],[.50,.018],[.58,.008],[.64,-.001],[.70,.006],[.76,.009],[.82,.004],[.88,0],[.94,0]],point:0},
+  {turn:[0,-2,-1,2,8],out:[0,.001,.006,.001,-.016],deep:[0,.35,.80,.90,.90],roll:[[.18,-.016],[.04,-.008],[0,.012],[.10,.022],[.20,.012],[.28,-.003],[.36,.008],[.46,.016],[.54,.010],[.60,-.001],[.66,.005],[.72,.008],[.78,.003],[.83,0],[.89,.003],[.94,.001]],point:0}],
+ tall:.36,// from the shoulder to the short A-line elbow hem (m)
+ // Flat, level hem across front, sides and back (no sharp pointed corners)
+ hem:[.032,.024,.018,.014,.012,.010,.008,.006,.005,.004,.003,.002,.001,0,0,0,0],
  late:[.05,.8],stays:.4,// once out an arm stays so for that long at least (s)
  leap:1.35,// jumping and rolling too: so quickly does her neck rise or fall then (m/s)
  run:[2.0,2.8],// running both her arms work: the front halves lie back over her shoulders (m/s: off below the first, on above the second)
@@ -43,19 +43,76 @@ export const HANG=Object.freeze({
 export function createHang(names,base,C,R,down,spec=HANG){
  const I=n=>names.indexOf(n),chest=I('Spine2')*12,arms=['Right','Left'].map(s=>[I(s+'Arm')*12+9,I(s+'ForeArm')*12+9,I(s+'Hand')*12+9,I(s+'HandMiddle1')*12+9]),h=(C-1)/2,F=spec.first,K=spec.steps,V=base.length,n1=h+1;
  // ---- the falls: base[v][side][column from the front edge][step], outwards, up, ahead; from the last row on straight down
- // Reshape the baked bell-flared drapes so the wool hugs her shoulder slope below the fur collar, peaks cleanly
- // beside her upper arms, and falls nearly vertically under gravity without flaring wider below.
- const xPlumb=(drop,d)=>{
-  const elbowSide=smooth(6,10,d)*(1-smooth(14,18,d));
-  const bump=elbowSide*.022*smooth(.10,.17,drop)*(1-smooth(.28,.40,drop));
-  if(drop<=.045)return .124;
-  if(drop<=.115)return mix(.124,.155,smooth(.045,.115,drop));
-  if(drop<=.210)return mix(.155,.173,smooth(.115,.210,drop))+bump;
-  return mix(.173,.160,smooth(.210,.50,drop))+bump;
+ // Reshape the baked drapes into the approved short elbow-length A-line cape (2027-01-02, rika-design-0102.jpg):
+ //  - Snug along the shoulder slope below the white fur collar (never puffed out at the shoulders)
+ //  - Clean, even A-line flare widening neatly toward the elbow-level flat hem
+ //  - Asymmetric front opening: right front (s=0, viewer left) covers wider across Rika's right chest;
+ //    left front (s=1, viewer right) opens cleanly toward her left from the center crescent clasp
+ //  - Even flat hem with gentle back center drape (no pointed tips or center notch).
+ const aLineRadius=(drop,d,s)=>{
+  // Snug shoulder contour (0..0.11m), then neat straight A-line flare down to elbow hem (~0.35m)
+  const shoulder=drop<=.042?.114:drop<=.112?mix(.114,.156,smooth(.042,.112,drop)):mix(.156,.228,clamp((drop-.112)/.245,0,1));
+  // Slight lateral A-line fullness over arms while keeping back silhouette crisp (no pointed tail)
+  const sideBias=smooth(4,10,d)*(1-smooth(14,19,d));
+  const backSoft=smooth(15,20,d)*.004*smooth(.14,.34,drop);
+  return shoulder+sideBias*.020+backSoft;
  };
- const G=new Float64Array(V*2*n1*K*3),az=new Float64Array(V*2*n1),hem=new Float64Array(V*2*n1);for(let v=0;v<V;v++)for(let s=0;s<2;s++)for(let d=0;d<=h;d++){const c=s?C-1-d:d,sg=s?1:-1,P=[],P0=[];let peakX=0;for(let r=F;r<R;r++){const o=((r-F)*C+c)*3,S=base[v].shape;const ox=S[o]*sg,oy=S[o+1],oz=S[o+2];P0.push([ox,oy,oz]);let px=ox,py=oy,pz=oz;const drop=Math.max(0,-py),lim=xPlumb(drop,d);if(px>lim){px=lim+(px-lim)*.04;}if(drop>.22&&px>peakX)px=peakX+(px-peakX)*.04;if(px>peakX)peakX=px;P.push([px,py,pz]);}hem[(v*2+s)*n1+d]=P[P.length-1][1];const L=[0];for(let i=1;i<P.length;i++)L.push(L[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1],P[i][2]-P[i-1][2]));
+ const G=new Float64Array(V*2*n1*K*3),az=new Float64Array(V*2*n1),hem=new Float64Array(V*2*n1);
+ for(let v=0;v<V;v++)for(let s=0;s<2;s++)for(let d=0;d<=h;d++){
+  const c=s?C-1-d:d,sg=s?1:-1,P=[],P0=[];
+  // Asymmetric column azimuth around neck/torso (deg from front +Z, positive outward to that side)
+  // s=0 (Rika's right, viewer left): covers right chest wider (~13 deg -> 180 deg)
+  // s=1 (Rika's left, viewer right): opens smoothly toward her left from the center moon clasp (~38 deg -> 180 deg)
+  const frontDeg=s===0?13:38;
+  const colT=d/h;
+  const baseDeg=mix(frontDeg,180,Math.pow(colT,.95));
+  // Level flat hem at elbow height across front, sides and back (~0.342..0.354m)
+  const hemDrop=mix(s===0?.342:.338,.354,smooth(0,h,d));
+  for(let r=F;r<R;r++){
+   const o=((r-F)*C+c)*3,S=base[v].shape;
+   const ox=S[o]*sg,oy=S[o+1],oz=S[o+2];
+   P0.push([ox,oy,oz]);
+   const rf=(r-F)/(R-1-F); // 0 at row F (below fur collar) .. 1 at hem
+   const topY=Math.min(-.015,oy);
+   const startY=r===F?topY:P[0][1];
+   // Smoothly march from the baked yoke anchor (r=F) into the clean A-line cone down to hemDrop
+   const targetY=mix(startY,-hemDrop,rf);
+   const drop=Math.max(0,-targetY);
+   const coneR=aLineRadius(drop,d,s);
+   // At the top (r=F), blend from baked yoke position into the asymmetric A-line azimuth so the collar stays locked to the clasp
+   const openBlend=smooth(0,.38,rf);
+   const bakeDeg=Math.atan2(Math.max(0,ox),oz)/D;
+   // Softly round out the very bottom front corner so it transitions cleanly into the flat hem (no sharp V-tip)
+   const cornerEase=(d<=3)?(1-d/4)*smooth(.55,1.0,rf)*(s===0?5.5:4.0):0;
+   const deg=mix(bakeDeg,baseDeg+cornerEase,openBlend);
+   const rad=deg*D;
+   // Clean A-line elliptical cross-section: tidy back depth (no rear point), graceful width across sides
+   const zScale=mix(.75,.79,smooth(.04,.32,drop));
+   const xScale=mix(1.00,1.07,smooth(.06,.34,drop));
+   let tx=Math.sin(rad)*coneR*xScale;
+   let tz=Math.cos(rad)*coneR*zScale;
+   // Keep chest clearance on front columns (r=F..F+3) so cape never clips Rika's white blouse
+   if(tz>0&&drop<.22){
+    const bustClear=.032*smooth(.02,.10,drop)*(1-smooth(.16,.26,drop))*smooth(70,10,deg);
+    tz+=bustClear;
+   }
+   // Gentle back center ripple (soft vertical drape on back center)
+   if(d>=13&&rf>.25){
+    const backW=smooth(13,17,d)*smooth(.22,.90,rf);
+    const wave=Math.cos((d-h)*.95)*.0070*backW;
+    tz-=wave;
+   }
+   const blend=smooth(0,.22,rf);
+   const px=mix(Math.min(ox,coneR),tx,blend);
+   const py=targetY;
+   const pz=mix(oz,tz,blend);
+   P.push([px,py,pz]);
+  }
+  hem[(v*2+s)*n1+d]=P[P.length-1][1];
+  const L=[0];for(let i=1;i<P.length;i++)L.push(L[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1],P[i][2]-P[i-1][2]));
   for(let k=0;k<K;k++){const g=k*spec.grid,o=(((v*2+s)*n1+d)*K+k)*3;let i=1;while(i<P.length-1&&L[i]<g)i++;const t=(g-L[i-1])/(L[i]-L[i-1]+1e-9),a=P[i-1],b=P[i];if(t<=1)for(let e=0;e<3;e++)G[o+e]=a[e]+(b[e]-a[e])*t;else{const x=g-L[L.length-1];G[o]=b[0];G[o+1]=b[1]-x;G[o+2]=b[2];}}
-  const a7=P0[Math.min(P0.length-1,5)];az[(v*2+s)*n1+d]=Math.atan2(a7[0],a7[2])/D;}
+  const a7=P[Math.min(P.length-1,5)];az[(v*2+s)*n1+d]=Math.atan2(a7[0],a7[2])/D;
+ }
  for(let i=0;i<az.length;i++)if(i%n1){if(az[i]<az[i-1]+.5)az[i]=az[i-1]+.5;}
  // Precompute constant per-k/per-d weights and exact 2-pass smoothed tail (k=10..K-1) + cumulative segment lengths
  // for the arms-hanging fast path (go===0): mathematically identical to running the full 18-step smooth + sqrt loop.

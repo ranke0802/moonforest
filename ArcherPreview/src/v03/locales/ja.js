@@ -196,6 +196,7 @@ export default {
   'settings.swordsmanship':'長剣の構え',
   'settings.swordsmanshipNote':'初期設定はオン。盾を外して攻撃ボタンを押したままドラッグすると八方向に構えます。オフにするとボタンは振るだけになります。',
   'settings.rikaLook':'リカの姿（開発用）','settings.rikaLookOld':'以前の姿','settings.rikaLookNew':'新しい姿','settings.rikaLookNote':'新しい姿は調整中です。変更は次回の起動から反映されます。','settings.rikaLookNext':'変更は次回の起動から反映されます。',
+  'settings.rikaLegs':'脚','settings.rikaLegsStockings':'ストッキング','settings.rikaLegsBare':'素足',
   'char.cloak':'マント','char.cloak.none':'なし','char.cloak.purple':'今までのマント','char.cloak.fur':'新しいケープ',
   'char.slot.cloak':'マント','item.fur-cape':'ケープマント','item.purple-cloak':'旧リカのマント（紫）',
   'item.note.fur-cape':'肩を包む黒い毛皮のケープマント。着脱すると姿にすぐ反映されます。',

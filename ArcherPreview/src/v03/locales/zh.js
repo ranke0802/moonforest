@@ -189,6 +189,7 @@ export default {
   'settings.swordsmanship':'长剑架势',
   'settings.swordsmanshipNote':'默认开启。不装备盾牌时，按住攻击键拖动可摆出八个方向的架势。关闭后按键只会挥砍。',
   'settings.rikaLook':'莉卡的外观（开发用）','settings.rikaLookOld':'旧外观','settings.rikaLookNew':'新外观','settings.rikaLookNote':'新外观仍在完善中。更改将在下次进入时生效。','settings.rikaLookNext':'更改将在下次进入时生效。',
+  'settings.rikaLegs':'腿部','settings.rikaLegsStockings':'丝袜','settings.rikaLegsBare':'光腿',
   'char.cloak':'披风','char.cloak.none':'无','char.cloak.purple':'原来的披风','char.cloak.fur':'新披风',
   'char.slot.cloak':'披风','item.fur-cape':'毛领披风','item.purple-cloak':'旧莉卡披风（紫色）',
   'item.note.fur-cape':'裹住双肩的黑色毛领披风。穿戴或卸下会立刻反映在外观上。',

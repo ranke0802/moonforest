@@ -4,8 +4,8 @@
 // nothing in here knows her measures. Only shape and movement, no Babylon; how it is painted: fur-paint.js.
 const D=Math.PI/180,rnd=i=>{const s=Math.sin(i*127.1+311.7)*43758.5453;return s-Math.floor(s);},smooth=(a,b,v)=>{const t=v<=a?0:v>=b?1:(v-a)/(b-a);return t*t*(3-2*t);};
 export const FUR=Object.freeze({frames:25,
- // the roll across: its middle, away from the neck and up; half its width, half its thickness (m)
- off:.0275,over:.0130,wide:.0325,thick:.0205,on:.014,// on: how far it goes on beyond the last frame at each end, towards the brooch
+ // the roll across: snug fluffy white fur collar around the neck (rika-design-0102.jpg)
+ off:.0285,over:.0135,wide:.0340,thick:.0215,on:.014,// on: how far it goes on beyond the last frame at each end, towards the brooch
  // rows of locks like shingles, the lowest first: where on the roll they spring (deg: 0 away from the neck, 90 up), how far round they reach (the last two the other way, towards her neck), how many, how wide (m),
  // how high their tips stand off
  rows:[{at:24,reach:64,n:58,wide:.0205,lift:.0040},{at:56,reach:76,n:50,wide:.0220,lift:.0052},{at:88,reach:76,n:48,wide:.0215,lift:.0058},{at:112,reach:70,n:43,wide:.0205,lift:.0056},{at:104,reach:-58,n:37,wide:.0220,lift:.0046},{at:132,reach:-56,n:30,wide:.0225,lift:.0036}]});

@@ -203,6 +203,7 @@ export default {
   'settings.swordsmanship':'장검 자세',
   'settings.swordsmanshipNote':'기본 켜짐. 방패를 들지 않았을 때 공격 버튼을 누른 채 끌면 여덟 방향으로 자세를 잡습니다. 끄면 버튼은 휘두르기만 합니다.',
   'settings.rikaLook':'리카 모습 (개발용)','settings.rikaLookOld':'예전 모습','settings.rikaLookNew':'새 모습','settings.rikaLookNote':'새 모습은 다듬는 중입니다. 바꾸면 다음 접속 때 적용됩니다.','settings.rikaLookNext':'바꾼 값은 다음 접속 때 적용됩니다.',
+  'settings.rikaLegs':'다리','settings.rikaLegsStockings':'스타킹','settings.rikaLegsBare':'맨다리',
   'char.cloak':'망토','char.cloak.none':'없음','char.cloak.purple':'기존 망토','char.cloak.fur':'새 망토',
   'char.slot.cloak':'망토','item.fur-cape':'케이프 망토','item.purple-cloak':'구 리카 망토(보라색)',
   'item.note.fur-cape':'어깨를 감싸는 검은 모피 케이프 망토. 착용하면 모습에 바로 반영됩니다.',

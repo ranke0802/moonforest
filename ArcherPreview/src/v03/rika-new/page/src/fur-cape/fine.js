@@ -26,12 +26,13 @@ export function createFine({sheet,hood}){
  // marks (index.js): way from the cloth's edge and along it stay as they are; how deep in a hollow and how much gathered come anew each time
  const blend=(L,j,c)=>{const v=rows[j],r=Math.floor(v),q=r*C2+c;return v>r?(L[q]+L[q+C2])/2:L[q];};for(let j=0;j<R;j++)for(let c=0;c<C2;c++){const o=(j*C2+c)*4;marks[o]=blend(sheet.E,j,c);marks[o+1]=blend(sheet.L,j,c);}
  for(let j=0;j<HR;j++)for(let c=0;c<HC;c++){const o=(n0+j*HC+c)*4,a=(j>>1)*hc,b=((j+1)>>1)*hc,x=c>>1,y=(c+1)>>1,D=hood.deep;marks[o]=1;marks[o+2]=(D[a+x]+D[a+y]+D[b+x]+D[b+y])/4;}
- const I=[],net=(rs,cs,at,flip)=>{for(let r=0;r<rs.length-1;r++)for(let c=0;c<cs.length-1;c++){const a=at(rs[r],cs[c]),b=at(rs[r],cs[c+1]),d=at(rs[r+1],cs[c]),e=at(rs[r+1],cs[c+1]);if(flip&&!((r+c)&1))I.push(a,e,d,a,b,e);else I.push(a,b,d,b,e,d);}},all=(m,by=1)=>Array.from({length:Math.ceil(m/by)},(_,i)=>i*by),S=(r,c)=>r*C2+c,H=(r,c)=>n0+r*HC+c;
- net(all(R),all(C2),S,true);net(all(HR),all(HC),H,false);const near=[0,I.length];net(rows.flatMap((v,j)=>v%1?[]:[j]),all(C2),S,true);net(all(HR,2),all(HC,2),H,false);const far=[near[1],I.length-near[1]];
+ const I=[],net=(rs,cs,at,flip)=>{for(let r=0;r<rs.length-1;r++)for(let c=0;c<cs.length-1;c++){const a=at(rs[r],cs[c]),b=at(rs[r],cs[c+1]),d=at(rs[r+1],cs[c]),e=at(rs[r+1],cs[c+1]);if(flip&&!((r+c)&1))I.push(a,e,d,a,b,e);else I.push(a,b,d,b,e,d);}},all=(m,by=1)=>Array.from({length:Math.ceil(m/by)},(_,i)=>i*by),S=(r,c)=>r*C2+c;
+ // Short hoodless A-line cape (2027-01-02, rika-design-0102.jpg): draw only the cape sheet, omitting the hood pouch.
+ net(all(R),all(C2),S,true);const near=[0,I.length];net(rows.flatMap((v,j)=>v%1?[]:[j]),all(C2),S,true);const far=[near[1],I.length-near[1]];
  return {n,rows,P,N,marks,I:Uint16Array.from(I),near,far,
   // what the ribbon along its edges is laid on (ink.js)
   sheet:{C2,R2:R,P,N,from:rows.indexOf(2)},
-  fill(){const whole=this.fine!==false,by=whole?1:2,{deep,tall}=sheet;lay(sheet.P,P,whole);face(sheet.N,N,whole);pouch(hood.P,P,by);pouch(hood.N,N,by);
+  fill(){const whole=this.fine!==false,{deep,tall}=sheet;lay(sheet.P,P,whole);face(sheet.N,N,whole);
    for(let j=0;j<R;j++){const v=rows[j],q=Math.floor(v)*C2,o=j*C2*4;if(!(v%1))for(let c=0,k=o+2;c<C2;c++,k+=4){marks[k]=deep[q+c];marks[k+1]=tall[q+c];}else if(whole)for(let c=0,k=o+2;c<C2;c++,k+=4){marks[k]=(deep[q+c]+deep[q+C2+c])*.5;marks[k+1]=(tall[q+c]+tall[q+C2+c])*.5;}}},
   // meshes that draw this net: all of it, or the few triangles of before. pixel: metres a point of the screen covers, a metre off; way: how far off she is. true: the places between were missing and are there now
   show(meshes,pixel,way){const p=pixel*way,fine=this.fine?p<FINE.near*1.08:p<FINE.near;if(fine===this.fine)return false;const more=fine&&this.fine===false;this.fine=fine;if(more)this.fill();const [a,m]=fine?near:far;for(const q of meshes){const s=q.subMeshes[0];s.indexStart=a;s.indexCount=m;s.setBoundingInfo(q.getBoundingInfo());/* (a part of a net has no bounds of its own, and what is see-through is sorted by them) */}return more;},fine:null};}

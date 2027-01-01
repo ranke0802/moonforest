@@ -11,7 +11,7 @@ void furPlace(vec3 q,vec3 m,out vec3 p,out vec3 n,out vec3 r){int a=int(min(23.,
 const VS=pull=>'precision highp float;'+pull+'\nattribute vec3 position;attribute vec3 normal;'+FUR_PLACE+'\nvarying vec3 vN;varying vec3 vR;varying vec3 vP;varying vec3 vA;void main(){vec3 p,n,r;furPlace(position,normal,p,n,r);vN=n;vR=r;vA=mark.yzw;vec4 w=world*vec4(p,1.);vP=w.xyz;vec3 d=normalize(eyeAt-vP);vec4 c=viewProjection*w,q=viewProjection*vec4(vP+d*(pullBy(vP)+.004),1.);c.z=q.z/q.w*c.w;gl_Position=c;}';
 const FS=`#extension GL_OES_standard_derivatives : enable
 precision highp float;uniform vec3 lamp;uniform vec3 ahead;uniform vec3 eyeAt;uniform float pixel;uniform vec4 head;varying vec3 vN;varying vec3 vR;varying vec3 vP;varying vec3 vA;
-const vec3 SHEEN=vec3(.980,.953,.922),LIGHT=vec3(.937,.894,.855),MAIN=vec3(.859,.792,.753),SHADE=vec3(.733,.647,.620),DEEP=vec3(.588,.498,.478),LINE=vec3(.545,.443,.420);
+const vec3 SHEEN=vec3(.992,.992,1.000),LIGHT=vec3(.945,.949,.972),MAIN=vec3(.855,.867,.906),SHADE=vec3(.710,.730,.792),DEEP=vec3(.545,.572,.645),LINE=vec3(.445,.472,.545);
 void main(){float px=distance(eyeAt,vP)*pixel,near=1.-smoothstep(.0009,.0019,px),mid=1.-smoothstep(.0018,.0045,px);vec3 r=normalize(vR),n=normalize(mix(r,normalize(vN),.30*mid));float t=vA.x,q=vA.y,lot=floor(vA.z*255.+.5)/255.;/* (what is alike all over a lock is made exactly alike) */
  if(lot<-.5){float z=q+.35*sin(q*1.7);q=fract(z)*2.-1.;lot=fract(sin(floor(z)*12.9898)*437.585);lot=floor(lot*255.)/255.;t=.30+.30*lot-.22*abs(q);}
  // hairs along the lock: they give the tones their pointed edges

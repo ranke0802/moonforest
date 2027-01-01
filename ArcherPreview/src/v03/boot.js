@@ -41,6 +41,7 @@ import {setupCameraTurn,mountCameraTurnSettings} from './camera-turn.js';
 import {setupGuideLight,mountGuideLightSettings} from './guide-light-mode.js';
 import {setupSwordsmanshipMode,mountSwordsmanshipSettings} from './swordsmanship-mode.js';
 import {wantsNewRika} from './rika-new/flag.js';import {mountRikaLookSetting} from './rika-new/setting.js';
+import {mountLegStyleSetting} from './leg-style.js';
 import {createAttackCues,mountAttackTrailSettings} from './attack-cue-fx.js';
 import {createAttackLines} from './attack-lines.js';
 import {createThreatEdge} from './threat-edge.js';
@@ -1134,6 +1135,7 @@ export function setupV03(api){
   if(api.thermalGuard)mountThermalSettings({doc,host,guard:api.thermalGuard,t});
   mountCameraTurnSettings({doc,host,t});mountGuideLightSettings({doc,host,t});mountAttackTrailSettings({doc,host,t});
   mountSwordsmanshipSettings({doc,host,t});
+  mountLegStyleSetting({doc,host,t});
   hudBlur.mount({host:dialog.querySelector('#frame-diagnostics-options'),t});mountRikaLookSetting({host:dialog.querySelector('#frame-diagnostics-options'),t});
   loadTrace.mount({host:dialog.querySelector('#frame-diagnostics-options'),t,context:()=>api.loadTraceContext?.()??null,onRunBench:()=>{dialog.close?.();api.wake?.();return startBench('orbit');}});
   const credits=dialog.querySelector('#v03-audio-credits');

@@ -226,6 +226,7 @@ export default {
   'settings.swordsmanship':'Longsword guards',
   'settings.swordsmanshipNote':'On by default. With no shield worn, hold the attack button and drag to take one of eight guards. Turned off, the button only swings.',
   'settings.rikaLook':'Rika’s look (in development)','settings.rikaLookOld':'Old look','settings.rikaLookNew':'New look','settings.rikaLookNote':'The new look is still being worked on. A change applies the next time you open the game.','settings.rikaLookNext':'Your change applies the next time you open the game.',
+  'settings.rikaLegs':'Legs','settings.rikaLegsStockings':'Stockings','settings.rikaLegsBare':'Bare legs',
   'char.cloak':'Cape','char.cloak.none':'None','char.cloak.purple':'Old cape','char.cloak.fur':'New cape',
   'char.slot.cloak':'Cloak','item.fur-cape':'Fur Cape','item.purple-cloak':'Old Rika Cloak (Purple)',
   'item.note.fur-cape':'A dark fur-trimmed shoulder cape. Wearing or removing it updates Rika immediately.',
