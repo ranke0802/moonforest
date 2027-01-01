@@ -59,7 +59,7 @@ export function createFurCape({scene,rika,shadows=null,sheath=()=>null,sword=()=
   const skin=rika.record.encounter.asset.meshes.find(m=>m.skeleton&&m.getTotalVertices()&&!m.metadata?.moonforestOutline),bones=skin.skeleton.bones,own=data.joints.map(n=>{const b=bones.find(x=>short(x.name)===n);if(!b)throw new Error('fur-cape.json is of another model: '+n);return b;}),nodes=own.map(b=>b.getTransformNode?.()??b._linkedTransformNode),nj=nodes.length,chest=data.joints.indexOf('Spine2');
   const bound=[...new Set([...B.bound,chest])],back=bound.map(i=>own[i].getAbsoluteInverseBindMatrix().clone()),W=new Float64Array(nj*12),M=new Float64Array(nj*12),lastW=new Float64Array(nj*12+9).fill(NaN),mat=new Matrix(),line=createJointLine(root,nodes);
   const put=(O,o,m)=>{O[o]=m[0];O[o+1]=m[1];O[o+2]=m[2];O[o+3]=m[4];O[o+4]=m[5];O[o+5]=m[6];O[o+6]=m[8];O[o+7]=m[9];O[o+8]=m[10];O[o+9]=m[12];O[o+10]=m[13];O[o+11]=m[14];};
-  let capeAcc=0,stepCount=0,lastMarks=null,marksDirty=true;
+  let capeAcc=0,stepCount=0,lastMarks=null,marksDirty=true,dirtyReset=false;
   const n=B.count,K=new Float64Array((n+4)*9),SK=new Float64Array(84),H=new Float64Array(C*R*3),aim=new Float64Array(C*3*B.ridge),yoke=new Float64Array(C*3),neck=new Float64Array(3),closure=cloth.pin.subarray((2*C-2)*3,(2*C+2)*3),env={skirt:B.hasSkirt?SK:null,arm:B.arm,ties:drapes.tie,limb:B.limb,sideU:drapes.sideU,sideF:drapes.sideF,home:H,pose:null,shut:1,wx:0,wy:0,wz:0,floor:.012},pommel=new Float64Array(3);
   // more bodies: the sheath from its throat down, the hilt before it or in her hands, and the free pieces of the two straps the sheath hangs from (sheath-straps.js, if she has them)
   const rod=(i,m,x0,y0,z0,x1,y1,z1,ra,rb,slip)=>{const o=(n+i)*9;K[o]=x0*m[0]+y0*m[4]+z0*m[8]+m[12];K[o+1]=x0*m[1]+y0*m[5]+z0*m[9]+m[13];K[o+2]=x0*m[2]+y0*m[6]+z0*m[10]+m[14];K[o+3]=x1*m[0]+y1*m[4]+z1*m[8]+m[12];K[o+4]=x1*m[1]+y1*m[5]+z1*m[9]+m[13];K[o+5]=x1*m[2]+y1*m[6]+z1*m[10]+m[14];K[o+6]=ra;K[o+7]=rb;K[o+8]=slip;},away=i=>{const o=(n+i)*9;K.fill(0,o,o+9);K[o+1]=K[o+4]=-60;K[o+4]-=.1;K[o+6]=K[o+7]=.01;};
@@ -93,7 +93,7 @@ export function createFurCape({scene,rika,shadows=null,sheath=()=>null,sword=()=
   const lines=createInk({scene,node,black,fur,hare,bunny,chain,trim,sheet:fine.sheet,own:inked,pull:PULL,metal:[.007,.005],paint,joint:nodes[chest]}),meshes=[black,fur,hare,bunny,chain,...lines.meshes];shadows?.addShadowCaster(black,false);node.setEnabled(false);
   const over_={over,get nape(){return napeWorld();}};const nw=new Float32Array(3),napeWorld=()=>{nw[0]=nape[0]+node.position.x;nw[1]=nape[1]+node.position.y;nw[2]=nape[2]+node.position.z;return nw;};const lamp=new Vector3(),ahead=new Vector3(),napeAt=new Vector3(),seat=new Matrix(),bunnySeat=new Matrix();let fresh=false;
   // where she is shown for the picture alone (the two side by side) her cape is shown too; the light goes with the eye
-  const draw=()=>{const seen=on&&made?.ready;if(seen)root.position.subtractToRef(home,node.position);arms?.from(seen?over_:null);if(!seen)return;const cam=scene.activeCamera,m=cam.getWorldMatrix().m,l=Math.hypot(m[8],m[9],m[10])*(scene.useRightHandedSystem?-1:1),r=Math.hypot(m[0],m[1],m[2]);lamp.set(m[0]/r*-.52+m[4]*.50-m[8]/l*.42,m[1]/r*-.52+m[5]*.50-m[9]/l*.42+.25,m[2]/r*-.52+m[6]*.50-m[10]/l*.42);ahead.set(m[8]/l,m[9]/l,m[10]/l);const eye=cam.globalPosition,at=env.pose?.at,most=FULL;if(at)napeAt.set(at[0]+node.position.x,at[1]+node.position.y,at[2]+node.position.z);
+  const draw=()=>{const seen=on&&made?.ready;if(seen){root.position.subtractToRef(home,node.position);node.computeWorldMatrix(true);}arms?.from(seen?over_:null);if(!seen)return;const cam=scene.activeCamera,m=cam.getWorldMatrix().m,l=Math.hypot(m[8],m[9],m[10])*(scene.useRightHandedSystem?-1:1),r=Math.hypot(m[0],m[1],m[2]);lamp.set(m[0]/r*-.52+m[4]*.50-m[8]/l*.42,m[1]/r*-.52+m[5]*.50-m[9]/l*.42+.25,m[2]/r*-.52+m[6]*.50-m[10]/l*.42);ahead.set(m[8]/l,m[9]/l,m[10]/l);const eye=cam.globalPosition,at=env.pose?.at,most=FULL;if(at)napeAt.set(at[0]+node.position.x,at[1]+node.position.y,at[2]+node.position.z);
    for(const q of [black,hare,bunny]){const s=q.material;s.setVector3('lamp',lamp);s.setVector3('ahead',ahead);s.setVector3('eyeAt',eye);s.setVector3('nape',napeAt);s.setFloat('pullMost',most);paint?.bind(s,nodes[chest]);}
    const pixel=2*Math.tan(cam.fov/2)/scene.getEngine().getRenderHeight();if(fresh){Matrix.FromArrayToRef(trim.seat,0,seat);Matrix.FromArrayToRef(trim.bunnySeat,0,bunnySeat);}if(fine.show([black,lines.meshes[0]],pixel,Vector3.Distance(eye,napeAt))){fresh=true;marksDirty=true;}coat.look({lamp,ahead,eye,nape:napeAt,pixel,most});lines.look({eye,nape:napeAt,pixel,seat,bunnySeat,most});
    if(!fresh)return;fresh=false;writeVertices(black,VertexBuffer.PositionKind,fine.P);writeVertices(black,VertexBuffer.NormalKind,fine.N);
@@ -102,10 +102,10 @@ export function createFurCape({scene,rika,shadows=null,sheath=()=>null,sword=()=
    lines.follow();hare.material.setMatrix('seat',seat);bunny.material.setMatrix('seat',bunnySeat);};
   const arms=dress?createArmOver():null;if(arms){arms.late(rika.record.encounter.asset.meshes.filter(m=>m.skeleton&&m.getTotalVertices()&&!m.metadata?.moonforestOutline));const w=sword();if(w)arms.hold(w);}
   const whole=Promise.all([...meshes.map(q=>q.material.forceCompilationAsync(q)),arms?.ready()]).catch(e=>console.warn('fur cape',e));
-  return {node,whole,ready:false,meshes,over,get nape(){return napeWorld();},draw,gone(){shadows?.removeShadowCaster(black,false);for(const q of meshes){const m=q.material;q.dispose();m.dispose();}node.dispose();},cloth,sheet,trim,wear,K,W,M,body:B,env,
+  return {node,whole,ready:false,meshes,over,get nape(){return napeWorld();},draw,get dirty(){return dirtyReset;},needRest(){dirtyReset=true;},gone(){shadows?.removeShadowCaster(black,false);for(const q of meshes){const m=q.material;q.dispose();m.dispose();}node.dispose();},cloth,sheet,trim,wear,K,W,M,body:B,env,
    // hung on her as she stands now, in the shape worked out for it
-   reset(){capeAcc=0;stepCount=0;lastW[0]=NaN;marksDirty=true;wear.rest();read(0);read(0);cloth.set(H);cloth.step(1/60,K,n+4,env);trim.rest();shown(0);was.copyFrom(home);},
-   step(dt){if(!(dt>0))return;if(dt>.4||Vector3.DistanceSquared(root.position,was)>4){this.reset();return;}
+   reset(){dirtyReset=false;capeAcc=0;stepCount=0;lastW[0]=NaN;marksDirty=true;wear.rest();read(0);read(0);node.position.setAll(0);node.computeWorldMatrix(true);cloth.set(H);cloth.step(1/60,K,n+4,env);trim.rest();shown(0);was.copyFrom(home);},
+   step(dt){if(dirtyReset){this.reset();return;}if(!(dt>0))return;if(dt>.4||Vector3.DistanceSquared(root.position,was)>4){this.reset();return;}
     const t0=performance.now();
     // Skip full cloth sim + sheet + trim + fine + 148KB GPU uploads on settled micro-motion idle frames (< 1.8mm joint change, max 75ms cadence).
     let freshed=false;
@@ -128,18 +128,18 @@ export function createFurCape({scene,rika,shadows=null,sheath=()=>null,sword=()=
      }
     }
     const useDt=Math.min(.1,dt+capeAcc);capeAcc=0;stepCount++;rikaClothStats.capeSteps++;
-    read(useDt,freshed);cloth.step(useDt,K,n+4,env);shown(useDt);was.copyFrom(home);
+    read(useDt,freshed);node.position.setAll(0);cloth.step(useDt,K,n+4,env);shown(useDt);was.copyFrom(home);
     lastW.set(W,0);lastW[nj*12]=root.position.x;lastW[nj*12+1]=root.position.y;lastW[nj*12+2]=root.position.z;
     const s=rika.mode==='clip'?null:sheath(),w=rika.mode==='clip'?null:sword();
     const sp=s?.getAbsolutePosition?.(),wp=w?.getAbsolutePosition?.();
     lastW[nj*12+3]=sp?sp.x:0;lastW[nj*12+4]=sp?sp.y:0;lastW[nj*12+5]=sp?sp.z:0;lastW[nj*12+6]=wp?wp.x:0;lastW[nj*12+7]=wp?wp.y:0;lastW[nj*12+8]=wp?wp.z:0;
     const ms=performance.now()-t0;now.ms+=ms;now.frames++;if(ms>now.most)now.most=ms;}};
  }
- const show=()=>{if(!made)return;const seen=on&&made.ready;if(seen)made.reset();made.node.setEnabled(seen);};
+ const show=()=>{if(!made)return;const seen=on&&made.ready;if(seen){made.reset();made.needRest();}made.node.setEnabled(seen);};
  return {
-  get on(){return on;},get made(){return made;},get meshes(){return made?.meshes??[];},cost:now,
+  get on(){return on;},get made(){return made;},get meshes(){return made?.meshes??[];},get dirty(){return !!made?.dirty;},cost:now,
   wear(v){v=!!v;if(v===on)return;on=v;if(v&&!made){made=build();const m=made;m.whole.then(()=>{if(made!==m)return;m.ready=true;show();});}show();},
-  update(dt){if(on&&made?.ready)made.step(dt);},rest(){if(on&&made?.ready)made.reset();},
+  update(dt){if(on&&made?.ready)made.step(dt);},rest(){if(on&&made?.ready)made.reset();},needRest(){made?.needRest?.();},
   // she leaves the scene: everything of the cape goes with her
   dispose(){on=false;made?.gone();made=null;},
  };

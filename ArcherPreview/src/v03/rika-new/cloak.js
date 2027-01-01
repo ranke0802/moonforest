@@ -65,17 +65,18 @@ export function createCloak({scene,world=null,rika,shadows=null,sheath=()=>null,
   set beside(fn){beside=fn;},
   /** What she wears has been made and can be drawn, or is not to be had: its script and its programs come beside her, on a first visit sometimes a second after her. Who opens a cover on her waits for it (main.js finish), five seconds at most; at once where there is nothing to wait for. */
   get hung(){return coming?Promise.race([coming,new Promise(done=>{setTimeout(done,LONGEST)?.unref?.();})]):Promise.resolve();},
-  get worn(){return now;},get ready(){return now==='none'||!!made[now]?.made?.ready;},get cape(){return made[now]??null;},get meshes(){return made[now]?.made?.meshes??NONE;},
+  get worn(){return now;},get ready(){return now==='none'||!!made[now]?.made?.ready;},get dirty(){return !!made[now]?.dirty;},get cape(){return made[now]??null;},get meshes(){return made[now]?.made?.meshes??NONE;},
   wear(id){
    if(disposed||id===now||!CLOAKS.includes(id))return;now=id;for(const k in made)put(k,k===id);if(id==='none'||made[id]||asked.has(id))return;
    asked.add(id);coming=MAKE[id]().then(cape=>{if(!cape)return;if(disposed){cape.dispose();return;}made[id]=cape;put(id,now===id);return cape.made?.whole;}).catch(error=>console.warn('[new Rika] cloak',id,error)).finally(()=>asked.delete(id));
   },
   // she is in the picture or not
-  show(on){shown=on;const m=made[now]?.made;if(m)m.node.setEnabled(on&&m.ready);},
+  show(on){shown=on;const m=made[now]?.made;if(m){if(on&&m.ready)made[now].needRest?.();m.node.setEnabled(on&&m.ready);}},
   update(dt){const c=made[now];if(!c?.made?.ready)return;if(now==='purple'){weather(c.made.sim);c.update(dt);return;}c.made.env.beside=beside;c.update(dt);c.made.draw();},
-  again(){if(now==='fur'&&made.fur?.made?.ready)made.fur.made.draw();},
+  again(){const c=made[now];if(!c?.made?.ready)return;if(c.dirty)c.rest();if(now==='fur')c.made.draw();else if(now==='purple')c.made.sync?.();},
   // somewhere else at once: it hangs at rest there
   rest(){made[now]?.rest();},
+  needRest(){made[now]?.needRest?.();},
   dispose(){if(disposed)return;disposed=true;unregister();for(const k in made){made[k]?.dispose();made[k]=null;}tones.clear();},
  };
  const unregister=registerCloakWearer(api);api.wear(cloakChoice());return api;

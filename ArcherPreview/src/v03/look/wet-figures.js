@@ -167,7 +167,14 @@ export function shapeOf(f,mesh){
   // a second skin on his joints: the same pose to be built in, perhaps in other units; cloth with bones of its own (a cape): from the nape to the calves, by its own height
   let s=shapes.get(mesh);if(s===undefined){s=secondSkin(f,mesh);if(s)shapes.set(mesh,s);}if(!s){const e=mesh.geometry?.extend,span=e?Math.max(1e-4,e.maximum.y-e.minimum.y):1;shapes.set(mesh,s=new Float32Array([.68*f.tall/span,(e?.minimum.y??0)-.16*span/.68,f.tall,0]));}return s;
  }
- let cloth=shapes.get(mesh);if(cloth===undefined)shapes.set(mesh,cloth=mesh.metadata?.royalCape===true||written(mesh)?clothOf(mesh):null);if(cloth!==null)return cloth;
+ let cloth=shapes.get(mesh);
+ if(cloth===undefined){
+  const isCloth=mesh.metadata?.royalCape===true||written(mesh);
+  cloth=isCloth?clothOf(mesh):null;
+  // Do not permanently cache null for dynamic cloth meshes before their first vertex upload (far===0)!
+  if(cloth!==null||!isCloth)shapes.set(mesh,cloth);
+ }
+ if(cloth!==null)return cloth;
  const w=mesh.worldMatrixFromCache.m;carried[0]=-Math.sqrt(w[0]*w[0]+w[1]*w[1]+w[2]*w[2]);carried[1]=0;carried[2]=f.tall;carried[3]=0;return carried;
 }
 // The weather is the same for everybody: asked once for all of them.

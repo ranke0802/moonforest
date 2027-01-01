@@ -95,8 +95,10 @@ export function buildLegMask(P,N,J,W,names,bones){
 
 class RikaStockingsPlugin extends MaterialPluginBase{
  constructor(material,state){
-  // Priority 335 runs immediately BEFORE NpcToonBands (336) so surfaceAlbedo gets exact game lighting, time-of-day air, and fog!
-  super(material,'MoonforestRikaStockings',335,{MOONFOREST_RIKA_STOCKINGS:true},true,false);
+  // Priority 334 in CUSTOM_FRAGMENT_BEFORE_LIGHTS runs BEFORE WetFigure (338) and NpcToonBands (336)
+  // so dark sheer stockings receive rain soaking, snow accumulation, drying, lighting and fog identically to cloth,
+  // while bare-leg mode (stockingMode.x < 0.5) leaves skin untouched for WetFigure skin drops.
+  super(material,'MoonforestRikaStockings',334,{MOONFOREST_RIKA_STOCKINGS:true},true,false);
   this.doNotSerialize=true;
   this.registerForExtraEvents=true;
   this.state=state;
@@ -118,8 +120,8 @@ class RikaStockingsPlugin extends MaterialPluginBase{
   if(type==='fragment'){
    return {
     CUSTOM_FRAGMENT_DEFINITIONS:'varying vec2 vLegMask;',
-    // Runs just before NpcToonBands (336) computes finalDiffuse = surfaceAlbedo * bands * characterAir.
-    CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION:`
+    // Runs before WetFigure (338) in CUSTOM_FRAGMENT_BEFORE_LIGHTS so rain/snow/drying treat stockings as dark fabric!
+    CUSTOM_FRAGMENT_BEFORE_LIGHTS:`
      if(stockingMode.x>.5&&vLegMask.x>.01){
       float legCov=vLegMask.x;
       if(legCov<.75){

@@ -56,11 +56,11 @@ export function createHang(names,base,C,R,down,spec=HANG){
   // For the left-hand-on-hilt pose (s=1 && v>=1), widen linearly along the outer left sleeve columns all the way to the hem
   // so the bent left elbow sits smoothly inside the straight A-line without lifting or tearing the hem.
   const t=clamp((drop-.040)/.314,0,1);
-  let r=drop<=.040?mix(.106,.126,clamp(drop/.040,0,1)):mix(.126,.222,t);
+  let r=drop<=.040?mix(.098,.114,clamp(drop/.040,0,1)):mix(.114,.228,t);
   if(s===1&&v>=1){
-   // Straight linear cone clearance for the left-hand-on-hilt elbow so the left hem stays dead-flat and straight-sided
-   const armCol=smooth(4,8,d)*(1-smooth(12,16,d));
-   r+=armCol*.038*smooth(.02,.96,t);
+   // Straight linear cone clearance for the left-hand-on-hilt elbow so the left hem stays dead-flat while upper shoulders stay snug
+   const armCol=smooth(2,6,d)*(1-smooth(12,16,d));
+   r+=armCol*.042*smooth(.18,.96,t);
   }
   return r;
  };
@@ -73,8 +73,10 @@ export function createHang(names,base,C,R,down,spec=HANG){
   const frontDeg=s===0?13:42;
   const colT=d/h;
   const baseDeg=mix(frontDeg,180,Math.pow(colT,.96));
-  // Crisp flat horizontal hem across front, sides and back; subtle 4mm soft center-back drape only
-  const hemY=HEM_Y-smooth(15,20,d)*.004;
+  // Crisp flat horizontal hem across front, sides and back; subtle 4mm soft center-back drape only.
+  // For the bent left-hand-on-hilt pose (s===1 && v>=1), pre-drop the left-arm hem column by 14mm so cloth wrapping the elbow lands dead-level with front/right/back!
+  const leftElbowPre=s===1&&v>=1?smooth(3,7,d)*(1-smooth(12,16,d))*.014:0;
+  const hemY=HEM_Y-smooth(15,20,d)*.004-leftElbowPre;
   for(let r=F;r<R;r++){
    const o=((r-F)*C+c)*3,S=base[v].shape;
    const ox=S[o]*sg,oy=S[o+1],oz=S[o+2];
@@ -148,54 +150,59 @@ export function createHang(names,base,C,R,down,spec=HANG){
  const onRing=(j,m)=>{const i=j|0,f_=j-i,a=i*3,b=(i<h?i+1:i)*3,x=ring[a]+(ring[b]-ring[a])*f_,y=ring[a+1]+(ring[b+1]-ring[a+1])*f_,z=ring[a+2]+(ring[b+2]-ring[a+2])*f_;put(x*(.52+.48*m),y+(1-m)*.008*smooth(2,7,j),z*(.60+.40*m)+(1-m)*.001);};
  return {pose,tie,sideU,sideF,rest(){known=false;},
   // W: joints in the world (12 numbers each), M: bind -> world, neck: middle of the neck line; sheath: is one at her side? armed: has she the sword in her right hand?
+  // Short A-line cape (2027-01-02): front panels stay closed from collar clasp across the chest during walking, running and swordplay.
+  // Never fling front panels back over the shoulders; only locally drape the raised arm's side panel over an actually lifted arm, leaving the opposite side untouched and returning smoothly to rest when lowered.
   read(dt,W,M,neck,sheath=true,scale=1,armed=false){pose.upright=axesOf(M,chest,l,u,f);o_[0]=neck[0];o_[1]=neck[1];o_[2]=neck[2];armsOf(W,arms,M,chest,pose,scale);pose.sheath=sheath;const first=!known||!(dt>0),A=pose.arm;step=first?0:dt;
-   {const v=first?0:sq((neck[0]-wasX)**2+(neck[2]-wasZ)**2)/dt;speed=first?0:speed+(Math.min(v,9)-speed)*(1-Math.exp(-dt/.12));const up=first?0:Math.abs(neck[1]-wasY)/dt;leaps=first?0:leaps+(Math.min(up,6)-leaps)*(1-Math.exp(-dt/.04));wasX=neck[0];wasY=neck[1];wasZ=neck[2];}const apart=sq((A[6]-A[18])**2+(A[7]-A[19])**2+(A[8]-A[20])**2),{out}=pose;runs=smooth(spec.run[0],spec.run[1],speed)*smooth(spec.grip[0],spec.grip[1],apart);/* (a step into a cut is quick too: running, her hands are apart) */
-   for(let s=0;s<2;s++){const a=arms[s],g=s*12,q=s*3;for(let e=0;e<3;e++){pose.limb[s*6+e]=W[a[0]+e];pose.limb[s*6+3+e]=W[a[1]+e];pose.wrist[q+e]=W[a[2]+e];
-      // (a hand that only swings by is not out: where it has been, taken together over a sixth of a second)
+   {const v=first?0:sq((neck[0]-wasX)**2+(neck[2]-wasZ)**2)/dt;speed=first?0:speed+(Math.min(v,9)-speed)*(1-Math.exp(-dt/.12));const up=first?0:Math.abs(neck[1]-wasY)/dt;leaps=first?0:leaps+(Math.min(up,6)-leaps)*(1-Math.exp(-dt/.04));wasX=neck[0];wasY=neck[1];wasZ=neck[2];}const apart=sq((A[6]-A[18])**2+(A[7]-A[19])**2+(A[8]-A[20])**2),{out}=pose;runs=smooth(spec.run[0],spec.run[1],speed)*smooth(spec.grip[0],spec.grip[1],apart);
+   void armed;
+   for(let s=0;s<2;s++){const a=arms[s],g=s*12,q=s*3,sg=s?1:-1;for(let e=0;e<3;e++){pose.limb[s*6+e]=W[a[0]+e];pose.limb[s*6+3+e]=W[a[1]+e];pose.wrist[q+e]=W[a[2]+e];
       const v=A[g+6+e];low[q+e]=first?v:low[q+e]+(v-low[q+e])*(1-Math.exp(-dt/.16));}
-    const y=low[q+1],z=low[q+2],x=A[g+6]*(s?1:-1);if(armed&&!s||x<spec.over[s*2]||armed&&apart<spec.grip[0]&&z>.085/* (not the hand that holds the sheath while the sword goes in) */||y>spec.raised[1]||z>spec.ahead[1]||speed>spec.run[1]||leaps>spec.leap||pose.upright<.6){on[s]=1;stays[s]=first?0:spec.stays;}else if(first||(stays[s]-=dt)<=0&&x>spec.over[s*2+1]&&apart>spec.grip[1]&&y<spec.raised[0]&&z<spec.ahead[0]&&speed<spec.run[0])on[s]=0;
-    // there without a corner in its way, at any rate of pictures (a spring that does not swing over)
-    if(first){out[s]=on[s];pace[s]=0;}else{const w=spec.pace,x=out[s]-on[s],e=Math.exp(-w*dt),b=pace[s]+w*x;out[s]=clamp(on[s]+(x+b*dt)*e,0,1);pace[s]=(pace[s]-w*b*dt)*e;}
-    // the upper arm as the cape's edge knows it: a moment late, and running not at all with every step
+    // Measure actual arm raise/abduction of THIS side only (independent of running speed or merely holding a lowered sword).
+    const ux0=(A[g+3]-A[g])*sg,uy0=A[g+4]-A[g+1],uz0=A[g+5]-A[g+2],ulen=sq(ux0*ux0+uy0*uy0+uz0*uz0)+1e-9;
+    const ux=ux0/ulen,uy=uy0/ulen,uz=uz0/ulen;
+    // Arm genuinely lifted laterally/upward or thrust forward-up (normal walk/run arm swing & horse reins stay below threshold -> 0).
+    // During an inverted acrobatic roll (upright < 0.7), gently widen the back/side clearance so tucked torso & sheath stay covered.
+    const armElev=smooth(-.52,.05,uy);
+    const armLat=smooth(.56,.82,ux);
+    const armFwdHigh=smooth(.58,.88,uz)*smooth(-.48,-.05,uy);
+    const rollFlip=1-smooth(.35,.80,pose.upright);
+    const target=clamp(Math.max(armElev,armLat,armFwdHigh*.85,rollFlip),0,1);
+    on[s]=target>.02?1:0;stays[s]=0;
+    if(first){out[s]=target;pace[s]=0;}else{const k=1-Math.exp(-dt*(target>out[s]?18:13));out[s]+=(target-out[s])*k;if(out[s]<.002&&target===0)out[s]=0;pace[s]=0;}
     {const k=first?1:1-Math.exp(-dt/(spec.late[0]+(spec.late[1]-spec.late[0])*runs));for(let e=0;e<3;e++)swing[q+e]+=((A[g+3+e]-A[g+e])*(e||s?1:-1)-swing[q+e])*k;}
-    pose.high[s]=0;}
-   pose.hilt=sheath?1:0;known=true;pose.shut=1-smooth(.05,.45,Math.max(out[0],out[1]));return pose;},
+    pose.high[s]=out[s];}
+   pose.hilt=sheath?1:0;known=true;pose.shut=1;return pose;},
   // H: where every place of the net is at home now (world); pin: where the held places are
   mix(_,p,scale,held,pin,H){const A=p.arm,Zc=p.chest;tie.fill(0);
-   for(let s=0;s<2;s++){const sg=s?1:-1,g=s*12,v0=s&&p.sheath?1:0,vB=2,go=p.out[s],hb=s?p.hilt*(1-go):1/* (her right half: the fall over a hanging arm; the left one as it lies over the sheath) */,o0=(v0*2+s)*n1,oB=(vB*2+s)*n1;
+   for(let s=0;s<2;s++){const sg=s?1:-1,g=s*12,v0=s&&p.sheath?1:0,vB=2,go=p.out[s],hb=s?p.hilt:1,o0=(v0*2+s)*n1,oB=(vB*2+s)*n1;
     // her chest, from how it stood there to how it stands now
     const b=B0[hb>.5?vB:v0],a0=A0[hb>.5?vB:v0];for(let i=0;i<3;i++)for(let j=0;j<3;j++)Q[i*3+j]=b[i]*Zc[j]+b[3+i]*Zc[3+j]+b[6+i]*Zc[6+j];
     const ax=A[g]*sg,ay=A[g+1],az_=A[g+2],ex=swing[s*3],ey=swing[s*3+1],ez=swing[s*3+2],len=sq(ex*ex+ey*ey+ez*ez)+1e-9;
+    // Actual instantaneous upper-arm segment S -> E in this side's local frame (for local over-arm draping when lifted)
+    const elx=A[g+3]*sg,ely=A[g+4],elz=A[g+5],adx=elx-ax,ady=ely-ay,adz=elz-az_,add=adx*adx+ady*ady+adz*adz+1e-9;
     // how far the shoulder has come from where it was then: the yoke goes with it, but not far
     let mx,my,mz;{const x=a0[g],y=a0[g+1],z=a0[g+2];mx=ax-(x*Q[0]+y*Q[3]+z*Q[6])*sg;my=ay-(x*Q[1]+y*Q[4]+z*Q[7]);mz=az_-(x*Q[2]+y*Q[5]+z*Q[8]);const m=sq(mx*mx+my*my+mz*mz)+1e-9,k=m/(1+m/spec.rise)/m;mx*=k;my*=k;mz*=k;}
-    // the upper arm as the cloth meets it: never inwards, never backwards; one that hangs leans outwards a little
-    let ux=ex/len,uy=ey/len,uz=ez/len;const elev=Math.asin(clamp(uy,-1,1))/D,rawUp=(A[g+4]-ay)/len,sag=uy<0?-uy:0;{const w=.05,m=.30*sag*sag,x=ux-m;ux=m+(x+sq(x*x+w*w))*.5;uz=(uz+sq(uz*uz+w*w))*.5;const q=1/sq(ux*ux+uy*uy+uz*uz);ux*=q;uy*=q;uz*=q;}
-    const up_=smooth(-45,0,elev),tx=mix(spec.cross[0],spec.cross[1],up_)-spec.bare[s]*smooth(.05,.35,-ex/len)*up_;
-    let hl=0,nx=0,nz=0,px=0,py=0,pz=0,r0=spec.round,cx=0,cy=0,cz=0,edge=0,leave=3;
-    {const level=1-smooth(-.47,-.07,rawUp),back=smooth(100,118,Math.atan2(A[g+3]*sg,A[g+5])/D)*level;p.press[s]=Math.max((1-go)*level,back);/* (what of it presses from within has the cloth over it: it comes out on the forearm) */p.cut[s]=mix(4,mix(Math.max(.02,tx/len-.02),1.3,back),go);}/* (an arm held level or higher is above what hangs) */
-    if(go>.001){
-     hl=1/sq(ux*ux+uz*uz+1e-6);nx=uz*hl;nz=-ux*hl;px=-ux*uy;py=1-uy*uy;pz=-uz*uy;{const q=1/sq(px*px+py*py+pz*pz+1e-6);px*=q;py*=q;pz*=q;}
-     cx=ax+ux*tx;cy=ay+uy*tx;cz=az_+uz*tx;edge=clamp(Math.atan2(cx+nx*(r0+spec.beyond),cz+nz*(r0+spec.beyond))/D,spec.edge[0],spec.edge[1]);
-     // an arm that hangs low beside her: the edge falls behind its elbow
-     {const k=runs,rx=(A[g+3]*sg-ax)*(1-k)+ex*k,ry=(A[g+4]-ay)*(1-k)+ey*k,rz=(A[g+5]-az_)*(1-k)+ez*k;for(let q=0;q<2;q++){const vx=q?rx:ex,vy=q?ry:ey,vz=q?rz:ez,X=ax+vx,Z=az_+vz,a=Math.min(spec.edge[1]+14,Math.atan2(X,Z)/D+spec.behind),w=(1-smooth(-.80,-.42,vy/len))*smooth(.15,.21,sq(X*X+Z*Z));if(a>edge)edge+=(a-edge)*w;}}
-     // the ring on which the yoke's lower edge lies (row `first` of the fall), and the one nearer to her neck
-     for(let d=0;d<=h;d++){const o=((o0+d)*K)*3,oq=((oB+d)*K)*3,q=d*3,x=(G[o]+(G[oq]-G[o])*hb)*sg,y=G[o+1]+(G[oq+1]-G[o+1])*hb,z=G[o+2]+(G[oq+2]-G[o+2])*hb,w=WD[d];ring[q]=(x*Q[0]+y*Q[3]+z*Q[6])*sg+mx*w;ring[q+1]=x*Q[1]+y*Q[4]+z*Q[7]+my*w;ring[q+2]=x*Q[2]+y*Q[5]+z*Q[8]+mz*w;ringA[d]=Math.atan2(ring[q],ring[q+2])/D;}
-     const c1x=cx+px*r0,c1y=cy+py*r0,c1z=cz+pz*r0;{const a=Math.atan2(c1x,c1z)/D;while(leave<10&&ringA[leave+1]<a)leave++;leave=leave>=10?10:leave+clamp((a-ringA[leave])/(ringA[leave+1]-ringA[leave]+1e-6),0,1);}
-    }
-    const last=s?h:h-1,exactStatic=go===0&&(hb===0||hb===1),Q0=Q[0],Q1=Q[1],Q2=Q[2],Q3=Q[3],Q4=Q[4],Q5=Q[5],Q6=Q[6],Q7=Q[7],Q8=Q[8],l0=l[0],l1=l[1],l2=l[2],u0=u[0],u1=u[1],u2=u[2],f0=f[0],f1=f[1],f2=f[2],ox=o_[0],oy=o_[1],oz=o_[2],sgScale=sg*scale;
+    // Short elbow-length A-line cape: upper arm stays cleanly under the cape; forearm/hand/sword below or ahead of the elbow hem draw cleanly in front (arm-over.js).
+    // Keep p.press active on upright motions so side cloth drapes smoothly over a raised arm; during an inverted acrobatic roll (upright < 0.75), tuck front edge behind the rolling limbs so tucked arms/sheath never pierce.
+    const rollInv=1-smooth(.35,.80,p.upright);
+    {const wristZ=A[g+8],fwdVis=Math.max(smooth(-.14,-.02,wristZ),go);
+     // While the front cape panel is closed (go≈0), only pull the lower forearm/hand (1.68+) in front when the elbow stays tucked inside the chest (e.g. sheathing).
+     const elbowOut=Math.max(go,smooth(-.26,-.34,ely),smooth(.16,.24,elx));
+     const cutOpen=mix(1.68,mix(1.04,.72,go),elbowOut);
+     p.press[s]=1-rollInv;
+     p.cut[s]=mix(mix(2.4,cutOpen,fwdVis),.02,rollInv);}
+    const last=s?h:h-1,exactStatic=go===0&&rollInv===0&&(hb===0||hb===1),Q0=Q[0],Q1=Q[1],Q2=Q[2],Q3=Q[3],Q4=Q[4],Q5=Q[5],Q6=Q[6],Q7=Q[7],Q8=Q[8],l0=l[0],l1=l[1],l2=l[2],u0=u[0],u1=u[1],u2=u[2],f0=f[0],f1=f[1],f2=f[2],ox=o_[0],oy=o_[1],oz=o_[2],sgScale=sg*scale;
     for(let d=0;d<=last;d++){const c=s?C-1-d:d,dn=(arcTot[o0+d]+(arcTot[oB+d]-arcTot[o0+d])*hb)/(R-1-F),wd=WD[d],mxw=mx*wd,myw=my*wd,mzw=mz*wd;
      if(exactStatic){
       const oSrc=(hb===1?oB:o0)+d,base0=oSrc*K*3,cum0=oSrc*K,dnS=arcTot[oSrc]/(R-1-F);
       for(let k=0;k<8;k++){const o=k*3,o1=base0+o,X0=G[o1],Y0=G[o1+1],Z0=G[o1+2],cq=CQ[k],x_=X0*sg;
        Y[o]=X0+((x_*Q0+Y0*Q3+Z0*Q6)*sg+mxw-X0)*cq;Y[o+1]=Y0+(x_*Q1+Y0*Q4+Z0*Q7+myw-Y0)*cq;Y[o+2]=Z0+(x_*Q2+Y0*Q5+Z0*Q8+mzw-Z0)*cq;}
       for(let k=8;k<12;k++){const o=k*3,o1=base0+o;Y[o]=G[o1];Y[o+1]=G[o1+1];Y[o+2]=G[o1+2];}
-      // Pass 0 on k=1..10, Pass 1 on k=1..9, exact precomputed G2 on k=10..17
       {let a=Y[0],b_=Y[1],c_=Y[2];for(let k=1;k<=10;k++){const o=k*3,x=Y[o],y=Y[o+1],z=Y[o+2];Y[o]=x*.5+(a+Y[o+3])*.25;Y[o+1]=y*.5+(b_+Y[o+4])*.25;Y[o+2]=z*.5+(c_+Y[o+5])*.25;a=x;b_=y;c_=z;}}
       {let a=Y[0],b_=Y[1],c_=Y[2];for(let k=1;k<=9;k++){const o=k*3,x=Y[o],y=Y[o+1],z=Y[o+2];Y[o]=x*.5+(a+Y[o+3])*.25;Y[o+1]=y*.5+(b_+Y[o+4])*.25;Y[o+2]=z*.5+(c_+Y[o+5])*.25;a=x;b_=y;c_=z;}}
       for(let o=30;o<K*3;o++)Y[o]=G2[base0+o];
       T[0]=0;for(let k=1;k<=10;k++){const o=k*3,dx=Y[o]-Y[o-3],dy=Y[o+1]-Y[o-2],dz=Y[o+2]-Y[o-1];T[k]=T[k-1]+sq(dx*dx+dy*dy+dz*dz);}
       const t10=T[10];for(let k=11;k<K;k++)T[k]=t10+G2_CUM[cum0+k];
-      // Exact arc-length targeting the level hem height (hem[oSrc]) so front, sides and back share one crisp horizontal hem!
       let hk=K-1;while(hk>1&&Y[hk*3+1]<hem[oSrc])hk--;
       const yA=Y[hk*3+1],yB=hk<K-1?Y[(hk+1)*3+1]:yA-1e-6;
       const fracH=hk<K-1?clamp((yA-hem[oSrc])/(yA-yB+1e-9),0,1):0;
@@ -205,35 +212,57 @@ export function createHang(names,base,C,R,down,spec=HANG){
        H[j]=ox+l0*x+u0*y+f0*q_;H[j+1]=oy+l1*x+u1*y+f1*q_;H[j+2]=oz+l2*x+u2*y+f2*q_;tie[e]=1-smooth(.08,.18,z);own[e]=0;}
       continue;
      }
-     // the fall as it is with her arm under it
+     // Start from the closed A-line fall; front chest columns (d = 0..3) stay closed and pinned over the chest.
      for(let k=0;k<K;k++){const o=k*3,o1=((o0+d)*K+k)*3,o2=((oB+d)*K+k)*3;let X=G[o1]+(G[o2]-G[o1])*hb,Y_=G[o1+1]+(G[o2+1]-G[o1+1])*hb,Z_=G[o1+2]+(G[o2+2]-G[o1+2])*hb;
       const cq=CQ[k];if(cq>0){const x_=X*sg,a=x_*Q0+Y_*Q3+Z_*Q6,b_=x_*Q1+Y_*Q4+Z_*Q7,c_=x_*Q2+Y_*Q5+Z_*Q8;X+=(a*sg+mxw-X)*cq;Y_+=(b_+myw-Y_)*cq;Z_+=(c_+mzw-Z_)*cq;}Y[o]=X;Y[o+1]=Y_;Y[o+2]=Z_;}
-     let free=.10,long=1,mine=0;
-     if(go>.001){// where this column hangs when the arm is out: as before, but not before the edge
-      const th0=az[o0+d]+(az[oB+d]-az[o0+d])*hb,e1=edge+spec.fan*d,x=th0-e1,th=e1+(x+sq(x*x+36))*.5,w=smooth(0,12,th-th0-1.2),co=Math.cos(th*D),si=Math.sin(th*D),wide=1/sq((si/spec.wide[0])**2+(co/spec.wide[1])**2);
-      // its shoulder's end is where it falls from: no arm is under it any more
-      for(let k=2;k<K;k++){const o=k*3,r=sq(Y[o]*Y[o]+Y[o+2]*Y[o+2])+1e-6,s_=Y[o]/r,c_=Y[o+2]/r,m=1/sq((s_/spec.wide[0])**2+(c_/spec.wide[1])**2);if(r>m){const q=(r-(r-m)*go*(1-w)*smooth(1,4,k))/r;Y[o]*=q;Y[o+2]*=q;}}
-      if(w>0){// from the brooch along the collar bone, over the shoulder, straight down behind the arm
-       const t=d<9?d/9:1,m0=mix(1,.62,up_),m=m0-(m0-.35)*(d<leave?d/leave:1);nw=0;
-       if(d<leave){onRing(d,d?m:1);for(let j=Math.ceil(d+.35);j<leave-.3;j++)onRing(j,m);onRing(leave,m);}else onRing(d,m);
-       const a_=tx*(1-t),bx=ax+ux*a_,by=ay+uy*a_,bz=az_+uz*a_,inn=.030*t;let y1=Math.min(by+py*r0,ay+my*0+.075);put(bx+px*r0-inn,y1,bz+pz*r0);{const z=.7071*r0;put(bx+(px+nx)*z-inn*.6,Math.min(by+py*z,ay+.060),bz+(pz+nz)*z);}
-       const fx=si*wide,fz=co*wide,y3=Math.min(by+py*r0*.12,ay+.02)-.015;put(mix(bx+nx*r0,fx,.55),y3,mix(bz+nz*r0,fz,.55));free=wl[nw-1];put(fx,y3-.075,fz);put(fx,y3-1.0,fz);
-       let i=1;for(let k=0;k<K;k++){const z=k*spec.grid;while(i<nw-1&&wl[i]<z)i++;const m=(z-wl[i-1])/(wl[i]-wl[i-1]+1e-9),a=(i-1)*3,o=k*3,Y1=way[a+1]+(way[a+4]-way[a+1])*m,X1=way[a]+(way[a+3]-way[a])*m,Z1=way[a+2]+(way[a+5]-way[a+2])*m,g_=w*go;
-        // (round her, not through her)
-        if(g_>=.999){Y[o]=X1;Y[o+1]=Y1;Y[o+2]=Z1;}else{const X0=Y[o],Z0=Y[o+2],r_0=sq(X0*X0+Z0*Z0),r_1=sq(X1*X1+Z1*Z1),w0=Math.atan2(X0,Z0),w1=Math.atan2(X1,Z1),a=w0+(w1-w0)*g_,r=r_0+(r_1-r_0)*g_;Y[o]=Math.sin(a)*r;Y[o+1]+=(Y1-Y[o+1])*g_;Y[o+2]=Math.cos(a)*r;}}
-       mine=w*go;free=mix(.10,free,mine);}
-      // from the shoulder down: gentle gathered folds behind an active arm (subtle on short A-line cape, never crinkled wings)
-      if(d<16){const S=spec.fall[s].roll[d],at16=az[o0+16]+(az[oB+16]-az[o0+16])*hb,wide_=at16-edge,to=edge+wide_*S[0]-(th0+(th-th0)*w),deep_=clamp(45/wide_,.6,1.1)*S[1]*.28,y0=ay-.03,b0=(s*17+d)*FJ;for(let k=3;k<K;k++){const o=k*3,x=(y0-Y[o+1])/FG;if(x<=0)continue;const j=x<FJ-1.001?x|0:FJ-2,f_=x-j<1?x-j:1,e=(b0+j)*2,q=deeps[s*FJ+j]+(deeps[s*FJ+j+1]-deeps[s*FJ+j])*f_,da=(to*q+bend[e]+(bend[e+2]-bend[e])*f_)*D*go*.55,dr=(deep_*q+(bend[e+1]+(bend[e+3]-bend[e+1])*f_)*.35)*go,X0=Y[o],Z0=Y[o+2],r=sq(X0*X0+Z0*Z0)+1e-6,m=(r+dr)/r,ca=Math.cos(da)*m,sa=Math.sin(da)*m;Y[o]=X0*ca+Z0*sa;Y[o+2]=Z0*ca-X0*sa;}mine=Math.max(mine,go*(1-smooth(12,16,d)));}}
-     // without corners, and reaching the exact level hem height (even when an arm is out in front!)
-     for(let pass=0,all=go>0?3:2;pass<all;pass++){let a=Y[0],b_=Y[1],c_=Y[2];for(let k=1;k<K-1;k++){const o=k*3,x=Y[o],y=Y[o+1],z=Y[o+2];Y[o]=x*.5+(a+Y[o+3])*.25;Y[o+1]=y*.5+(b_+Y[o+4])*.25;Y[o+2]=z*.5+(c_+Y[o+5])*.25;a=x;b_=y;c_=z;}}
+     // During an inverted acrobatic roll ONLY (upright < 0.75), smoothly sweep front/side columns back around the tucked torso so rolling limbs & sheath never poke through (zero effect on stand/walk/run/swordplay).
+     if(rollInv>.001){
+      const th0=az[o0+d]+(az[oB+d]-az[o0+d])*hb,e1=90+spec.fan*d,x=th0-e1,th=e1+(x+sq(x*x+36))*.5,da=(th-th0)*D*rollInv;
+      if(da>.001){
+       for(let k=2;k<K;k++){
+        const o=k*3,X0=Y[o],Z0=Y[o+2],a_=da*smooth(1,5,k),ca=Math.cos(a_),sa=Math.sin(a_);
+        Y[o]=X0*ca+Z0*sa;Y[o+2]=Z0*ca-X0*sa;
+       }
+      }
+     }
+     // Local over-arm drape ONLY on the side/shoulder columns of THIS raised arm (d=4..16) while upright; front clasp/chest (d=0..3) and opposite half stay completely undisturbed!
+     let hemLift=0;
+     const armCover=smooth(3.2,7.2,d)*(1-smooth(13.0,17.0,d))*go*smooth(.45,.85,p.upright);
+     if(armCover>.001){
+      const rArm=.058;
+      for(let k=2;k<K;k++){
+       const o=k*3,px=Y[o],py=Y[o+1],pz=Y[o+2];
+       const t=clamp(((px-ax)*adx+(py-ay)*ady+(pz-az_)*adz)/add,0,1.08);
+       const cx=ax+adx*t,cy=ay+ady*t,cz=az_+adz*t;
+       const dx=px-cx,dz=pz-cz,dXZ=sq(dx*dx+dz*dz);
+       const near=1-smooth(.055,.185,dXZ);
+       const tailDrop=1-smooth(.85,1.08,t)*.35;
+       const wantY=cy+rArm*tailDrop;
+       if(near>.001){
+        if(wantY>py){
+         const lift=Math.min(.26,(wantY-py)*near*armCover);
+         Y[o+1]+=lift;
+         if(lift>hemLift)hemLift=lift;
+        }
+        // Keep side cloth radially outside the lifted upper arm so the arm rests smoothly under the draped shoulder cloth
+        const radP=sq(px*px+pz*pz)+1e-6,radC=sq(cx*cx+cz*cz)+rArm*.85;
+        if(radC>radP){
+         const outPush=Math.min(.14,(radC-radP)*near*armCover*smooth(1,4,k));
+         Y[o]+=px/radP*outPush;
+         Y[o+2]+=pz/radP*outPush;
+        }
+       }
+      }
+     }
+     for(let pass=0;pass<2;pass++){let a=Y[0],b_=Y[1],c_=Y[2];for(let k=1;k<K-1;k++){const o=k*3,x=Y[o],y=Y[o+1],z=Y[o+2];Y[o]=x*.5+(a+Y[o+3])*.25;Y[o+1]=y*.5+(b_+Y[o+4])*.25;Y[o+2]=z*.5+(c_+Y[o+5])*.25;a=x;b_=y;c_=z;}}
      T[0]=0;for(let k=1;k<K;k++){const o=k*3;T[k]=T[k-1]+sq((Y[o]-Y[o-3])**2+(Y[o+1]-Y[o-2])**2+(Y[o+2]-Y[o-1])**2);}
-     const targetHemY=hem[o0+d]+(hem[oB+d]-hem[o0+d])*hb;
+     const targetHemY=hem[o0+d]+(hem[oB+d]-hem[o0+d])*hb+hemLift*.62;
      let hk=K-1;while(hk>1&&Y[hk*3+1]<targetHemY)hk--;
      const yA=Y[hk*3+1],yB=hk<K-1?Y[(hk+1)*3+1]:yA-1e-6;
      const fracH=hk<K-1?clamp((yA-targetHemY)/(yA-yB+1e-9),0,1):0;
      const hemArc=T[hk]+(hk<K-1?(T[hk+1]-T[hk])*fracH:0);
      const stepArc=hemArc>1e-4?hemArc/(R-1-F):dn;
      let i=1;for(let r=F;r<R;r++){const z=(r-F)*stepArc,e=r*C+c,j=e*3;while(i<K-1&&T[i]<z)i++;const m=(z-T[i-1])/(T[i]-T[i-1]+1e-9),a=(i-1)*3,x=(Y[a]+(Y[a+3]-Y[a])*m)*sg*scale,y=(Y[a+1]+(Y[a+4]-Y[a+1])*m)*scale,q_=(Y[a+2]+(Y[a+5]-Y[a+2])*m)*scale;
-      H[j]=o_[0]+l[0]*x+u[0]*y+f[0]*q_;H[j+1]=o_[1]+l[1]*x+u[1]*y+f[1]*q_;H[j+2]=o_[2]+l[2]*x+u[2]*y+f[2]*q_;own[e]=mine*(1-(tie[e]=1-smooth(free-.02,free+.08,z)));}}}
+      H[j]=o_[0]+l[0]*x+u[0]*y+f[0]*q_;H[j+1]=o_[1]+l[1]*x+u[1]*y+f[1]*q_;H[j+2]=o_[2]+l[2]*x+u[2]*y+f[2]*q_;tie[e]=1-smooth(.08,.18,z);own[e]=0;}}}
    for(let q=0;q<held.length;q++){const o=held[q]*3,e=q*3;H[o]=pin[e];H[o+1]=pin[e+1];H[o+2]=pin[e+2];}return H;}};
 }

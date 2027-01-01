@@ -147,8 +147,9 @@ export function createCape({scene,rika,shadows=null,sheath=()=>null}){
    const G=CAPE.hollows,rnd=i=>{const s=Math.sin(i*127.1+11.7)*43758.5453;return s-Math.floor(s);};for(let r=1;r<RF;r++)for(let c=0;c<F;c++){const i=id(r,c),t=r/(RF-1),u=clamp(c/(F-1)+.016*Math.sin(t*4.2+c*.21)*Math.sin(c/(F-1)*Math.PI),0,1);let g=0;while(g<G.length-2&&u>G[g+1])g++;const w=(u-G[g])/(G[g+1]-G[g]),back=Math.pow(Math.sin(Math.PI*clamp(w,0,1)),.75);
     high[i]=CAPE.fold*(.78+.44*rnd(g+1))*smooth(-.04,.55,t)*(.9+.2*t)*back;deep[i]=(1-back)*smooth(0,.4,t);tone[i]=(1+Math.cos((c/(F-1)*2-1)*Math.PI*4)*.07*(1-t))*(1-.06*t);put(i,.03+(.02+c/(F-1)*.96)*.94,(.03+(V0+t*(1-V0))*.94)*.80);}}
   const node=new TransformNode('rika cape',scene),{texture,ready:painted}=picture(scene,dataUrl('cape.webp'),{name:'rika-cape (Base Color)'}),mat=new PBRMaterial('rika-cape',scene);mat.unlit=true;mat.metallic=0;mat.roughness=.9;mat.albedoTexture=texture;mat.backFaceCulling=true;
-  const mesh=(name,data,updatable)=>{const m=new Mesh(name,scene),d=new VertexData();Object.assign(d,data);d.applyToMesh(m,updatable);m.parent=node;m.material=mat;m.useVertexColors=true;m.isPickable=false;m.receiveShadows=false;m.alwaysSelectAsActiveMesh=true;m.metadata={characterStyleGroup:'player'};return m;};
-  const sheet=mesh('rika-cape',{positions:pos,normals:way,uvs:uv,colors:col,indices:idx},true);
+  const hangsOn=rika.joint('Spine2');
+  const mesh=(name,data,updatable,extra={})=>{const m=new Mesh(name,scene),d=new VertexData();Object.assign(d,data);d.applyToMesh(m,updatable);m.parent=node;m.material=mat;m.useVertexColors=true;m.isPickable=false;m.receiveShadows=false;m.alwaysSelectAsActiveMesh=true;m.metadata={characterStyleGroup:'player',hangsOn,...extra};return m;};
+  const sheet=mesh('rika-cape',{positions:pos,normals:way,uvs:uv,colors:col,indices:idx},true,{royalCape:true});
   // the clasps: a rimmed button, its paint laid on flat
   const clasps=[-1,1].map(s=>{const p=[],nn=[],uv=[],col=[],ix=[],seg=18,z=CAPE.clasp.size,ring=[[0,.0062,0,1],[.40,.0056,.3,.99],[.62,.0040,.55,.90],[.70,.0046,-.4,.84],[.84,.0062,.0,1.08],[.97,.0044,.75,1.0],[1,.0008,1,.82],[.94,-.006,1,.70]];for(const [r,h,lean,sh] of ring)for(let i=0;i<seg;i++){const a=i/seg*2*Math.PI,x=Math.cos(a),y=Math.sin(a);p.push(x*r*z,y*r*z,h);const l=Math.hypot(lean,1-Math.abs(lean)*.8);nn.push(x*lean/l,y*lean/l,(1-Math.abs(lean)*.8)/l);uv.push((24+x*Math.min(r,.96)*21)/256,(232-y*Math.min(r,.96)*21)/256);const q=sh*(1+.10*y*r);col.push(q,q,q,1);}for(let r=0;r<ring.length-1;r++)for(let i=0;i<seg;i++){const a=r*seg+i,b=r*seg+(i+1)%seg,c=a+seg,d=b+seg;ix.push(a,b,c,b,d,c);}
    return {m:mesh('rika-cape-clasp',{positions:p,normals:nn,uvs:uv,colors:col,indices:ix},false),s,g:wings[s<0?0:1]};});
@@ -202,7 +203,7 @@ export function createCape({scene,rika,shadows=null,sheath=()=>null}){
    opts.capsuleCount=k;}
   // the middle of her hair in the head's own frame, from her bind pose
   const heads=(()=>{const inv=rika.rig.joint('Head').restQ.clone().invert();return [[0,.16,-.035],[0,.045,-.045]].map(p=>{const q=new Vector3(...p).rotateByQuaternionToRef(inv,new Vector3());return [q.x,q.y,q.z];});})();
-  let lift=0,rise0=0,falls=0,landed=9;
+  let lift=0,rise0=0,falls=0,landed=9,dirtyReset=false;
   // the cloth is reckoned in a room of its own that goes most of the way up and down with her
   function room(d){for(let k=0;k<opts.capsuleCount;k++){const o=k*CAPSULE_STRIDE;capsules[o+1]+=d;capsules[o+4]+=d;}}
   function near(){const P=sim.pos;let x0=1e9,y0=1e9,z0=1e9,x1=-1e9,y1=-1e9,z1=-1e9;for(let o=0;o<P.length;o+=3){const x=P[o],y=P[o+1],z=P[o+2];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(z<z0)z0=z;if(z>z1)z1=z;}
@@ -215,7 +216,8 @@ export function createCape({scene,rika,shadows=null,sheath=()=>null}){
   // and nowhere higher than her shoulders
   function under(){const top=sim.pin[(C>>1)*3+1],P=sim.pos,p=sim.prev;if((guard[16]-guard[1])<.10*rika.scale)return;for(let r=2;r<R;r++){const t=(r-1)/(R-2),lim=top-(.012+CAPE.fly.under*t*Math.sqrt(t))*rika.scale;for(let c=0;c<C;c++){const o=(r*C+c)*3+1;if(P[o]>lim){const d=P[o]-lim;P[o]=lim;p[o]=Math.max(p[o]-d,lim-.004);}}}}
   function step(dt){
-   ready();
+   if(dirtyReset){reset();return;}
+   ready();node.position.setAll(0);node.computeWorldMatrix(true);
    // blown out by her own way the cloth has less of its folds
    if(dt>0){const v=Math.min(9,Math.hypot(home.x-was.x,home.z-was.z)/dt);pace+=(v-pace)*(1-Math.exp(-dt*5));}was.copyFrom(home);loose=1-.5*Math.max(smooth(1.2,4.2,pace),falls);
    if(dt>0&&sim.started){near();air(dt);sim.step(dt,opts);under();}else if(!sim.started)sim.reset(-fx,0,-fz,rika.scale);
@@ -242,16 +244,18 @@ export function createCape({scene,rika,shadows=null,sheath=()=>null}){
   }
   const ax3=new Vector3(),ay3=new Vector3(),az3=new Vector3(),world=new Matrix();
   // where she is shown for the picture alone (the two side by side) her cape is shown too
-  const watch=scene.onBeforeRenderObservable.add(()=>{if(on)root.position.subtractToRef(home,node.position);});
-  return {gone(){scene.onBeforeRenderObservable.remove(watch);shadows?.removeShadowCaster(sheet,false);for(const m of [...inks,...meshes])m.dispose(true,false);mat.dispose();texture.dispose();node.dispose();},node,whole,ready:false,rods,limbs,parts:{lay,pins,bodies,draw,faces,need,push,clear,sheet,tri,nor},meshes:[...meshes,...inks],step,sim,mid,V,rows,wings,shirt,sp,sn,capsules,guard,opts,body,n,total,
+  const sync=()=>{if(on&&made?.ready){root.position.subtractToRef(home,node.position);node.computeWorldMatrix(true);}};
+  const watch=scene.onBeforeRenderObservable.add(()=>{if(on&&made?.ready&&!dirtyReset)sync();});
+  function reset(){dirtyReset=false;ready();node.position.setAll(0);node.computeWorldMatrix(true);was.copyFrom(home);rise0=home.y-rika.rig.body.ground;pace=falls=0;loose=1;landed=9;sim.reset(-fx,0,-fz,rika.scale);for(let i=0;i<45;i++)sim.step(1/60,opts);room(lift);draw();}
+  return {gone(){scene.onBeforeRenderObservable.remove(watch);shadows?.removeShadowCaster(sheet,false);for(const m of [...inks,...meshes])m.dispose(true,false);mat.dispose();texture.dispose();node.dispose();},node,whole,ready:false,get dirty(){return dirtyReset;},needRest(){dirtyReset=true;},sync,rods,limbs,parts:{lay,pins,bodies,draw,faces,need,push,clear,sheet,tri,nor},meshes:[...meshes,...inks],step,sim,mid,V,rows,wings,shirt,sp,sn,capsules,guard,opts,body,n,total,
    // hung on her and let come to rest
-   reset(){ready();was.copyFrom(home);rise0=home.y-rika.rig.body.ground;pace=falls=0;loose=1;landed=9;sim.reset(-fx,0,-fz,rika.scale);for(let i=0;i<45;i++)sim.step(1/60,opts);room(lift);draw();}};
+   reset};
  }
- const show=()=>{if(!made)return;const seen=on&&made.ready;if(seen)made.reset();made.node.setEnabled(seen);};
+ const show=()=>{if(!made)return;const seen=on&&made.ready;if(seen){made.reset();made.needRest();}made.node.setEnabled(seen);};
  return {
-  get on(){return on;},get made(){return made;},get meshes(){return made?.meshes??[];},
+  get on(){return on;},get made(){return made;},get meshes(){return made?.meshes??[];},get dirty(){return !!made?.dirty;},
   wear(v){v=!!v;if(v===on)return;on=v;if(v&&!made){made=build();const m=made;m.whole.then(()=>{if(made!==m)return;m.ready=true;show();});}show();},
   dispose(){on=false;made?.gone();made=null;},
-  update(dt){if(on&&made.ready)made.step(dt);},rest(){if(on&&made.ready)made.reset();},
+  update(dt){if(on&&made.ready)made.step(dt);},rest(){if(on&&made.ready)made.reset();},needRest(){made?.needRest?.();},
  };
 }
