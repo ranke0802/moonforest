@@ -11,7 +11,8 @@
       }catch(error){}})();
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <link rel="stylesheet" href="./src/v03/game-viewport.css" />
+    <link rel="stylesheet" href="./src/v03/game-viewport.css" media="print" onload="this.media='all'" />
+    <noscript><link rel="stylesheet" href="./src/v03/game-viewport.css" /></noscript>
     <script type="module" src="./src/v03/game-viewport.js"></script>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#000000" />
@@ -32,8 +33,9 @@
     <meta name="twitter:card" content="summary_large_image" />
     <style>
       /* The frame keeps to the safe area: inside an iframe the game's own
-         env(safe-area-inset-*) values are zero. */
-      html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavior:none}
+         env(safe-area-inset-*) values are zero. Critical viewport rules inlined
+         so game-viewport.css never blocks iframe creation. */
+      html,body{margin:0;height:100%;height:100dvh;background:#000;overflow:hidden;overflow:clip;overscroll-behavior:none;touch-action:none}
       iframe{position:fixed;border:0;background:#000;top:env(safe-area-inset-top,0px);left:env(safe-area-inset-left,0px);width:calc(100% - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));height:calc(100% - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
     </style>
   </head>

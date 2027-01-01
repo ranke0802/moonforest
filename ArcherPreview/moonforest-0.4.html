@@ -63,6 +63,7 @@
       }catch(error){}})();
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <link rel="preload" href="./src/ui-test-art/galmuri-bold.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'" />
@@ -396,7 +397,7 @@
         (async()=>{
           if(!known){await pick();layer.classList.remove('is-picking');layer.setAttribute('aria-hidden','true');}
           addEventListener('keydown',skip,{once:true});layer.addEventListener('pointerdown',skip,{once:true});
-          try{await Promise.race([document.fonts.load("700 48px MoonforestUI"),sleep(1500)]);}catch{}
+          try{await Promise.race([document.fonts.load("700 48px MoonforestUI"),sleep(500)]);}catch{}
           await hold(300,Infinity);text.classList.add('is-in');loadMark('logo:start');await hold(2600,1200);
           text.classList.remove('is-in');await hold(1400);if(skipped||early)await sleep(320);
           if(holdLogo){loadMark('logo:held');for(let t=0;t<120000&&!removed&&!loaded();t+=100)await sleep(100);}
