@@ -3,7 +3,8 @@
 const said=(()=>{try{return new URLSearchParams(globalThis.location?.search??'');}catch{return new URLSearchParams();}})();
 // A trial, not seen in a whole game yet, is off: only its own word turns it on (?fast-<name>=1, moonforestQA.fast('<name>',true)); "all on" leaves it off.
 // (cards: the cut cards of leaves, look/trees-cut.js: on the author's S23 no leaf was drawn with them, 2026-12-31, 1:38, and on his iPhone they saved nothing)
-const TRIALS=new Set(['asks','cards']);
+// (nativerika: idle/stroll old-skeleton skip left stale bones on idle->run transitions; opt-in only via ?fast-nativerika=1)
+const TRIALS=new Set(['asks','cards','nativerika']);
 export function fastOn(name){const own=said.get('fast-'+name);return said.get('fast')!=='0'&&(TRIALS.has(name)?own==='1':own!=='0');}
 // A module that can be turned on and off while the page runs says how: `let on=fastSwitch('view',value=>{on=value;})`. With ?qa=1 the console then has
 // moonforestQA.fast('view',false), moonforestQA.fast('*',true) and moonforestQA.fast() (which there are), to compare one and the same instant.

@@ -18,14 +18,14 @@ function makeClip(scene, name, node, fromQ, toQ, frames = 30) {
   return g;
 }
 
-test('nativerika toggle default and setNativeRika roundtrip', () => {
+test('nativerika toggle defaults off (opt-in trial) and setNativeRika roundtrip works', () => {
   const prev = nativeRikaOn();
   try {
-    assert.equal(prev, true);
-    setNativeRika(false);
-    assert.equal(nativeRikaOn(), false);
+    assert.equal(prev, false);
     setNativeRika(true);
     assert.equal(nativeRikaOn(), true);
+    setNativeRika(false);
+    assert.equal(nativeRikaOn(), false);
   } finally {
     setNativeRika(prev);
   }

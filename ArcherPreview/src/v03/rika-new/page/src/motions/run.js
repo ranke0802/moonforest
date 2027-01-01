@@ -7,7 +7,7 @@
 //  feet  : a sole on the ground stays where it is and on the ground, flat or on its ball, until the leg has to let go; to a stand: a braking step, then the other foot comes beside it
 // Space: the rig's own (x to her left, y up, z ahead); feet that stand are kept in the world's.
 import {D,X,Y,Z,Vector3,Quaternion,clamp,smooth,mix,glide} from './kit.js';
-import {readPoseRotations,readRig} from '../../../../../v03/party/party-rig.js';
+import {readPose,readRig} from '../../../../../v03/party/party-rig.js';
 import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
 import {createArmLimits} from '../../arm-limits.js';
 
@@ -116,26 +116,16 @@ export function create({kit,rig}){
   const from=readRig({skeletons:[skeleton]}),way=(a,b)=>b.restP.subtract(a.restP).normalize();
   // the old one's ankle stands higher over her sole: this foot is set by as much as the two differ, so that a flat sole is flat
   for(const f of feet){const S=from.joint(f.n+'Foot'),T=from.joint(f.n+'ToeBase'),t=new Quaternion();Quaternion.FromUnitVectorsToRef(way(f.c,f.t),way(S,T),t);f.flat=inv(f.c.restQ).multiply(inv(t)).multiply(f.c.restQ).normalize();f.from=S;}
-  for(const a of arms)a.from=a.row.map(j=>from.joint(j.name));
-  // Precompute minimal ancestor index chains on `from` so run.js only computes the 7 foot bones (and arm bones when backpedaling) instead of all 65 old bones.
-  const chainOf=targets=>{const set=new Set();for(const j of targets){if(!j)continue;for(let i=from.joints.indexOf(j);i>=0;i=from.joints[i].parent)set.add(i);}return Uint16Array.from([...set].sort((a,b)=>a-b));};
-  const footChain=chainOf(feet.map(f=>f.from)),armChain=chainOf(arms.flatMap(a=>a.from));
-  return {scene,saddle,actor,root,from,footChain,armChain};
+  for(const a of arms)a.from=a.row.map(j=>from.joint(j.name));return {scene,saddle,actor,root,from};
  }
- const _rq0=new Quaternion(),_rq1=new Quaternion(),_rv0=new Vector3(),_rv1=new Vector3(),_rv2=new Vector3(),_rv3=new Vector3(),_hres={yaw:0,pitch:0,level:0};
- const slerp=(a,b,t)=>Quaternion.Slerp(a,b,t).normalize(),turnQ=(q,axis,a)=>Quaternion.RotationAxisToRef(axis,a,_rq0).multiply(q).normalize();
- const world=(p,out=V())=>{const r=stage.root;p.rotateByQuaternionToRef(r.rotationQuaternion,out);return out.scaleInPlace(r.scaling.x).addInPlace(r.position);},own=(p,out=V())=>{const r=stage.root;p.subtractToRef(r.position,out);Quaternion.InverseToRef(r.rotationQuaternion,_rq1);out.rotateByQuaternionToRef(_rq1,out);return out.scaleInPlace(1/r.scaling.x);};
- const heading=(f,q)=>{Quaternion.InverseToRef(f.c.restQ,_rq1);Z.rotateByQuaternionToRef(_rq1,_rv0);_rv0.rotateByQuaternionToRef(q,_rv0);_hres.yaw=Math.atan2(_rv0.x,_rv0.z);_hres.pitch=Math.asin(clamp(-_rv0.y,-1,1));_hres.level=Math.hypot(_rv0.x,_rv0.z);return _hres;};
+ const slerp=(a,b,t)=>Quaternion.Slerp(a,b,t).normalize(),turnQ=(q,axis,a)=>Quaternion.RotationAxis(axis,a).multiply(q).normalize();
+ const world=(p,out=V())=>{const r=stage.root;p.rotateByQuaternionToRef(r.rotationQuaternion,out);return out.scaleInPlace(r.scaling.x).addInPlace(r.position);},own=(p,out=V())=>{const r=stage.root;p.subtractToRef(r.position,out);out.rotateByQuaternionToRef(inv(r.rotationQuaternion),out);return out.scaleInPlace(1/r.scaling.x);};
+ const heading=(f,q)=>{const v=Z.applyRotationQuaternion(inv(f.c.restQ)).applyRotationQuaternion(q);return {yaw:Math.atan2(v.x,v.z),pitch:Math.asin(clamp(-v.y,-1,1)),level:Math.hypot(v.x,v.z)};};
  // across the foot, however it hangs; and the angle between shin and sole (90 square, more: toes down)
- const across=(f,q,out=_rv1)=>{Quaternion.InverseToRef(f.c.restQ,_rq1);X.rotateByQuaternionToRef(_rq1,out);return out.rotateByQuaternionToRef(q,out);},along=(f,q,out=_rv2)=>{Quaternion.InverseToRef(f.c.restQ,_rq1);Z.rotateByQuaternionToRef(_rq1,out);return out.rotateByQuaternionToRef(q,out);};
- const ankle=(f,q,sh)=>{const a=along(f,q,_rv2),l=across(f,q,_rv1);const d=Vector3.Dot(sh,l);_rv0.copyFromFloats(sh.x-l.x*d,sh.y-l.y*d,sh.z-l.z*d).normalize();Vector3.CrossToRef(a,_rv0,_rv3);const x=Math.atan2(-Vector3.Dot(_rv3,l),Vector3.Dot(a,_rv0));return x<-60*D?x+2*Math.PI:x;};
+ const across=(f,q)=>X.applyRotationQuaternion(inv(f.c.restQ)).applyRotationQuaternion(q),along=(f,q)=>Z.applyRotationQuaternion(inv(f.c.restQ)).applyRotationQuaternion(q);
+ const ankle=(f,q,sh)=>{const a=along(f,q),l=across(f,q),v=sh.subtract(l.scale(Vector3.Dot(sh,l))).normalize(),x=Math.atan2(-Vector3.Dot(Vector3.Cross(a,v),l),Vector3.Dot(a,v));return x<-60*D?x+2*Math.PI:x;};
  // the sole's points as the foot is turned, from the ankle: heel, ball (foot) and tip (toes, which bend up as the heel rises)
- function sole(f,q,k){const h=heading(f,q),bend=clamp(h.pitch,0,50*D)*k,side=across(f,q,_rv1),tq=turnQ(q.multiply(f.rel).normalize(),side,-bend);
-  f.t.offset.scaleToRef(f.t.above,_rv3).rotateByQuaternionToRef(q,_rv3);let low=1e9,which=0;
-  for(let i=0;i<2;i++){f.hp[i].rotateByQuaternionToRef(q,_rv0);if(_rv0.y<low){low=_rv0.y;which=i;}}
-  for(let i=0;i<2;i++){f.ball[i].rotateByQuaternionToRef(q,_rv0);if(_rv0.y<low){low=_rv0.y;which=i+2;}}
-  for(let i=0;i<2;i++){f.tip[i].rotateByQuaternionToRef(tq,_rv0);const y=_rv0.y+_rv3.y;if(y<low-.004){low=y;which=i+4;}}
-  return {low,which:which<2?0:1,toe:tq,pitch:h.pitch,yaw:h.yaw,level:h.level};}
+ function sole(f,q,k){const h=heading(f,q),bend=clamp(h.pitch,0,50*D)*k,side=across(f,q),tq=turnQ(q.multiply(f.rel).normalize(),side,-bend),at=p=>p.applyRotationQuaternion(q),t0=f.t.offset.scale(f.t.above).applyRotationQuaternion(q),P=[...f.hp.map(at),...f.ball.map(at),...f.tip.map(p=>p.applyRotationQuaternion(tq).addInPlace(t0))];let low=1e9,which=0;P.forEach((p,i)=>{if(p.y<low-(i<4?0:.004)){low=p.y;which=i;}});return {low,which:which<2?0:1,toe:tq,pitch:h.pitch,yaw:h.yaw,level:h.level};}
  // no turn of a foot comes from one frame to the next; what is left of another goes off softly
  function soft(f,q,dt,R){
   if(f.last){const now=f.dq.multiply(q).normalize(),d=2*Math.acos(clamp(Math.abs(Quaternion.Dot(now,f.last)),0,1)),most=Math.min(26*D,(f.spun??0)+10*D)*dt*60;if(d>most)f.dq=slerp(f.last,now,most/d).multiply(inv(q)).normalize();}
@@ -168,10 +158,8 @@ export function create({kit,rig}){
    // ---- running (not walking, not backwards): her own trunk and arms
    const runs=going&&!s.strolls&&!s.back;form+=((runs?1:0)-form)*(1-Math.exp(-dt*(runs?11:plain?10:24)));if(form<.002&&!runs)form=0;fast+=((s.sprinting&&runs?1:0)-fast)*(1-Math.exp(-dt*5));if(runs)strideOf(dt);const own_=ease(form);trunk(own_);
    for(const a of arms)a.r=(a.r??0)+((runs&&(!s.holds?.[a.i]||a.i&&!s.inSheath&&!s.drawing)?1:0)-(a.r??0))*(1-Math.exp(-dt*(runs?11:plain?9:20)));sheathWay(s,dt,runs);armsOf(s,dt);
-   // ---- walking and backwards: arms as the old one's, joint for joint (read only foot/arm chains from `from`, never all 65 bones)
-   readPoseRotations(from,stage.footChain);
-   const needFromArms=(going&&!runs&&!s.strolls)||arms[0].w>=.002||arms[1].w>=.002;
-   if(needFromArms)readPoseRotations(from,stage.armChain);
+   // ---- walking and backwards: arms as the old one's, joint for joint
+   readPose(from);
    for(const a of arms){a.w+=((going&&!runs&&!s.strolls&&!s.holds?.[a.i]?1:0)-a.w)*(1-Math.exp(-dt*(going?10.5:9)));if(a.w<.002){a.w=0;continue;}const e=ease(a.w);const out=a.i?Quaternion.Identity():Quaternion.RotationAxis(Z,RUN.clear);a.row.forEach((j,n)=>{if(!j.carry)return;kit.set(j,slerp(j.q,out.multiply(a.from[n].q).multiply(j.carry).normalize(),e));});kit.read();}
    // ---- a free arm keeps clear of the skirt, its hand in line with the forearm
    for(const a of arms){const free=going&&!runs&&!s.holds?.[a.i]&&!(s.strolls&&a.i===0);a.f+=((free?1:0)-a.f)*(1-Math.exp(-dt*(going?16:10)));if(a.f<.002){a.f=0;a.out.set(0);continue;}const [A,F,H]=a.row,o=a.i?-1:1,hp=J('Hips').p,mid=s.strolls?.035:-.02;

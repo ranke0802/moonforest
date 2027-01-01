@@ -4,6 +4,14 @@
 주소: `moonforest-0.4.html`(0.3은 `moonforest-0.3.html`). 저장은 `moonforest-0.4` 공간을 쓰고, 0.3 기록은 처음 한 번만 복사한다(0.3 기록은 그대로).
 공용 `src`의 0.4 동작은 `src/v03/edition.js` 분기 뒤에 둔다.
 
+## 2027-01-02: 달리기 팔 떨림 수정(1순위) 및 검술 모션 원복(2순위)
+
+- **달리기 팔 떨림 수정(`v03/rika-new/page/src/fur-cape/index.js`, `sheath-rest.js`, `motions/{kit,run}.js`, `fast-switch.js`, `tests/v04-run-arm-parity.test.js`)**:
+  - `1546d4ee`에서 발도 오른팔 어깨 비침 방지용으로 넣은 `arm-over` 확장(`c + 0.16`, 최소 `0.58`)이 납도 달리기와 왼팔에도 적용되어 백스윙마다 상완/팔꿈치가 망토에 잘렸다 튀어나오던 현상을 발도 오른팔 전용(`inHand && q === 0`)으로 제한해 `48ab445a`와 동일하게 복구했다.
+  - `sheath-rest.js`의 6mm/85ms 스킵(칼집 쥔 왼팔 최대 `17.7mm`/`3.67°` 이탈)을 제거하고, `nativeRika` 대기 우회는 기본 OFF(`?fast-nativerika=1` 수동 선택)로 전환했으며, `kit.js`/`run.js` 부분 포즈 갱신 및 공용 임시 변수를 `48ab445a` 기준으로 되돌려 60fps·30fps·불규칙 프레임·질주·방향전환에서 `48ab445a` 대비 `0.000~0.010mm` 일치를 검증했다.
+- **검술 모션 원복(`v03/rika-new/page/src/grasp-table.js`, `sword-hold.js`, `tests/v04-vom-tag-back.test.js`)**:
+  - 작가 결정인 폼 탁 칼날 등 뒤(`stance.js` `tagBlade: 0`, 클로드 인계본 `vomtag-srcV1`의 `SHOWN/HELD['hung vom_tag']`)만 유지하고, 결정에 없던 `909638c6`의 16개 `hung` `BLADE` 단독 변형(`LAID` 미갱신으로 최대 `193.8mm` 어긋남)과 `0e708ab6`의 4연속 베기 `tap` 표 5개 및 `sword-hold.js` 변경(`four_cut` `545.3mm`·`block` `141.0mm` 변형, 전완 비틀림 악화)을 `48ab445a` 기준으로 되돌렸다. 2장 칼/망토 페인트 대기 수정은 유지한다.
+
 ## 2027-01-02: FIX4 장면 결함 수정 및 실플레이 멈춤·CPU 병목 제거(B2 겨울밤 밝기는 검수 대기)
 
 - **11번 장면(2장 말라 버린 꽃, `v03/party/spring-film.js`, `tests/v04-spring-film.test.js`)**: 엘레나 앞머리 눈 관통·턱 가닥 관통을 머리카락 위치·고개 각도 조정으로 제거하고, 펴져 있던 손을 꽃줄기를 실제로 쥔 자세로 수정했으며, 비비앙 얼굴 상단 잘림·소매/띠 엉킴을 구도와 자세로 정리했다(승인 얼굴 모델 유지).
