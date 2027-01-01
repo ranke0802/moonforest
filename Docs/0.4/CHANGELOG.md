@@ -4,6 +4,13 @@
 주소: `moonforest-0.4.html`(0.3은 `moonforest-0.3.html`). 저장은 `moonforest-0.4` 공간을 쓰고, 0.3 기록은 처음 한 번만 복사한다(0.3 기록은 그대로).
 공용 `src`의 0.4 동작은 `src/v03/edition.js` 분기 뒤에 둔다.
 
+## 2027-01-02: 겨울밤 밝기(B2) 승인 반영 및 겨울밤 길잡이 빛 흰 공 제거
+
+- **겨울밤 밝기(B2) 승인 반영(`v03/look/sky-light.js`, `v03/remaster-theme.js`)**:
+  - `moonlit` 시간대(22:30)의 과노출 `sunTint`/`shadowTint`/`groundTint`/`horizon`/`fogColor`/`mountainTint`/`skyNight`를 승인된 미리보기(`fix4_b2_winter_night_preview.jpg` 오른쪽) 값으로 조정했다.
+  - 적설(`white > 0`) 야간 구간에 `snowEase`/`snowNightDim`을 적용하고 겨울 저녁 로즈 톤(`ROSE`)을 `(1 - night)`로 제한해, 눈밭·회반죽 벽·마차 천막의 백화/분홍 얼룩을 제거하고 창문·등불의 따뜻한 빛과 인물 얼굴·길 가시성을 살렸다. 낮·다른 계절·마녀의 동굴은 그대로 유지된다.
+- **겨울밤 22:30 길잡이 빛 흰 공 과노출 제거(`v03/guide-wisp.js`, `tests/v03-guide-wisp.test.js`)**: 겨울밤 `22:30`에서 길잡이 빛이 흰 공으로 뭉개지던 과노출을 제거해 따뜻한 금빛 빛무리로 유지했다.
+
 ## 2027-01-02: 달리기 팔 떨림 수정(1순위) 및 검술 모션 원복(2순위)
 
 - **달리기 팔 떨림 수정(`v03/rika-new/page/src/fur-cape/index.js`, `sheath-rest.js`, `motions/{kit,run}.js`, `fast-switch.js`, `tests/v04-run-arm-parity.test.js`)**:
