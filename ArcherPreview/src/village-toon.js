@@ -181,11 +181,11 @@ export class VillageToonShade extends MaterialPluginBase {
           }
           // Outdoor foliage props (e.g. garden-bed cabbages) mute lush summer-green into frosted winter sage when snow lies.
           if (villageRockStyle.z > 0.6 && (lkSnow.z > 0.0 || lkSnow.x > 0.0)) {
-            float lkFrost = max(lkSnow.z * 0.72, lkSnow.x * 0.85);
-            float lkGreen = smoothstep(0.01, 0.14, rmAlbedo.g - max(rmAlbedo.r, rmAlbedo.b) * 0.88);
+            float lkFrost = max(lkSnow.z * 0.78, lkSnow.x * 0.92);
+            float lkGreen = smoothstep(0.004, 0.042, rmAlbedo.g - max(rmAlbedo.r, rmAlbedo.b) * 0.90);
             float lkPLuma = dot(rmAlbedo, vec3(0.299, 0.587, 0.114));
-            rmAlbedo = mix(rmAlbedo, vec3(lkPLuma * 0.95, lkPLuma * 0.98, lkPLuma * 1.02), lkFrost * lkGreen * 0.68);
-            rmAlbedo = mix(rmAlbedo, vec3(0.56, 0.60, 0.65), lkFrost * lkGreen * smoothstep(0.15, 0.85, normalW.y) * 0.26);
+            rmAlbedo = mix(rmAlbedo, vec3(lkPLuma * 0.94, lkPLuma * 0.98, lkPLuma * 1.04), lkFrost * lkGreen * 0.84);
+            rmAlbedo = mix(rmAlbedo, vec3(0.58, 0.63, 0.69), lkFrost * lkGreen * smoothstep(0.05, 0.72, normalW.y) * 0.36);
           }
           // Down along the light to the land: the crowns that shade it there shade this point too.
           vec3 lkFoot = vPositionW - lkToward.xyz * (vVillageBaseH / max(lkToward.y, 0.2));
