@@ -2339,7 +2339,7 @@ try {
     laterFiles=createLaterFiles({fetchFile:fetchLater,quiet:()=>!document.hidden&&!loadingAsset&&!mapTransition?.busy&&(world.v03?.screen==='title'||world.v03?.story?.dialogueOpen===true)});
     world.scene.onDisposeObservable.addOnce(()=>{laterFiles?.dispose();laterFiles=null;laterLine?.cancel();laterLine=null;});
   }
-  world.release=versionRoute.release;world.edition=versionRoute.edition??null;world.lowerFraming=lowerFraming;
+  world.release=versionRoute.release;world.edition=versionRoute.edition??null;if(world.edition==='moonforest-0.4')(world.scene.metadata??={}).moonforestDrawMerge=true;world.lowerFraming=lowerFraming;
   world.duelArena=world.gameplayV03&&parseDuelOptions(location.search).enabled?{x:DUEL_STAGE.x,z:DUEL_STAGE.z,radius:DUEL_ARENA_RADIUS}:null;
   world.buildingTextureSettings=buildingTextures;
   setFrameWorkContext(world.scene,{active:false,frameId:engine.frameId,generation:world.toolGeneration??0});

@@ -11,6 +11,7 @@ import {quietly} from './quiet.js';
 import {CAVE_LABORATORY_CLIP_GLSL,activeLaboratoryClip} from './cave-laboratory-geometry.js';
 import {lootRarity} from './loot-rarity.js';
 import {readCoverage} from './tree-occlusion.js';
+import {drawMergeCounts,drawMergeOn} from './v03/draw-merge-fast.js';
 
 const vertexSource=(tinted,fragmentFog)=>`precision highp float;
 attribute vec3 position;attribute vec3 normal;
@@ -156,8 +157,16 @@ export class VillageOutlines {
     };
     this.rubbleMeshes=new Map();this.rubbleRecords=new Map();this.rubbleMaterial=null;
     this.entryMeshes=new Set();this.addRecords(records);
+    this.deferredQueue=[];this.deferredCount=0;
+    this.flushRunner=groupId=>this.flushDeferred(groupId);
     // afterBase() turns away at once from every mesh whose own draw has not been heard here (this.drawn): draw-lane.js need not ask it for those.
     this.afterOwnDraw=true;world.scene._afterRenderingMeshStage.registerStep(2,this,this.afterBase);
+    if(world.edition==='moonforest-0.4'){
+      const meta=world.scene.metadata??={};
+      (meta.beforeTransparentRunners??=[]).push(this.flushRunner);
+      world.scene._afterRenderingGroupDrawStage.registerStep(1,this,this.flushRunner);
+      this.afterRenderObserver=world.scene.onAfterRenderObservable.add(()=>this.clearDeferred());
+    }
     this.observer=world.scene.onBeforeRenderObservable.add(()=>this.update(performance.now()));
   }
   addRecords(records){
@@ -250,6 +259,27 @@ export class VillageOutlines {
     if(subMesh.getMesh()._internalAbstractMeshDataInfo._actAsRegularMesh){if(!rubble)releaseOutlineBatch(scratch);return;}
     const material=rubble?this.rubbleMaterial:this.materialFor(mesh);
     if(!material?.isReady(mesh,!rubble)){if(!rubble)releaseOutlineBatch(scratch);return;}
+    // Two-sided trees do not populate Babylon's cached effective winding.
+    // Derive it explicitly so mirrored glTF roots also cull front faces.
+    let orientation=mesh.material._getEffectiveOrientation(mesh);
+    if(mesh._getWorldMatrixDeterminant()<0)orientation=orientation===Constants.MATERIAL_ClockWiseSideOrientation?Constants.MATERIAL_CounterClockWiseSideOrientation:Constants.MATERIAL_ClockWiseSideOrientation;
+    if(this.world.edition==='moonforest-0.4'&&drawMergeOn()){
+      const idx=this.deferredCount++;
+      let slot=this.deferredQueue[idx];
+      if(!slot)slot=this.deferredQueue[idx]={mesh:null,subMesh:null,material:null,batchParent:null,rubble:false,rubbleX:0,rubbleY:0,labClip:false,minX:0,minZ:0,maxX:0,maxZ:0,orientation:0,groupId:0,subId:0,instances:[],count:0};
+      slot.mesh=mesh;slot.subMesh=subMesh;slot.material=material;slot.batchParent=batch.parent??null;slot.rubble=!!rubble;slot.orientation=orientation;slot.groupId=mesh.renderingGroupId;slot.subId=subMesh._id;
+      if(rubble){slot.rubbleX=rubble.rubbleInk.x;slot.rubbleY=rubble.rubbleInk.y;slot.count=0;}
+      else{
+        const src=inkBatch.visibleInstances[subMesh._id],dst=slot.instances;
+        slot.count=src.length;for(let i=0;i<src.length;i++)dst[i]=src[i];dst.length=src.length;
+        releaseOutlineBatch(scratch);
+      }
+      if(this.cave){
+        const laboratory=activeLaboratoryClip(scene,mesh.material),rect=laboratory?.bounds;
+        slot.labClip=!!laboratory;slot.minX=rect?.minX??0;slot.minZ=rect?.minZ??0;slot.maxX=rect?.maxX??0;slot.maxZ=rect?.maxZ??0;
+      }else slot.labClip=false;
+      return;
+    }
     if(rubble)material.setVector2('inkSingle',rubble.rubbleInk);
     if(this.cave){
       const laboratory=activeLaboratoryClip(scene,mesh.material),rect=laboratory?.bounds;
@@ -262,10 +292,6 @@ export class VillageOutlines {
     this.drawing=true;
     try{
       scene.resetCachedMaterial();
-      // Two-sided trees do not populate Babylon's cached effective winding.
-      // Derive it explicitly so mirrored glTF roots also cull front faces.
-      let orientation=mesh.material._getEffectiveOrientation(mesh);
-      if(mesh._getWorldMatrixDeterminant()<0)orientation=orientation===Constants.MATERIAL_ClockWiseSideOrientation?Constants.MATERIAL_CounterClockWiseSideOrientation:Constants.MATERIAL_ClockWiseSideOrientation;
       material._preBind(undefined,orientation);
       material.bind(mesh.getWorldMatrix(),mesh);
       if(this.cave)bindCaveFogMaterial(scene,material,material._activeEffect??effect);
@@ -278,6 +304,84 @@ export class VillageOutlines {
       depth.cull=state.cull;depth.cullFace=state.cullFace;depth.frontFace=state.frontFace;depth.zOffset=state.zOffset;depth.zOffsetUnits=state.zOffsetUnits;engine.stencilStateComposer.stencilMaterial=stencil;
       if(!rubble)releaseOutlineBatch(scratch);
       scene.resetCachedMaterial();this.drawing=false;
+    }
+  }
+  clearDeferred(){
+    const q=this.deferredQueue;
+    for(let i=0;i<this.deferredCount;i++){const s=q[i];s.mesh=null;s.subMesh=null;s.material=null;s.batchParent=null;for(let k=0;k<s.instances.length;k++)s.instances[k]=undefined;s.instances.length=0;s.count=0;}
+    this.deferredCount=0;
+  }
+  flushDeferred(groupId=0){
+    const count=this.deferredCount;
+    if(!count||this.drawing)return;
+    const scene=this.world.scene,engine=scene.getEngine(),q=this.deferredQueue;
+    let hasGroup=false;
+    for(let i=0;i<count;i++)if(q[i].groupId===groupId&&q[i].mesh!==null){hasGroup=true;break;}
+    if(!hasGroup)return;
+    const scratch=this.batchScratch??=createOutlineBatchScratch();
+    const depthWrite=engine.getDepthWrite(),depth=engine._depthCullingState;
+    const state=this.depthState??={cull:null,cullFace:null,frontFace:null,zOffset:0,zOffsetUnits:0};
+    state.cull=depth.cull;state.cullFace=depth.cullFace;state.frontFace=depth.frontFace;state.zOffset=depth.zOffset;state.zOffsetUnits=depth.zOffsetUnits;
+    const stencil=engine.stencilStateComposer.stencilMaterial;
+    const materials=this.flushMaterials??=[];materials.length=0;
+    for(let i=0;i<count;i++){const s=q[i];if(s.groupId===groupId&&s.mesh!==null&&!materials.includes(s.material))materials.push(s.material);}
+    let drawn=0,binds=0;
+    this.drawing=true;
+    try{
+      scene.resetCachedMaterial();
+      for(let m=0;m<materials.length;m++){
+        const material=materials[m];let bound=false,lastOrientation=-1,effect=null;
+        for(let i=0;i<count;i++){
+          const s=q[i];if(s.groupId!==groupId||s.material!==material||s.mesh===null)continue;
+          const {mesh,subMesh,rubble,batchParent}=s;
+          s.mesh=null;s.subMesh=null;s.material=null;s.batchParent=null;
+          if(mesh.isDisposed?.())continue;
+          if(rubble){(this.rubbleInkScratch??=new Vector2()).set(s.rubbleX,s.rubbleY);material.setVector2('inkSingle',this.rubbleInkScratch);}
+          if(this.cave){
+            material.setFloat('inkLegacyLabClip',s.labClip?1:0);
+            this.laboratoryRect.set(s.minX,s.minZ,s.maxX,s.maxZ);
+            material.setVector4('inkLaboratoryRect',this.laboratoryRect);
+          }
+          if(!bound||s.orientation!==lastOrientation){
+            material._preBind(undefined,s.orientation);
+            lastOrientation=s.orientation;
+          }
+          if(!bound||rubble||this.cave){
+            material.bind(mesh.getWorldMatrix(),mesh);
+            effect=material._activeEffect??material.getEffect();
+            if(this.cave)bindCaveFogMaterial(scene,material,effect);
+            if(!bound)binds++;
+            bound=true;
+          }else{
+            material.bindOnlyWorldMatrix(mesh.getWorldMatrix(),effect);
+          }
+          engine.setDepthWrite(false);
+          const id=s.subId;
+          scratch.renderSelf[id]=rubble;
+          scratch.visibleInstances[id]=rubble?null:s.instances;
+          scratch.batch.parent=batchParent;
+          scratch.batch.renderSelf=scratch.renderSelf;
+          scratch.batch.visibleInstances=scratch.visibleInstances;
+          scratch.id=id;
+          if(rubble)mesh._bind(subMesh,effect,Constants.MATERIAL_TriangleFillMode,false);
+          mesh._processRendering(mesh,subMesh,effect,Constants.MATERIAL_TriangleFillMode,scratch.batch,!rubble);
+          for(let k=0;k<s.instances.length;k++)s.instances[k]=undefined;
+          s.instances.length=0;s.count=0;
+          this.stats.outlineDraws=(this.stats.outlineDraws??0)+1;drawn++;
+        }
+        if(bound)material.unbind();
+      }
+      if(drawn>0){drawMergeCounts.villageBatches++;if(drawn>binds)drawMergeCounts.villageBindsSaved+=drawn-binds;}
+    }finally{
+      materials.length=0;
+      engine.setDepthWrite(depthWrite);
+      depth.cull=state.cull;depth.cullFace=state.cullFace;depth.frontFace=state.frontFace;depth.zOffset=state.zOffset;depth.zOffsetUnits=state.zOffsetUnits;
+      engine.stencilStateComposer.stencilMaterial=stencil;
+      releaseOutlineBatch(scratch);
+      scene.resetCachedMaterial();
+      this.drawing=false;
+      let anyLeft=false;for(let i=0;i<this.deferredCount;i++)if(q[i].mesh!==null){anyLeft=true;break;}
+      if(!anyLeft)this.deferredCount=0;
     }
   }
   updateMaterial(material,fogChanged){
@@ -342,7 +446,13 @@ export class VillageOutlines {
     }
   }
   dispose(){
-    this.world.scene.onBeforeRenderObservable.remove(this.observer);this.batchScratch=null;
+    this.clearDeferred();
+    this.world.scene.onBeforeRenderObservable.remove(this.observer);
+    if(this.afterRenderObserver){this.world.scene.onAfterRenderObservable.remove(this.afterRenderObserver);this.afterRenderObserver=null;}
+    const runners=this.world.scene.metadata?.beforeTransparentRunners;
+    if(runners){const rIdx=runners.indexOf(this.flushRunner);if(rIdx>=0)runners.splice(rIdx,1);}
+    const gStage=this.world.scene._afterRenderingGroupDrawStage,gIdx=gStage.findIndex(step=>step.component===this);if(gIdx>=0)gStage.splice(gIdx,1);
+    this.batchScratch=null;
     const stage=this.world.scene._afterRenderingMeshStage,index=stage.findIndex(step=>step.component===this);if(index>=0)stage.splice(index,1);
     for(const {original,observer}of this.baseObservers)original.onBeforeDrawObservable.remove(observer);
     for(const record of this.rubbleRecords.values())this.removeRubble(record);

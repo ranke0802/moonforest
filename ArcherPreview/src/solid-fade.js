@@ -16,6 +16,8 @@ export function installSolidFade(scene){
   const engine=scene.getEngine();
   const writes=()=>true;
   function depthFirst(){
+    const runners=scene.metadata?.beforeTransparentRunners;
+    if(runners?.length)for(let i=0;i<runners.length;i++)runners[i](this.index);
     const list=this._transparentSubMeshes;let begun=false;
     for(let i=0;i<list.length;i++){
       const part=list.data[i];if(!fadesSolid(part.getMesh(),part.getMaterial()))continue;

@@ -3,6 +3,7 @@ import {Geometry} from '@babylonjs/core/Meshes/geometry.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {SubMesh} from '@babylonjs/core/Meshes/subMesh.js';
 import {fastSwitch} from '../fast-switch.js';
+import {drawMergeCounts,drawMergeOn} from './draw-merge-fast.js';
 import {firstPersonCoverage} from '../first-person-surface.js';
 import {isRuntimeOutline} from '../character-outlines.js';
 import {atOnce} from './in-turn.js';
@@ -52,11 +53,11 @@ function plainInk(mesh){
  return wholeRange(mesh);
 }
 
-function cornersOf(geometry,words){
+function cornersOf(geometry,words,allowUpdatablePosition=false){
  for(const kind of KINDS){
   const v=geometry.getVertexBuffer(kind);
   if(!v){if(kind.endsWith('Extra')){words.push('-');continue;}return null;}
-  if(v.isUpdatable()||v.getIsInstanced()||!v.getData()||!WIDE[v.type])return null;
+  if((v.isUpdatable()&&!(allowUpdatablePosition&&kind==='position'))||v.getIsInstanced()||!v.getData()||!WIDE[v.type])return null;
   words.push(v.getSize());
  }
  return words;
@@ -95,6 +96,8 @@ function groupKeyOf(mesh){
  // Incompatible custom inkMore variants (other than ARM_INK) stay separate via material uniqueId.
  const moreKey=mesh.parent?.metadata?.inkMore?.key??null;
  const matKey=moreKey===null||moreKey==='arm'?material.name:`${material.name}#${material.uniqueId}`;
+ const mouthRest=typeof mesh.metadata?.mouthRest==='function'?mesh.metadata.mouthRest:null;
+ const allowUpPos=drawMergeOn()&&mouthRest!==null&&mouthRest()===true;
  return cornersOf(geometry,[
   skeleton.uniqueId,mesh.numBoneInfluencers>4,matKey,
   material.backFaceCulling,material.cullBackFaces,material.zOffset,material.zOffsetUnits,
@@ -103,7 +106,7 @@ function groupKeyOf(mesh){
   mesh.renderingGroupId,mesh.alphaIndex,
   ...styleKeyOf(mesh),
   ...mesh.computeWorldMatrix(true).m,
- ])?.join()??null;
+ ],allowUpPos)?.join()??null;
 }
 
 function partOf(mesh){
@@ -114,6 +117,7 @@ function partOf(mesh){
   geometry,material,indices:geometry.getIndices(),
   buffers:KINDS.map(k=>geometry._vertexBuffers[k]),
   armBuffer:arm,armOver:mesh.metadata?.armOver??null,
+  mouthRest:typeof mesh.metadata?.mouthRest==='function'?mesh.metadata.mouthRest:null,
  };
 }
 
@@ -260,6 +264,7 @@ export function* packingInk(parts,{hasArm=false}={}){
 class OneInk{
  constructor(parts,packed,primaryMaterial,armOver,scene){
   this.parts=parts;this.scene=scene;this.gone=false;this.asked=-1;this.camera=null;this.activeTier=null;this.first=null;
+  this.hasMouthRest=parts.some(p=>p.mouthRest!==null);
   this.chosenLods=new Array(parts.length);
   this.vertsBefore=packed.vertsBefore;this.vertsAfter=packed.corners;
   const engine=scene.getEngine(),source=parts[0].mesh;
@@ -297,18 +302,21 @@ class OneInk{
   oneInkCounts.vertsBefore+=this.vertsBefore;
   oneInkCounts.vertsAfter+=this.vertsAfter;
   oneInkCounts.tiers+=this.tiers.length;
+  if(this.hasMouthRest)drawMergeCounts.rikaHeadMerged++;
  }
 
  holds(mesh){const {parts}=this;for(let i=0;i<parts.length;i++)if(parts[i].mesh===mesh)return true;return false;}
 
  chooseTier(camera){
   if(this.gone||!on||!camera||camera.isShadowLodCamera)return null;
+  if(this.hasMouthRest&&!drawMergeOn())return null;
   const {parts,tiers}=this,ref=parts[0].mesh;
   if(ref.isDisposed()||!ref.isEnabled()||!ref.isVisible||!(ref.visibility>0))return null;
   const refVis=ref.visibility,refGroup=ref.renderingGroupId,refAlpha=ref.alphaIndex,refLayer=ref.layerMask,refFlash=hitFlashOf(ref);
   const chosenLods=this.chosenLods;
   for(let i=0;i<parts.length;i++){
    const own=parts[i],{mesh}=own;
+   if(own.mouthRest&&!own.mouthRest())return null;
    if(mesh.isDisposed()||!mesh.isEnabled()||!mesh.isVisible||mesh.visibility!==refVis||mesh.renderingGroupId!==refGroup||mesh.alphaIndex!==refAlpha||mesh.layerMask!==refLayer)return null;
    if(mesh.skeleton!==own.skeleton||mesh.numBoneInfluencers!==own.bones||mesh.material!==own.material||!mesh.computeBonesUsingShaders||mesh.morphTargetManager||!sameCorners(own))return null;
    if(i!==0&&(!together(mesh,ref)||hitFlashOf(mesh)!==refFlash||!sameStyle(mesh,ref)))return null;
@@ -357,6 +365,7 @@ class OneInk{
   oneInkCounts.vertsBefore-=this.vertsBefore;
   oneInkCounts.vertsAfter-=this.vertsAfter;
   oneInkCounts.tiers-=this.tiers.length;
+  if(this.hasMouthRest)drawMergeCounts.rikaHeadMerged--;
   for(const {mesh} of this.parts)if(mesh.metadata?.oneInk===this)delete mesh.metadata.oneInk;
   this.parts.length=0;this.first=null;this.activeTier=null;this.camera=null;
   for(const {mesh} of this.tiers)if(!mesh.isDisposed())mesh.dispose(true,false);
