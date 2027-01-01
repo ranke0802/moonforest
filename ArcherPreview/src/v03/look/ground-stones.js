@@ -83,11 +83,11 @@ export function createStones({scene,engine,camera,map,touch,light,art,site,tone,
   const layFast=groundLayOn();
   if(wasLay!==layFast){wasLay=layFast;changed=true;prevCount.fill(-1);}
   const eye=camera.globalPosition,m=camera.getViewMatrix().m,k=Math.tan(camera.fov/2),fx=-m[2],fy=-m[6],fz=-m[10];
-  const maxMove=layFast?.45:.30,minDot=layFast?.9981:.9998;
+  const maxMove=layFast?.85:.30,minDot=layFast?.99619:.9998;
   if(!changed&&Math.abs(eye.x-last[0])+Math.abs(eye.y-last[1])+Math.abs(eye.z-last[2])<maxMove&&fx*last[3]+fy*last[4]+fz*last[5]>minDot&&Math.abs(k-last[6])<.004){if(layFast)groundLayStats.stoneSkips++;return;}
   if(layFast)groundLayStats.stoneRuns++;
   memory.cut=!(Math.abs(eye.x-last[0])+Math.abs(eye.y-last[1])+Math.abs(eye.z-last[2])<4);last[0]=eye.x;last[1]=eye.y;last[2]=eye.z;last[3]=fx;last[4]=fy;last[5]=fz;last[6]=k;changed=false;
-  const pad=layFast?1.09:1.03;
+  const pad=layFast?1.18:1.03;
   pickStones(stones,levels,out,eye.x,eye.y,eye.z,fx,fy,fz,m[0],m[4],m[8],m[1],m[5],m[9],k*pad,k*pad*engine.getAspectRatio(camera),fine,memory);
   for(let i=0;i<parts.length;i++){
    const n=out.count[i],mesh=parts[i];mesh.thinInstanceCount=n;mesh.setEnabled(n>0);

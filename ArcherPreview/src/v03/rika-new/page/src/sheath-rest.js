@@ -48,7 +48,8 @@ export function createSheathRest({rig,meshes,scale=()=>1,spec=REST}){
   for(const {i,kind} of cells.values()){const r=[];for(let k=0;k<4;k++){const g=w[i*4+k];if(g>.01){const b=sk.bones[j[i*4+k]],nm=names[j[i*4+k]];if(!bone.has(nm)){bone.set(nm,bones.length);bones.push({node:b.getTransformNode?.()??rig.joint(nm)?.node,inv:b.getAbsoluteInverseBindMatrix().clone(),M:new Matrix()});}r.push(bone.get(nm),g);}}P.push({x:p[i*3],y:p[i*3+1],z:p[i*3+2],kind,r});}}
  const N=P.length,px=new Float64Array(N*3),pk=new Uint8Array(N),from=new Uint32Array(N+1),bi=[],bw=[];P.forEach((o,i)=>{px[i*3]=o.x;px[i*3+1]=o.y;px[i*3+2]=o.z;pk[i]=o.kind;let s=0;for(let k=1;k<o.r.length;k+=2)s+=o.r[k];for(let k=0;k<o.r.length;k+=2){bi.push(o.r[k]);bw.push(o.r[k+1]/s);}from[i+1]=bi.length;});
  // ---- what it asks for, along its length: the greatest need in each step of 1.5 cm, and where
- const LONG=spec.hull.at(-1)[0],B0=-.32,STEP=.015,NB=Math.ceil((LONG-B0)/STEP)+1,N2=NB*2,need=new Float64Array(N2),where=new Float64Array(N2),side=new Float64Array(N2),was=new Float64Array(N2);
+ const LONG=spec.hull.at(-1)[0],B0=-.32,STEP=.015,NB=Math.ceil((LONG-B0)/STEP)+1,N2=NB*2,need=new Float64Array(N2),where=new Float64Array(N2),side=new Float64Array(N2),was=new Float64Array(N2),activeBins=new Int16Array(N2);
+ const ELL_N=128,ELL_LUT=new Float64Array(ELL_N+1);for(let i=0;i<=ELL_N;i++){const t=i/ELL_N;ELL_LUT[i]=i===ELL_N?0:Math.pow(1-Math.pow(t,2.6),.3846);}
  const half=[0,0],hull=s=>{const H=spec.hull;let i=1;while(i<H.length-1&&H[i][0]<s)i++;const a=H[i-1],b=H[i],t=clamp((s-a[0])/(b[0]-a[0]),0,1);half[0]=a[1]+(b[1]-a[1])*t;half[1]=a[2]+(b[2]-a[2])*t;return half;};
  // t: metres out at the mouth; y: radians, the point out; r: radians about its own length, its lower edge out; s: radians steeper; and how fast. fix: what a guard moves its mouth by
  const st={t:0,y:0,s:0,r:0,vt:0,vy:0,vs:0,vr:0},done={t:0,y:0,s:0,r:0,x:0,l:0},low=V(),base={p:V(),q:Q(),on:false},v={p:V(),v:V(),a:V(),on:false};let first=true,on=true,live=false,deepest=0,held=false,pressed=0;const next={t:0,y:0,s:0,r:0,x:0,l:0},same=(a,b)=>{for(const k in next)a[k]=b[k];};
@@ -95,7 +96,7 @@ export function createSheathRest({rig,meshes,scale=()=>1,spec=REST}){
   for(let i=0;i<N;i++){const o=i*3,X0=px[o],Y0=px[o+1],Z0=px[o+2];let x=0,y=0,z=0;for(let f=from[i];f<from[i+1];f++){const M=bones[bi[f]].M.m,w=bw[f];x+=w*(X0*M[0]+Y0*M[4]+Z0*M[8]+M[12]);y+=w*(X0*M[1]+Y0*M[5]+Z0*M[9]+M[13]);z+=w*(X0*M[2]+Y0*M[6]+Z0*M[10]+M[14]);}
    x-=ox;y-=oy;z-=oz;const s=-(x*y0+y*y1+z*y2)*i3;if(s<B0||s>LONG)continue;const us=(x*x0+y*x1+z*x2)*i3,u=us<0?-us:us;if(room>0&&us>.010&&us<spec.hold.wide&&s>spec.hold.from&&s<spec.hold.to){const w=(x*z0+y*z1+z*z2)*i3,r=room+spec.air[pk[i]]-w;if(w>-.10&&w<.16){const g=Math.floor((s-B0)/STEP)*2+1;if(r>need[g]){need[g]=r;where[g]=s;side[g]=us;}}}let hw,ht;
    if(s>=0||!sheathed&&s>-.014){hull(s<0?0:s);hw=half[0];ht=half[1];}else{if(!sheathed)continue;let h=null;for(const r of spec.hilt)if(s>=r[0]&&s<r[1])h=r;if(!h)continue;hw=h[2];ht=h[3];}
-   if(u>hw+spec.edge)continue;const w=(x*z0+y*z1+z*z2)*i3;if(w<-.16||w>.16)continue;let d;if(u<hw){const t=u/hw;d=ht*Math.pow(1-Math.pow(t,2.6),.3846);}else{const t=(u-hw)/spec.edge;d=-.045*t*t;}
+   if(u>hw+spec.edge)continue;const w=(x*z0+y*z1+z*z2)*i3;if(w<-.16||w>.16)continue;let d;if(u<hw){const f=(u/hw)*ELL_N,idx=f|0;d=ht*(ELL_LUT[idx]+(ELL_LUT[idx+1]-ELL_LUT[idx])*(f-idx));}else{const t=(u-hw)/spec.edge;d=-.045*t*t;}
    const r=d+spec.air[pk[i]]-w,g=Math.floor((s-B0)/STEP)*2+(us>0?1:0);if(r>need[g]){need[g]=r;where[g]=s;side[g]=us>hw?hw:us<-hw?-hw:us;}}}
  return {state:st,places:N,done,need,where,side,B0,STEP,get deepest(){return deepest;},get turn(){return st.y;},get on(){return on;},set on(k){on=k;if(!k)this.rest();},
   // as soon as the game has set it: where it hung in the picture before, from there on
@@ -121,10 +122,11 @@ export function createSheathRest({rig,meshes,scale=()=>1,spec=REST}){
    held=!!s.inSheath;lay(n,o,k);n.computeWorldMatrix(true);was.set(need);ask(n.getWorldMatrix().m,size,!!s.inSheath,spec.hold.room*palm);
    if(held){let mx=-9;const g0=Math.ceil(-B0/STEP)*2;for(let g=g0-2;g<g0+10;g++)if(need[g]>mx)mx=need[g];mx=Math.max(mx,.012)+spec.guard;for(let g=0;g<g0-1;g++)if(need[g]>mx)need[g]=mx;}
    const wt=2*Math.PI*spec.hertz[0],wy=2*Math.PI*spec.hertz[1],wr=2*Math.PI*spec.hertz[2],J=spec.inertia[0],R1=spec.inertia[1],M=spec.most,dm=spec.damping,pl=spec.pull,rounds=first?90:steps,hh=first?1/120:h;
+   let nAct=0;for(let g=0;g<N2;g++)if(need[g]>=-1)activeBins[nAct++]=g;
    for(let i=0;i<rounds;i++){const f=first?1:(i+1)/steps,t0=st.t,y0=st.y,r0=st.r;st.vt+=(wt*wt*(pl[0]-st.t)-2*dm[0]*wt*st.vt)*hh;st.vy+=(wy*wy*(pl[1]-st.y)-2*dm[1]*wy*st.vy)*hh;st.vr+=(wr*wr*(pl[2]-st.r)-2*dm[2]*wr*st.vr)*hh;st.t+=st.vt*hh;st.y+=st.vy*hh;st.r+=st.vr*hh;
-    for(let n1=0;n1<6;n1++){let any=false;for(let g=0;g<N2;g++){let R=need[g];if(R<-1)continue;const R0=was[g];if(R0>-1&&f<1)R=R0+(R-R0)*f;const x=where[g],u=side[g],C=R-st.t-st.y*x-st.r*u;if(C>0){any=true;const l=C/(1+J*x*x+R1*u*u);st.t+=l;st.y+=l*J*x;st.r+=l*R1*u;}}if(!any)break;}
+    for(let n1=0;n1<6&&nAct>0;n1++){let any=false;for(let a1=0;a1<nAct;a1++){const g=activeBins[a1];let R=need[g];const R0=was[g];if(R0>-1&&f<1)R=R0+(R-R0)*f;const x=where[g],u=side[g],C=R-st.t-st.y*x-st.r*u;if(C>0){any=true;const l=C/(1+J*x*x+R1*u*u);st.t+=l;st.y+=l*J*x;st.r+=l*R1*u;}}if(!any)break;}
     st.t=clamp(st.t,M[0],M[1]);st.y=clamp(st.y,M[2],M[3]);st.r=clamp(st.r,M[4],M[5]);if(hh>0){st.vt=clamp((st.t-t0)/hh,-1.4,1.4);st.vy=clamp((st.y-y0)/hh,-4,4);st.vr=clamp((st.r-r0)/hh,-6,6);}}
-   {const to=spec.press*smooth(.004,.024,st.t);pressed=first?to:pressed+(to-pressed)*(1-Math.exp(-dt/spec.yields));}if(first){st.vt=st.vy=st.vr=0;}deepest=0;for(let g=0;g<N2;g++)if(need[g]>-1)deepest=Math.max(deepest,need[g]-st.t-st.y*where[g]-st.r*side[g]);
+   {const to=spec.press*smooth(.004,.024,st.t);pressed=first?to:pressed+(to-pressed)*(1-Math.exp(-dt/spec.yields));}if(first){st.vt=st.vy=st.vr=0;}deepest=0;for(let a1=0;a1<nAct;a1++){const g=activeBins[a1];if(need[g]>-1)deepest=Math.max(deepest,need[g]-st.t-st.y*where[g]-st.r*side[g]);}
    lift(n,o,k);next.t=st.t;next.y=st.y;next.s=st.s;next.r=st.r;next.x=o.x;next.l=o.l;
    const put=next;lay(n,put,k);n.computeWorldMatrix(true);
    // its point stays off the ground

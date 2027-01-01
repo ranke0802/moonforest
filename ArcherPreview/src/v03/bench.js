@@ -68,6 +68,14 @@ export function createBench({doc,getWorld,info=()=>({}),travel=null,isReady=()=>
   wrap(scene,'_evaluateActiveMeshes','eval');
   wrap(scene,'_renderForCamera','drawAndPost');
   wrap(scene.onAfterRenderObservable,'notifyObservers','afterObs');
+  // Per-observer timing inside onBeforeRenderObservable (only active during ?bench phase, restored cleanly in finally).
+  const obsList=[...(scene.onBeforeRenderObservable.observers??[])];
+  const obsAcc=obsList.map((o,idx)=>({idx,tag:String(o.callback).replace(/\s+/g,' ').slice(0,72),ms:0,max:0,n:0}));
+  for(let i=0;i<obsList.length;i++){
+   const obs=obsList[i],orig=obs.callback,row=obsAcc[i];
+   obs.callback=function(...a){const s=performance.now();const r=orig.apply(this,a);const d=performance.now()-s;row.ms+=d;row.n++;if(d>row.max)row.max=d;return r;};
+   hooks.push(()=>{obs.callback=orig;});
+  }
   let last=performance.now(),elapsed=0;
   const observer=scene.onAfterRenderObservable.add(()=>{
    const now=performance.now(),dt=now-last;last=now;elapsed+=dt;intervals.push(dt);each?.(dt,elapsed);
@@ -82,7 +90,9 @@ export function createBench({doc,getWorld,info=()=>({}),travel=null,isReady=()=>
    inst.dispose();
   }
   intervals.shift();
-  return {...summarize(intervals),cpuMedian:Object.fromEntries(Object.entries(cpu).map(([k,v])=>[k,median(v)])),cpuP95:{sceneMs:pct(cpu.sceneMs,.95)}};
+  const fc=Math.max(1,intervals.length);
+  const beforeObsTop=obsAcc.filter(o=>o.ms>0).map(o=>({idx:o.idx,avgMs:+(o.ms/fc).toFixed(2),maxMs:+o.max.toFixed(1),tag:o.tag})).sort((a,b)=>b.avgMs-a.avgMs).slice(0,6);
+  return {...summarize(intervals),cpuMedian:Object.fromEntries(Object.entries(cpu).map(([k,v])=>[k,median(v)])),cpuP95:{sceneMs:pct(cpu.sceneMs,.95)},beforeObsTop};
  }
  function sceneCounts(scene){
   let enabled=0;for(const mesh of scene.meshes)if(mesh.isEnabled()&&mesh.isVisible&&mesh.getTotalVertices())enabled++;

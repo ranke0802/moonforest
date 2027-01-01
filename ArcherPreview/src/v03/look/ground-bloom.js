@@ -26,7 +26,7 @@ import {groundLayOn,groundLayStats} from './ground-lay-fast.js';
 let tufts=true;followFast('tufts',value=>{tufts=value;});   // (the switch itself: ground-grass.js)
 export const BLOOM=Object.freeze({touch:Object.freeze({from:Object.freeze([7,17]),end:62,room:Object.freeze([2,4,14])}),desk:Object.freeze({from:Object.freeze([9,22]),end:76,room:Object.freeze([3,8,22])})});
 // stems in a piece of each of the three; beds asked in one picture; every stem of a bed
-const PIECES=[8,16,64],AT_ONCE=10,ALL=2**STEMS-1,ALL_STRIPS=7,clip=new Matrix();
+const PIECES=[8,16,64],AT_ONCE=64,ALL=2**STEMS-1,ALL_STRIPS=7,clip=new Matrix();
 const vertexSource=light=>`precision highp float;precision highp int;precision highp sampler2D;
 in float aId;in vec4 aPart;in float aFrom;
 uniform mat4 viewProjection;uniform vec4 lgSite;uniform vec4 lgFrom;uniform vec4 lgOn;uniform vec4 lgHoldAt;uniform vec4 lgThin;uniform vec4 lgHero;uniform vec4 lgWind;uniform vec4 lgPatch;uniform vec4 lgSeason_;uniform float lgGlow;uniform float lgFar_;uniform int lgClearings;uniform vec4 lgClear[${CLEARINGS}];uniform vec4 lgRamp[${RAMP_COUNT}];
@@ -66,17 +66,22 @@ export function createBloom({scene,engine,camera,touch,light,sun,options,season,
  }
  const reach=Math.ceil(end/BED)+1,squares=[];for(let a=-reach;a<=reach;a++)for(let b=-reach;b<=reach;b++)if(Math.hypot(a,b)*BED<end+BED)squares.push([a,b]);squares.sort((p,q)=>Math.hypot(...p)-Math.hypot(...q));
  const order=new Int16Array(squares.length*2);squares.forEach(([a,b],i)=>{order[i*2]=a;order[i*2+1]=b;});
- let ready=false,gone=false,last=[NaN,0,0,0,0,0,0],stamp=-1,was=null,wasLay=null;
+ let ready=false,gone=false,last=[NaN,0,0,0,0,0,0],stamp=-1,was=null,wasLay=null,waitCooldown=0;
  const waiting=(async()=>{for(const part of parts){part.mesh.thinInstanceCount=1;await material.forceCompilationAsync(part.mesh,{useInstances:true}).catch(()=>{});part.mesh.thinInstanceCount=0;}ready=!gone;})();
  function lay(){
   const layFast=groundLayOn();
   const eye=camera.globalPosition,m=camera.getViewMatrix().m,fx=-m[2],fy=-m[6],fz=-m[10],k=Math.tan(camera.fov/2),view=k*engine.getAspectRatio(camera);
-  strips.step();if(was!==tufts||wasLay!==layFast){was=tufts;wasLay=layFast;last[0]=NaN;}
-  const maxMove=layFast?.42:.26,minDot=layFast?.9979:.9998;
-  if(Math.abs(eye.x-last[0])+Math.abs(eye.y-last[1])+Math.abs(eye.z-last[2])<maxMove&&fx*last[3]+fy*last[4]+fz*last[5]>minDot&&Math.abs(k-last[6])<.004){if(layFast)groundLayStats.bloomSkips++;return;}
+  strips.step();if(was!==tufts||wasLay!==layFast){was=tufts;wasLay=layFast;last[0]=NaN;waitCooldown=0;}
+  const widePad=layFast&&!strips.cut;
+  const maxMove=widePad?.95:layFast?.42:.26,minDot=widePad?.99619:layFast?.9979:.9998;
+  const moved=!(Math.abs(eye.x-last[0])+Math.abs(eye.y-last[1])+Math.abs(eye.z-last[2])<maxMove&&fx*last[3]+fy*last[4]+fz*last[5]>minDot&&Math.abs(k-last[6])<.004);
+  if(!moved){
+   if(!waitCooldown){if(layFast)groundLayStats.bloomSkips++;return;}
+   if(--waitCooldown>0){if(layFast)groundLayStats.bloomSkips++;return;}
+  }
   if(layFast)groundLayStats.bloomRuns++;
   last[0]=eye.x;last[1]=eye.y;last[2]=eye.z;last[3]=fx;last[4]=fy;last[5]=fz;last[6]=k;thin.w=2*k/engine.getRenderHeight();
-  const cx=Math.floor((eye.x+site.half)/BED),cz=Math.floor((eye.z+site.half)/BED),sideNorm=Math.sqrt(1+view*view),topNorm=Math.sqrt(1+k*k),sideRoom=1.9*sideNorm,topRoom=2.1*topNorm,sideSlope=layFast?view+.072*sideNorm:view,topSlope=layFast?k+.072*topNorm:k,hold=site.hold,rowOf=hold.n,drawn=law?Math.min(1,law.knees[1]/law.whole):1,last_=end*(.45+.55*drawn),maxD2=(last_+1.41)*(last_+1.41),cut=strips.cut;for(const l of lists.lists)l.n=0;material.setFloat('lgFar_',last_);left=AT_ONCE;waits=false;
+  const cx=Math.floor((eye.x+site.half)/BED),cz=Math.floor((eye.z+site.half)/BED),sideNorm=Math.sqrt(1+view*view),topNorm=Math.sqrt(1+k*k),sideRoom=(widePad?2.85:1.9)*sideNorm,topRoom=(widePad?3.05:2.1)*topNorm,sideSlope=widePad?view+.102*sideNorm:layFast?view+.072*sideNorm:view,topSlope=widePad?k+.102*topNorm:layFast?k+.072*topNorm:k,hold=site.hold,rowOf=hold.n,drawn=law?Math.min(1,law.knees[1]/law.whole):1,last_=end*(.45+.55*drawn),maxD2=(last_+(widePad?2.38:1.41))*(last_+(widePad?2.38:1.41)),cut=strips.cut;for(const l of lists.lists)l.n=0;material.setFloat('lgFar_',last_);left=AT_ONCE;waits=false;
   for(let i=0;i<4;i++)if(shares[i]!==share[i]){shares.set(share);stand.fill(-1);break;}if(cut)sides(camera.getViewMatrix().multiplyToRef(camera.getProjectionMatrix(),clip).m,cut);
   for(let i=0;i<order.length;i+=2){
    const c=cx+order[i],r=cz+order[i+1];if(c<0||r<0||c>=wide||r>=wide)continue;const id=(r*wide+c)*4;if(!(table[id]|table[id+1]|table[id+2]|table[id+3]))continue;
@@ -89,7 +94,8 @@ export function createBloom({scene,engine,camera,touch,light,sun,options,season,
     for(let i=0;bits!==0&&into.n<into.room;i++,bits>>>=1)if(bits&1){into.side[into.n]=strip_;into.numbers[into.at+into.n++]=word|i<<18;}
    }
   }
-  for(let i=0;i<parts.length;i++){lists.lists[i].close(cut);parts[i].send(list);}if(waits)last[0]=NaN;
+  for(let i=0;i<parts.length;i++){lists.lists[i].close(cut);parts[i].send(list);}
+  waitCooldown=waits?(widePad?4:1):0;
  }
  return {
   waiting,parts,material,get ready(){return ready;},get calm(){return !ready||to===null&&stamp===options.stamp();},

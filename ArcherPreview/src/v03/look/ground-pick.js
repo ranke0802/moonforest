@@ -27,7 +27,7 @@ export const turnOf=(c,r)=>{let h=Math.imul(c,374761393)^Math.imul(r,668265263);
 export function blocksAround(end){const wide=TILE_SIZE*4,reach=ceil(end/wide)+1,near=[];for(let a=-reach;a<=reach;a++)for(let b=-reach;b<=reach;b++)if(Math.hypot(a,b)*wide<end+wide*1.5)near.push([a,b]);near.sort((p,q)=>Math.hypot(...p)-Math.hypot(...q));const order=new Int16Array(near.length*2);near.forEach(([a,b],i)=>{order[i*2]=a;order[i*2+1]=b;});return order;}
 
 // What the lens sees, in one list of numbers (nothing new is made while one plays): a,b,c,d of its four sides (metres, inside positive), from 16 on those of the two borders between strips. mask: in which strips the thing lies that was asked last.
-const P=new Float64Array(24),SLOTS=640,AT_ONCE=14,ALL=7;let mask=ALL,cuts=0;
+const P=new Float64Array(24),SLOTS=640,AT_ONCE=48,ALL=7;let mask=ALL,cuts=0,padMove=.46,padAng=.0465;
 export function sides(m,cut){
  for(let i=0;i<4;i++){const k=i>>1,s=i&1?-1:1,a=m[3]+s*m[k],b=m[7]+s*m[4+k],c=m[11]+s*m[8+k],l=1/(sqrt(a*a+b*b+c*c)||1);P[i*4]=a*l;P[i*4+1]=b*l;P[i*4+2]=c*l;P[i*4+3]=(m[15]+s*m[12+k])*l;}
  for(let i=1;i<cut;i++){const w=2*i/cut-1,o=12+i*4,a=m[0]-w*m[3],b=m[4]-w*m[7],c=m[8]-w*m[11],l=1/(sqrt(a*a+b*b+c*c)||1);P[o]=a*l;P[o+1]=b*l;P[o+2]=c*l;P[o+3]=(m[12]-w*m[15])*l;}
@@ -39,7 +39,7 @@ export function sides(m,cut){
 export const BOX=new Float64Array(8);
 export function box(x,y,z,wide,high,off,leanX=0,leanZ=0){BOX[0]=x;BOX[1]=y;BOX[2]=z;BOX[3]=wide;BOX[4]=high;BOX[5]=off;BOX[6]=leanX;BOX[7]=leanZ;}
 export function seen(){
- const x=BOX[0],y=BOX[1],z=BOX[2],wide=BOX[3],high=BOX[4],leanX=BOX[6],leanZ=BOX[7],more=.46+BOX[5]*.0465;let all=2;for(let i=0;i<16;i+=4){const b=P[i+1],r=(abs(P[i]+b*leanX)+abs(P[i+2]+b*leanZ))*wide+abs(b)*high+more,d=P[i]*x+b*y+P[i+2]*z+P[i+3];if(d<-r)return 0;if(d<r)all=1;}
+ const x=BOX[0],y=BOX[1],z=BOX[2],wide=BOX[3],high=BOX[4],leanX=BOX[6],leanZ=BOX[7],more=padMove+BOX[5]*padAng;let all=2;for(let i=0;i<16;i+=4){const b=P[i+1],r=(abs(P[i]+b*leanX)+abs(P[i+2]+b*leanZ))*wide+abs(b)*high+more,d=P[i]*x+b*y+P[i+2]*z+P[i+3];if(d<-r)return 0;if(d<r)all=1;}
  if(cuts){
   const r=(abs(P[16]+P[17]*leanX)+abs(P[18]+P[17]*leanZ))*wide+abs(P[17])*high+more,a=P[16]*x+P[17]*y+P[18]*z+P[19];
   if(cuts===2)mask=(a<r?1:0)|(a>-r?2:0);else{const q=(abs(P[20]+P[21]*leanX)+abs(P[22]+P[21]*leanZ))*wide+abs(P[21])*high+more,b=P[20]*x+P[21]*y+P[22]*z+P[23];mask=((a<r?1:0)|(a>-r&&b<q?2:0)|(b>-q?4:0))||ALL;}
@@ -75,9 +75,11 @@ export function createPicker({table,tile,site,noise,from=[0,0],rooms}){
  const picker={...own_,order,parts,places,/** some squares still wait to be asked what grows on them: come again with the next picture */
   get waits(){return waits;},get asked(){return asked;},
   /** m: the picture's sixteen numbers (world to clip, Babylon's order); eye; law: {count, full, even, end, knees, near}; cold: how much winter has taken (0..1); cut: strips; grows: whether what grows may be asked (the surface's noise is drawn in full). */
-  pick(m,eye,law,{cold=0,cut=0,grows=true,wholeSquares=false}={}){
+  pick(m,eye,law,{cold=0,cut=0,grows=true,wholeSquares=false,pad=false}={}){
+   padMove=pad?1.08:.46;padAng=pad?.098:.0465;
+   const dPad=pad?.96:.44,gPad=pad?.48:.22,endExtra=pad?.96:0;
    for(const l of lists)l.n=0;sides(m,cut);left=AT_ONCE;waits=false;full=law.full;even=law.even;evens=(full/even)**2*even*sqrt(even);
-   const [tall,middle,one]=lists,[L0,L1,L2]=table.levels,n=table.n,use=growth!==null&&grows&&!wholeSquares,ex=eye.x,ey=eye.z,x0=from[0]-half,z0=from[1]-half,{end,knees,near,around}=law,stands=law.count,less=1-.36*cold,bx=floor((ex-x0)/(TILE_SIZE*4)),bz=floor((ey-z0)/(TILE_SIZE*4)),near2=full*full,end2L2=(end+5.7)*(end+5.7),end2L1=(end+2.83)*(end+2.83);
+   const [tall,middle,one]=lists,[L0,L1,L2]=table.levels,n=table.n,use=growth!==null&&grows&&!wholeSquares,ex=eye.x,ey=eye.z,x0=from[0]-half,z0=from[1]-half,{end,knees,near,around}=law,stands=law.count,less=1-.36*cold,bx=floor((ex-x0)/(TILE_SIZE*4)),bz=floor((ey-z0)/(TILE_SIZE*4)),near2=full*full,end2L2=(end+5.7+endExtra)*(end+5.7+endExtra),end2L1=(end+2.83+endExtra)*(end+2.83+endExtra);
    for(let i=0;i<around.length;i+=2){
     const cb=bx+around[i],rb=bz+around[i+1];if(cb<0||rb<0||cb>=L2.n||rb>=L2.n)continue;const block=rb*L2.n+cb;if(L2.grow[block]<16)continue;
     const mx=(cb+.5)*TILE_SIZE*4+x0-ex,mz=(rb+.5)*TILE_SIZE*4+z0-ey,far2_=mx*mx+mz*mz;if(far2_>end2L2)continue;const far=sqrt(far2_);box(mx+ex,L2.high[block]+.35,mz+ey,4.6,L2.rise[block]+.5,far);const inside=seen();if(inside===0)continue;
@@ -86,7 +88,7 @@ export function createPicker({table,tile,site,noise,from=[0,0],rooms}){
      // Four squares together where none of them is near.
      if(h-2.83>=near){
       if(inside===1||cuts!==0){box(hx+ex,L1.high[four]+.35,hz+ey,2.6,L1.rise[four]+.5,h);if(seen()===0)continue;}
-      let all=min(stands,ceil(count*less*min(1,told(max(0,nearest(hx,hz)-.44)))-.49));
+      let all=min(stands,ceil(count*less*min(1,told(max(0,nearest(hx,hz)-dPad)))-.49));
       if(wholeSquares){const w=h-2.83<law.blocks[1]?2:4,q=w===2?h-2.83:far-5.66;all=min(stands,64/(w*w)*ceil(min(count,ceil(count*min(1,told(max(0,q)))))*w*w/64));}
       putRanks(one,c4*2|r4*2<<8,all);continue;
      }
@@ -94,9 +96,9 @@ export function createPicker({table,tile,site,noise,from=[0,0],rooms}){
       const c=c4*2+(p&1),r=r4*2+(p>>1),id=r*n+c;if(L0.grow[id]<16)continue;const x=(c+.5)*TILE_SIZE+x0,z=(r+.5)*TILE_SIZE+z0,dx=x-ex,dz=z-ey,d=sqrt(dx*dx+dz*dz),away=max(0,d-1.415),y=L0.high[id],odd=L0.off[id],leanX=L0.lean[id*2],leanZ=L0.lean[id*2+1];
       let whole=2;if(inside!==2||cuts!==0){box(x,y+.3,z,1.5,odd+.42,d,leanX,leanZ);whole=seen();if(whole===0)continue;}
       // (half of the way the lens may still go is taken off: until 30 December the list stood for half as long, and how late a blade changes its shape stays what it was)
-      const grade=away-.22>=knees[1]?2:away-.22>=knees[0]?1:0,q=(turnOf(c,r)*(many+wide)+many)*2,at=use?grown(c,r):-1,ground=(c|r<<8|BY_TUSSOCK)>>>0,high_=grade===2?one:grade===1?middle:tall,low_=grade===0?middle:one,all_=wholeSquares&&grade===2?min(1,told(away)):1;
+      const grade=away-gPad>=knees[1]?2:away-gPad>=knees[0]?1:0,q=(turnOf(c,r)*(many+wide)+many)*2,at=use?grown(c,r):-1,ground=(c|r<<8|BY_TUSSOCK)>>>0,high_=grade===2?one:grade===1?middle:tall,low_=grade===0?middle:one,all_=wholeSquares&&grade===2?min(1,told(away)):1;
       for(let k=0,j=0;k<wide;k++,j+=3){
-       const ox=turned[q+k*2]+dx,oz=turned[q+k*2+1]+dz,reach=size[j],off=sqrt(ox*ox+oz*oz),h=off-reach-.44,far2=h>0?h*h+1.96:1.96;let much=wholeSquares?all_:far2<=near2?1:near2/far2,high=size[j+1];
+       const ox=turned[q+k*2]+dx,oz=turned[q+k*2+1]+dz,reach=size[j],off=sqrt(ox*ox+oz*oz),h=off-reach-dPad,far2=h>0?h*h+1.96:1.96;let much=wholeSquares?all_:far2<=near2?1:near2/far2,high=size[j+1];
        if(at>=0){much*=kept[at+own[j]]*less;if(k<wide-1)high=size[j+2]*kept[at+own[j]+1];}
        const have=upTo[k*(count+1)+min(stands,much*count+.51|0)];if(have===0)continue;
        if(whole===1&&!wholeSquares){BOX[0]=ox+ex;BOX[1]=y+(ox-dx)*leanX+(oz-dz)*leanZ+high*.5;BOX[2]=oz+ey;BOX[3]=reach+high*.85;BOX[4]=high*.5+odd;BOX[5]=off;BOX[6]=leanX;BOX[7]=leanZ;if(seen()===0)continue;}

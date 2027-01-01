@@ -55,18 +55,28 @@ export function readRig(asset){
 const V=new Vector3(),Q=new Quaternion();
 const GRIP=Object.freeze([[.85,0,.32],[.88,.12,.30]]);
 // Model-space rotation and position of every joint from the nodes' current local pose (inlined scalar math, zero allocations).
+// Tracks per-joint local pose snapshots so repeated readPose() calls within a frame (e.g. kit.read() 25x/frame during run)
+// only recompute modified joints and their descendants — bit-identical to full traversal.
 export function readPose(rig){
  const joints=rig.joints,n=joints.length;
- for(let i=0;i<n;i++){
-  const joint=joints[i],pi=joint.parent,local=joint.node.rotationQuaternion,jq=joint.q,jp=joint.p,np=joint.node.position;
-  if(pi<0){jq.x=local.x;jq.y=local.y;jq.z=local.z;jq.w=local.w;jp.x=np.x;jp.y=np.y;jp.z=np.z;continue;}
+ let snap=rig._poseSnap,dirty=rig._poseDirty;
+ const full=!snap||snap.length!==n*7;
+ if(full){snap=rig._poseSnap=new Float64Array(n*7);dirty=rig._poseDirty=new Uint8Array(n);}
+ for(let i=0,o=0;i<n;i++,o+=7){
+  const joint=joints[i],pi=joint.parent,local=joint.node.rotationQuaternion,np=joint.node.position;
+  const lx=local.x,ly=local.y,lz=local.z,lw=local.w,nx=np.x,ny=np.y,nz=np.z;
+  const changed=full||(pi>=0&&dirty[pi]===1)||snap[o]!==lx||snap[o+1]!==ly||snap[o+2]!==lz||snap[o+3]!==lw||snap[o+4]!==nx||snap[o+5]!==ny||snap[o+6]!==nz;
+  if(!changed){dirty[i]=0;continue;}
+  dirty[i]=1;snap[o]=lx;snap[o+1]=ly;snap[o+2]=lz;snap[o+3]=lw;snap[o+4]=nx;snap[o+5]=ny;snap[o+6]=nz;
+  const jq=joint.q,jp=joint.p;
+  if(pi<0){jq.x=lx;jq.y=ly;jq.z=lz;jq.w=lw;jp.x=nx;jp.y=ny;jp.z=nz;continue;}
   const parent=joints[pi],pq=parent.q,pp=parent.p;
-  const px=pq.x,py=pq.y,pz=pq.z,pw=pq.w,lx=local.x,ly=local.y,lz=local.z,lw=local.w;
+  const px=pq.x,py=pq.y,pz=pq.z,pw=pq.w;
   jq.x=px*lw+pw*lx+py*lz-pz*ly;
   jq.y=py*lw+pw*ly+pz*lx-px*lz;
   jq.z=pz*lw+pw*lz+px*ly-py*lx;
   jq.w=pw*lw-px*lx-py*ly-pz*lz;
-  const ab=joint.above,vx=np.x*ab,vy=np.y*ab,vz=np.z*ab;
+  const ab=joint.above,vx=nx*ab,vy=ny*ab,vz=nz*ab;
   const tx=2*(py*vz-pz*vy),ty=2*(pz*vx-px*vz),tz=2*(px*vy-py*vx);
   jp.x=pp.x+vx+pw*tx+(py*tz-pz*ty);
   jp.y=pp.y+vy+pw*ty+(pz*tx-px*tz);
@@ -75,6 +85,7 @@ export function readPose(rig){
 }
 // Rotations-only traversal over a pre-sorted topological subset of joint indices (exact .q without touching unused bones).
 export function readPoseRotations(rig,indices){
+ rig._poseSnap=null;
  const joints=rig.joints;
  for(let k=0,n=indices.length;k<n;k++){
   const joint=joints[indices[k]],pi=joint.parent,local=joint.node.rotationQuaternion,jq=joint.q;
@@ -88,6 +99,7 @@ export function readPoseRotations(rig,indices){
 }
 // Full (.q + .p) traversal over a pre-sorted topological subset of joint indices.
 export function readPoseSubset(rig,indices){
+ rig._poseSnap=null;
  const joints=rig.joints;
  for(let k=0,n=indices.length;k<n;k++){
   const joint=joints[indices[k]],pi=joint.parent,local=joint.node.rotationQuaternion,jq=joint.q,jp=joint.p,np=joint.node.position;
