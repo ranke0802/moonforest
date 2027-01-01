@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {CHARACTER_AIR,airOf,characterAir} from '../src/character-air.js';
-import {sampleDayPalette} from '../src/v03/remaster-theme.js';
+import {TIME_REMASTER_OVERRIDES,sampleDayPalette} from '../src/v03/remaster-theme.js';
 
 const at=(hour,more={})=>{const p=sampleDayPalette(hour,'great-plains');return {active:true,mapId:'great-plains',sunTint:[...p.sunTint],airTint:[...p.sunTint],skyNight:p.skyNight,rainIntensity:0,fogIntensity:0,cloudIntensity:0,...more};};
 const shown=a=>a.slice(0,3).map(v=>v**(1/2.2)),light=a=>shown(a).reduce((s,v)=>s+v,0)/3,scene=state=>({metadata:{v03Remaster:state}});
@@ -32,4 +32,17 @@ test('the hero’s sword and shield, whose picture is light, take the hour as we
  const sword=make('sword',Color3.Black(),Color3.White(),false),fox=make('fox',Color3.White(),Color3.White(),true),plain=new CharacterSurfaceStyle(new PBRMaterial('plain',scene));
  assert.deepEqual([sword,fox,plain].map(s=>s._pluginDefineNames[PAINT_IS_LIGHT]),[true,false,false]);
  const code=sword.getCustomCode('fragment').CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION,at=code.indexOf('#ifdef '+PAINT_IS_LIGHT),inside=code.slice(at,code.indexOf('#endif',at));assert.ok(at>0&&/finalEmissive = mix\(.*characterAir\.w\)\*characterAir\.rgb/.test(inside));
+});
+test('winter night moonlight never boosts figure blue past daylight or turns fair skin violet/lilac (FIX4 B3)',()=>{
+ const m=TIME_REMASTER_OVERRIDES.moonlit;
+ const moonState={active:true,mapId:'village',sunTint:[...m.sunTint],airTint:[...m.sunTint],skyNight:m.skyNight,rainIntensity:0,fogIntensity:0,cloudIntensity:0};
+ const pMoon=characterAir(scene(moonState),person),pDeep=characterAir(scene(at(22.5)),person);
+ // Blue channel must never amplify past 1.0 in night moonlight.
+ assert.ok(pMoon[2]<=1.0,'moonlit linear blue <= 1.0: '+pMoon[2]);
+ // Check on fair/peach skin sRGB [0.95, 0.80, 0.72]: green must not dip below min(R, B) - 0.01 (violet valley).
+ const skin=[.95,.80,.72];
+ for(const [label,air] of [['moonlit',pMoon],['deep-22:30',pDeep]]){
+  const s=shown(air),r=skin[0]*s[0],g=skin[1]*s[1],b=skin[2]*s[2];
+  assert.ok(g>=Math.min(r,b)-.01,`${label}: skin turned lilac/violet (R=${r.toFixed(3)}, G=${g.toFixed(3)}, B=${b.toFixed(3)})`);
+ }
 });
