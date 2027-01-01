@@ -847,7 +847,7 @@ function syncPhoneSharpen(){
 const NEAR_RATIO=2.25,nearAllowed=touchDevice&&versionRoute.edition&&!/[?&]nearpicture=0(?:&|$)/.test(location.search);let nearPicture=false,nearHold=0;
 function syncNearPicture(dt){
   if(!nearAllowed)return;
-  const thermal=thermalGuard?.profile,want=ready&&!!world?.v03?.story?.nearPicture&&qualityMode!=='battery'&&adaptivePerformance.level<=3&&!(thermal?.renderScaleMul<1)&&!(thermal?.stage>=2);
+  const thermal=thermalGuard?.profile,want=ready&&!!world?.v03?.story?.nearPicture&&qualityMode!=='battery'&&adaptivePerformance.level<=3&&!(thermal?.stage>=2);
   nearHold=want?.7:Math.max(0,nearHold-dt);const on=nearHold>0;if(on===nearPicture)return;nearPicture=on;applyRenderQuality();
 }
 function applyRenderQuality() {
