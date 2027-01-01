@@ -60,27 +60,24 @@ const GRIP=Object.freeze([[.85,0,.32],[.88,.12,.30]]);
 export function readPose(rig){
  const joints=rig.joints,n=joints.length;
  let snap=rig._poseSnap,dirty=rig._poseDirty;
- const full=!snap||snap.length!==n*7;
- if(full){snap=rig._poseSnap=new Float64Array(n*7);dirty=rig._poseDirty=new Uint8Array(n);}
- for(let i=0,o=0;i<n;i++,o+=7){
-  const joint=joints[i],pi=joint.parent,local=joint.node.rotationQuaternion,np=joint.node.position;
+ const full=!snap||snap.length!==n*14;
+ if(full){snap=rig._poseSnap=new Float64Array(n*14);dirty=rig._poseDirty=new Uint8Array(n);}
+ for(let i=0,o=0;i<n;i++,o+=14){
+  const joint=joints[i],pi=joint.parent,local=joint.node.rotationQuaternion,np=joint.node.position,jq=joint.q,jp=joint.p;
   const lx=local.x,ly=local.y,lz=local.z,lw=local.w,nx=np.x,ny=np.y,nz=np.z;
-  const changed=full||(pi>=0&&dirty[pi]===1)||snap[o]!==lx||snap[o+1]!==ly||snap[o+2]!==lz||snap[o+3]!==lw||snap[o+4]!==nx||snap[o+5]!==ny||snap[o+6]!==nz;
+  const changed=full||(pi>=0&&dirty[pi]===1)||snap[o]!==lx||snap[o+1]!==ly||snap[o+2]!==lz||snap[o+3]!==lw||snap[o+4]!==nx||snap[o+5]!==ny||snap[o+6]!==nz||snap[o+7]!==jq.x||snap[o+8]!==jq.y||snap[o+9]!==jq.z||snap[o+10]!==jq.w||snap[o+11]!==jp.x||snap[o+12]!==jp.y||snap[o+13]!==jp.z;
   if(!changed){dirty[i]=0;continue;}
   dirty[i]=1;snap[o]=lx;snap[o+1]=ly;snap[o+2]=lz;snap[o+3]=lw;snap[o+4]=nx;snap[o+5]=ny;snap[o+6]=nz;
-  const jq=joint.q,jp=joint.p;
-  if(pi<0){jq.x=lx;jq.y=ly;jq.z=lz;jq.w=lw;jp.x=nx;jp.y=ny;jp.z=nz;continue;}
+  if(pi<0){jq.x=lx;jq.y=ly;jq.z=lz;jq.w=lw;jp.x=nx;jp.y=ny;jp.z=nz;snap[o+7]=lx;snap[o+8]=ly;snap[o+9]=lz;snap[o+10]=lw;snap[o+11]=nx;snap[o+12]=ny;snap[o+13]=nz;continue;}
   const parent=joints[pi],pq=parent.q,pp=parent.p;
   const px=pq.x,py=pq.y,pz=pq.z,pw=pq.w;
-  jq.x=px*lw+pw*lx+py*lz-pz*ly;
-  jq.y=py*lw+pw*ly+pz*lx-px*lz;
-  jq.z=pz*lw+pw*lz+px*ly-py*lx;
-  jq.w=pw*lw-px*lx-py*ly-pz*lz;
+  const qx=px*lw+pw*lx+py*lz-pz*ly,qy=py*lw+pw*ly+pz*lx-px*lz,qz=pz*lw+pw*lz+px*ly-py*lx,qw=pw*lw-px*lx-py*ly-pz*lz;
+  jq.x=qx;jq.y=qy;jq.z=qz;jq.w=qw;
   const ab=joint.above,vx=nx*ab,vy=ny*ab,vz=nz*ab;
   const tx=2*(py*vz-pz*vy),ty=2*(pz*vx-px*vz),tz=2*(px*vy-py*vx);
-  jp.x=pp.x+vx+pw*tx+(py*tz-pz*ty);
-  jp.y=pp.y+vy+pw*ty+(pz*tx-px*tz);
-  jp.z=pp.z+vz+pw*tz+(px*ty-py*tx);
+  const rx=pp.x+vx+pw*tx+(py*tz-pz*ty),ry=pp.y+vy+pw*ty+(pz*tx-px*tz),rz=pp.z+vz+pw*tz+(px*ty-py*tx);
+  jp.x=rx;jp.y=ry;jp.z=rz;
+  snap[o+7]=qx;snap[o+8]=qy;snap[o+9]=qz;snap[o+10]=qw;snap[o+11]=rx;snap[o+12]=ry;snap[o+13]=rz;
  }
 }
 // Rotations-only traversal over a pre-sorted topological subset of joint indices (exact .q without touching unused bones).
