@@ -18,11 +18,11 @@ export const CLOTH=Object.freeze({
  // the last row that goes with her chest; what hangs below it swings
  from:4,
  // the pendulum: its length against the cloth's own (longer: slower), its damping (1: comes back without swinging over), the quickest a short piece may be (1/s)
- long:1.15,calm:.80,quick:11,
+ long:1.12,calm:.79,quick:12,
  // how much of it is left behind: of her own starts and stops, of her turns, of what an arm does to it; and how far a place can stay behind at most (as a share of what hangs above it)
- left:[.24,.14,.14],most:.42,
- // running it lies back so far (deg) from this speed on (m/s), and takes so long to get there (s); falling it stands out so far (share of its length) at 6 m/s
- back:[11,5.2,.24],fall:.30,
+ left:[.24,.15,.14],most:.43,
+ // running it streams back gracefully along airflow (deg) from this speed on (m/s), and takes so long to get there (s); falling it stands out so far (share of its length) at 6 m/s
+ back:[11.5,5.0,.22],fall:.30,
  // no quicker than this does an arm take it along (m/s, seen from her neck); how quickly the first rows, which lie on her, settle again (1/s)
  hurry:7,settle:15,
  // nothing makes the hanging cloth quicker than this, seen from her neck (m/s): heavy cloth is never flung (what lies on shoulder and upper arm goes with them); and how far it may be drawn out for a moment when an arm goes up
@@ -31,14 +31,14 @@ export const CLOTH=Object.freeze({
  fastest:7,
  // what presses against her swings only by this share
  inward:.22,
- // the tent over what lifts it: how steeply it falls off across, down, up (m per m); how quickly the cloth is lifted, how slowly it sinks again standing and running (s: running it stays out over the steps, it does not flap with them)
- tent:[1.75,.24,3.00],rise:[.030,.060,.30],sweep:15,sink:[.13,1.25],air:[.0035,.0048],thin:.022,
+ // the tent over what lifts it: tighter lateral/downward falloff and prompt gravity settling so running/sword swings drape like real wool without ballooning
+ tent:[1.85,.25,3.00],rise:[.028,.055,.26],sweep:16,sink:[.14,.75],air:[.0034,.0046],thin:.021,
  // (over neck and shoulders, the first four rows, only so much of that across)
  soften:.65,
- // how steep the tent is over an arm that has overtaken the cloth (m per m)
+ // steeper tent falloff over arms so elbows don't puff wide wings while still clearing sleeves cleanly
  over:.82,
- // an arm that presses from within takes the cloth along at once (s)
- push:.035,takes:[.030,.11,1.05],plumb:.965,// (plumb: running, the share of it that the row under it is out too)
+ // an arm that presses from within takes the cloth along promptly and drops back with gravity
+ push:.032,takes:[.028,.15,.75],plumb:.85,
  // how far the drawn cloth stays off her arms (m)
  limb:.005,
 });
@@ -50,8 +50,8 @@ export function createCloth({ring,held,spec=CLOTH}){
  const {ang,len,C,tip}=cutOf(spec),R=spec.rows,N=C*R,X=new Float64Array(N*3),V=new Float64Array(N*3),free=new Uint8Array(N).fill(1),pin=new Float64Array(held.length*3),down=new Float64Array(C),flat=new Float64Array(N),wide=new Float64Array(N);for(const i of held)free[i]=0;
  for(let c=0;c<C;c++)down[c]=len[c]/(R-1);const share=(T,s)=>T[0]*Math.min(s,T[1])+T[2]*Math.max(0,s-T[1]);
  for(let r=0;r<R;r++)for(let c=0;c<C-1;c++){const w0=Math.hypot(ring[c*3+3]-ring[c*3],ring[c*3+4]-ring[c*3+1],ring[c*3+5]-ring[c*3+2]),s=(len[c]+len[c+1])/2*r/(R-1),da=((ang[c]-ang[c+1]+720)%360)*D;flat[r*C+c]=w0+da*share(spec.full,s);wide[r*C+c]=Math.hypot(flat[r*C+c],(down[c+1]-down[c])*r);}
- // how far a row may be lifted: what lies on her shoulders lies there already, only what hangs gives way
- const most=[0,.025,.030,.035,.045,.09,.17,.25,.29,.29,.29,.29],mostA=[0,.008,.015,.032,.085,.20,.28,.32,.32,.32,.32,.32],mostS=[0,0,0,.02,.04,.08,.12,.14,.16,.16,.16,.16],
+ // how far a row may be lifted: localized clearance without inflating a wide running umbrella or stiff elbow wing
+ const most=[0,.020,.024,.028,.042,.090,.170,.250,.290,.290,.290,.290],mostA=[0,.008,.015,.035,.110,.22,.28,.32,.32,.32,.32,.32],mostS=[0,0,0,.02,.04,.08,.12,.14,.16,.16,.16,.16],
   // the front edges are short and lie along her collar bones to the ridge of the shoulder: whatever lifts the cloth behind the shoulder must not turn them over it (the lining would show on her back)
   lies=Float64Array.from({length:C},(_,c)=>.35+.65*smooth(1,5,Math.min(c,C-1-c)));
  const h20=(C-1)/2,FROM=spec.from,FREE=(FROM+1)*C,TAU=Math.PI*2;
@@ -61,7 +61,7 @@ export function createCloth({ring,held,spec=CLOTH}){
  // Where each place is against its home. Round her (rad), farther out and higher (m): what an arm has left in the air comes home round her body, never through it; to her left and ahead (m): what stays behind her own starts and
  // stops. lag: how much, rate: how quickly that changes; ring_: where its home was in the picture before (which way from the middle of her: left, ahead; how far; how high). What lifts it: her body, the sheath, an arm
  const S=new Float64Array(N),S5=new Float64Array(N),SA_=new Float64Array(N),D5=new Float64Array(N),raw=new Float64Array(N),raw5=new Float64Array(N),rawA=new Float64Array(N),outA=new Float64Array(N*3),soft=new Float64Array(N),out=new Float64Array(N*3),out5=new Float64Array(N*3),next=new Int16Array(N),next2=new Int16Array(N),next3=new Int16Array(N);
- const apart=new Float64Array(N),at0=new Float64Array(3),v0=new Float64Array(3),vs=new Float64Array(3),air=new Float64Array(3),f0=new Float64Array(3);let limb=null,lain=null,atHome=null,sideU=null,sideF=null;let spin0=0,known=0,fast=0,K=null,arms=null,started=false,count=0;
+ const apart=new Float64Array(N),at0=new Float64Array(3),v0=new Float64Array(3),vs=new Float64Array(3),air=new Float64Array(3),f0=new Float64Array(3);let limb=null,lain=null,atHome=null,sideU=null,sideF=null;let spin0=0,known=0,fast=0,flutterT=0,K=null,arms=null,started=false,count=0;
  // ---- the skirt: seen from the middle of her hips the cloth is always farther out than the leather, at every height and all round
  const SR=new Float64Array(24),SY=new Float64Array(24),SA=new Float64Array(24),SF=new Float64Array(12),TR=new Float64Array(96),TY=new Float64Array(96),TS=new Float64Array(96);let hasSkirt=false,topY=0,lowY=0,wideR=0;
  const angle=(y,x)=>{const a=Math.abs(x),b=Math.abs(y),m=a>b?a:b,n=a>b?b:a,q=n/(m+1e-12),s=q*q;let r=((-.0464964749*s+.15931422)*s-.327622764)*s*q+q;if(b>a)r=1.5707963268-r;if(x<0)r=3.1415926536-r;return y<0?-r:r;};
@@ -129,7 +129,7 @@ export function createCloth({ring,held,spec=CLOTH}){
   if(!known){v0.fill(0);vs.fill(0);}else{v0[0]=vx;v0[1]=vy;v0[2]=vz;spin0=spin;const k=1-Math.exp(-dt/.12);vs[0]+=(vx-vs[0])*k;vs[1]+=(vy-vs[1])*k;vs[2]+=(vz-vs[2])*k;}
   at0[0]=a[0];at0[1]=a[1];at0[2]=a[2];f0[0]=f[0];f0[1]=f[1];f0[2]=f[2];
   // the air: it lies back against the way she goes, and stands out when she falls
-  {const vl=vs[0]*l[0]+vs[1]*l[1]+vs[2]*l[2],vf=vs[0]*f[0]+vs[1]*f[1]+vs[2]*f[2],v=sq(vl*vl+vf*vf),k=1-Math.exp(-dt/spec.back[2]),g=v>1e-4?Math.tan(spec.back[0]*D)*smooth(0,spec.back[1],v)/v:0;air[0]+=(-vl*g-air[0])*k;air[1]+=(-vf*g-air[1])*k;air[2]+=(spec.fall*smooth(.8,6,-vs[1])-air[2])*k;fast=smooth(1.2,3.5,v);}
+  {const vl=vs[0]*l[0]+vs[1]*l[1]+vs[2]*l[2],vf=vs[0]*f[0]+vs[1]*f[1]+vs[2]*f[2],v=sq(vl*vl+vf*vf),k=1-Math.exp(-dt/spec.back[2]),g=v>1e-4?Math.tan(spec.back[0]*D)*smooth(0,spec.back[1],v)/v:0;air[0]+=(-vl*g-air[0])*k;air[1]+=(-vf*g-air[1])*k;air[2]+=(spec.fall*smooth(.8,6,-vs[1])-air[2])*k;fast=smooth(1.2,3.5,v);flutterT+=dt*(4.5+5.5*fast);}
   // ---- where each place would hang by itself
   const hx=hasSkirt?SF[0]:a[0],hy=hasSkirt?SF[1]:a[1]-.36,hz=hasSkirt?SF[2]:a[2],z=spec.calm,zz=sq(1-z*z);
   // the sheath sticks out behind her, not far from level: the cloth goes over it, up and square to it (the falls lie over it already; this is for where it swings)
@@ -148,7 +148,7 @@ export function createCloth({ring,held,spec=CLOTH}){
     lag[j]=ca*L0+cb*Q0;rate[j]=cc*Q0+cd*L0;lag[j+1]=ca*L1+cb*Q1;rate[j+1]=cc*Q1+cd*L1;lag[j+2]=ca*L2+cb*Q2;rate[j+2]=cc*Q2+cd*L2;L0=lag[j];L1=lag[j+1];L2=lag[j+2];
     const w2=L0*L0,ct=w2<.25?1-w2*(.5-w2*(1/24-w2/720)):Math.cos(L0),st=w2<.25?L0*(1-w2*(1/6-w2*(1/120-w2/5040))):Math.sin(L0),ra=ua*ct-uc*st,rc=uc*ct+ua*st,out1=far1+L1>.03?far1+L1:.03;let x=hl-a1+ra*out1,q_=hf-c1+rc*out1;const y=hu+L2,m=1/sq(far1*far1+b1*b1),e1=ra*far1*m,e2=b1*m,e3=rc*far1*m;/* e: the way out of her from there */
     // what stays behind her own starts and stops: never farther than the cloth can swing; the air; what presses against her gives in
-    if(swings){lag[j+3]=ca*L3+cb*Q3;rate[j+3]=cc*Q3+cd*L3;lag[j+4]=ca*L4+cb*Q4;rate[j+4]=cc*Q4+cd*L4;L3=lag[j+3];L4=lag[j+4];const n1=far[i],k=1/sq(1+(L3*L3+L4*L4)/(n1*n1)),L=hang[i];let al=L3*k+(air0+e1*air2)*L,af=L4*k+(air1+e3*air2)*L;const h=al*e1+af*e3;if(h<0){const k=h*inw/(e1*e1+e3*e3+.02);al-=e1*k;af-=e3*k;}x+=al;q_+=af;}
+    if(swings){lag[j+3]=ca*L3+cb*Q3;rate[j+3]=cc*Q3+cd*L3;lag[j+4]=ca*L4+cb*Q4;rate[j+4]=cc*Q4+cd*L4;L3=lag[j+3];L4=lag[j+4];const n1=far[i],k=1/sq(1+(L3*L3+L4*L4)/(n1*n1)),L=hang[i];let al=L3*k+(air0+e1*air2)*L,af=L4*k+(air1+e3*air2)*L;if(fast>.02&&env.floor!=null){const wf=fast*L*.022*(Math.sin(flutterT-r*.65+c*.42)+.45*Math.sin(flutterT*1.63-r*.95-c*.31));al+=e1*wf;af+=e3*wf;}const h=al*e1+af*e3;if(h<0){const k=h*inw/(e1*e1+e3*e3+.02);al-=e1*k;af-=e3*k;}x+=al;q_+=af;}
     out[o]=l0*e1+u0*e2+f0x*e3;out[o+1]=l1*e1+u1*e2+f1x*e3;out[o+2]=l2*e1+u2*e2+f2x*e3;
     // from an arm: over a low one outwards; from a raised one away from the arm itself, to whichever side of it the cloth hangs
     {const m=1/sq(ra*ra+rc*rc+1e-9),h1=ra*m,h3=rc*m;outA[o]=l0*h1+f0x*h3;outA[o+1]=l1*h1+f1x*h3;outA[o+2]=l2*h1+f2x*h3;}
@@ -178,13 +178,13 @@ export function createCloth({ring,held,spec=CLOTH}){
       const q=gap-d;if(q<=0||q>=.030)continue;const f=q*(1-smooth(.004,.030,q))/(l+1e-9);x+=(px-ux*t)*f;y+=(py-uy*t)*f;z+=(pz-uz*t)*f;}X[j]=x;X[j+1]=y;X[j+2]=z;next[i]=n1;next2[i]=n2;next3[i]=n3;}}}
  // what is lifted at one place lifts the cloth round it: a tent, its corners rounded; it rises at once and sinks slowly
  // (speed: the sheath takes the cloth along softly, both ways: it is swept behind it, it does not leap there)
- function tent(W,O,dt,shut,ka=spec.tent[0],speed=null,push=0){{let any=false;for(let i=C;i<N;i++)if(W[i]>0||O[i]>1e-5){any=true;break;}if(!any){O.fill(0);speed?.fill(0);return;}}const [,kd0,ku]=spec.tent,kd=mix(kd0,.06,fast);for(let i=0;i<C;i++)soft[i]=0;for(let i=C;i<N;i++)soft[i]=W[i];
+ function tent(W,O,dt,shut,ka=spec.tent[0],speed=null,push=0){{let any=false;for(let i=C;i<N;i++)if(W[i]>0||O[i]>1e-5){any=true;break;}if(!any){O.fill(0);speed?.fill(0);return;}}const [,kd0,ku]=spec.tent,kd=mix(kd0,.09,fast);for(let i=0;i<C;i++)soft[i]=0;for(let i=C;i<N;i++)soft[i]=W[i];
   // (across, down and up, across once more: whatever lies farther down is reached first where the cloth is narrow)
   for(let pass=0;pass<2;pass++){if(pass){for(let r=2;r<R;r++)for(let c=0;c<C;c++){const i=r*C+c,v=soft[i-C]-kd*down[c];if(v>soft[i])soft[i]=v;}for(let r=R-2;r>0;r--)for(let c=0;c<C;c++){const i=r*C+c,v=soft[i+C]-ku*down[c];if(v>soft[i])soft[i]=v;}}
    for(let r=1;r<R;r++){const e=r*C;if(shut>.5){const v=soft[e+C-1]-.01,w=soft[e]-.01;if(v>soft[e])soft[e]=v;if(w>soft[e+C-1])soft[e+C-1]=w;}const k=r<5?ka*spec.soften:ka;/* (over the shoulder it is round, not a tent's corner) */let q=soft[e];for(let i=e+1;i<e+C;i++){const v=q-k*apart[i-1];q=soft[i];if(v>q)soft[i]=q=v;}for(let i=e+C-2;i>=e;i--){const v=q-k*apart[i];q=soft[i];if(v>q)soft[i]=q=v;}}}
   const k=1-Math.exp(-dt/(spec.sink[0]+(spec.sink[1]-spec.sink[0])*fast)),k0=known?1-Math.exp(-dt/(push||spec.rise[0]+(spec.rise[1]-spec.rise[0])*fast+spec.rise[2]*(1-stir))):1,expSweep=speed?Math.exp(-spec.sweep*dt):0;for(let r=1;r<R;r++)for(let c=0;c<C;c++){const i=r*C+c,a=c?i-1:i,b=c<C-1?i+1:i,u=r>1?i-C:i,d=r<R-1?i+C:i,m=(soft[i]*4+soft[a]+soft[b]+soft[u]+soft[d])/8,w=m>W[i]?m:W[i],prev=O[i];if(speed){if(!known){O[i]=w;speed[i]=0;continue;}const d=O[i]-w,q=(speed[i]+spec.sweep*d)*dt;speed[i]=(speed[i]-spec.sweep*q)*expSweep;O[i]=w+(d+q)*expSweep;if(Math.abs(O[i]-prev)>1.5e-4||Math.abs(speed[i])>.005)tentSettling=true;continue;}O[i]+=(w-O[i])*(w>=O[i]?k0:k);if(Math.abs(O[i]-prev)>1.5e-4)tentSettling=true;}}
  // hung on her as she stands now
- function set(at){X.set(at);TV.fill(0);taken=false;tvSettling=false;tentSettling=false;lag.fill(0);rate.fill(0);S.fill(0);S5.fill(0);SA_.fill(0);D5.fill(0);air.fill(0);known=0;started=true;}
+ function set(at){X.set(at);TV.fill(0);taken=false;tvSettling=false;tentSettling=false;lag.fill(0);rate.fill(0);S.fill(0);S5.fill(0);SA_.fill(0);D5.fill(0);air.fill(0);flutterT=0;known=0;started=true;}
  function isQuiet(){
   if(!started||known<2||stir>=.03||fast>=.01||tvSettling||tentSettling)return false;
   if(Math.abs(air[0])+Math.abs(air[1])+Math.abs(air[2])>.003)return false;

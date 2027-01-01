@@ -20,19 +20,19 @@ export const HANG=Object.freeze({
  grip:[.27,.36],over:[.17,.195,.05,.10],raised:[-.10,-.02],ahead:[.27,.35],pace:21,// (how quickly the edge goes: 1/s, no corner in it)
  cross:[.100,.030],// how far from the shoulder joint the edge crosses an arm that hangs below 45 degrees, and one that is level or higher
  bare:[.09,.14],// an arm that lies across her chest draws its shoulder out from under the edge: so much farther behind the joint the edge goes over then, right and left (m; it cut the round shoulder at its outermost point: a white corner beside the lining). More on the right: the gathered edge crumples
- round:.048,// how far from the bone of the upper arm the cloth lies there (sleeve and all)
+ round:.046,// how far from the bone of the upper arm the cloth lies there (sleeve and all)
  rise:.04,// a shoulder that comes up lifts the yoke by at most so much
  fan:1.7,// what is gathered behind the arm: so many degrees from one column to the next
- wide:[.215,.185],// where no arm is under it the cloth falls from her shoulder's end: how far out at her side, how far behind
- beyond:.024,// so much farther out than the arm itself does the edge hang (m), between these angles from her front (deg)
+ wide:[.212,.182],// where no arm is under it the cloth falls closely down her torso/back without floating wide
+ beyond:.022,// so much farther out than the arm itself does the edge hang (m), between these angles from her front (deg)
  edge:[60,92],behind:16,// (and so many degrees behind an elbow that hangs beside her)
  // What is gathered behind an arm is heavy wool, not a board. From the edge to the long point behind (column 16) it is parted anew: the edge itself is rolled in, two or three soft rolls lie behind it, wider and deeper the lower they
  // hang, and what is near the edge goes down in a slow bend. Right and left are not alike.
  // turn, out: how far back (deg) and how far out (m) the edge goes, at five heights from the shoulder down to the hem (at the point nothing of it); deep: how much of the rolls stands there; roll: for each column its share of the way from
  // the edge to the point at the hem, and how far out it lies (m); point: so much higher hangs the point behind on that side (m: on her left it looked out below the corner like a rag beside the sheath)
  fall:[
-  {turn:[0,3,1,2,12],out:[0,.012,.006,-.014,-.028],deep:[0,.50,1,.95,.90],roll:[[.22,-.032],[.075,-.018],[0,.010],[.055,.030],[.16,.029],[.255,.006],[.33,-.003],[.41,.016],[.50,.026],[.58,.012],[.635,-.001],[.69,.008],[.75,.013],[.81,.006],[.88,0],[.94,0]],point:0},
-  {turn:[0,-3,-2,3,11],out:[0,.004,.016,.006,-.028],deep:[0,.35,.85,1,.95],roll:[[.18,-.026],[.035,-.010],[0,.021],[.105,.034],[.205,.017],[.28,-.004],[.36,.011],[.455,.024],[.535,.014],[.59,-.002],[.655,.007],[.72,.012],[.77,.004],[.82,0],[.88,.004],[.94,.002]],point:.030}],
+  {turn:[0,3,1,2,12],out:[0,.008,.002,-.016,-.028],deep:[0,.50,1,.95,.90],roll:[[.22,-.028],[.075,-.016],[0,.008],[.055,.026],[.16,.025],[.255,.006],[.33,-.003],[.41,.015],[.50,.023],[.58,.011],[.635,-.001],[.69,.008],[.75,.012],[.81,.006],[.88,0],[.94,0]],point:0},
+  {turn:[0,-3,-2,3,11],out:[0,.002,.010,.002,-.028],deep:[0,.35,.85,1,.95],roll:[[.18,-.022],[.035,-.009],[0,.018],[.105,.030],[.205,.016],[.28,-.004],[.36,.010],[.455,.022],[.535,.013],[.59,-.002],[.655,.007],[.72,.011],[.77,.004],[.82,0],[.88,.004],[.94,.002]],point:.030}],
  tall:.47,// from the shoulder to the hem (m)
  // its hem is one line with the hem of her back: from the long point behind round to a soft corner at the edge, each column so much above where the point hangs by itself (m)
  hem:[.188,.134,.099,.095,.092,.088,.084,.080,.075,.070,.065,.060,.054,.047,.037,.022,.003],
@@ -45,15 +45,17 @@ export function createHang(names,base,C,R,down,spec=HANG){
  // ---- the falls: base[v][side][column from the front edge][step], outwards, up, ahead; from the last row on straight down
  // Reshape the baked bell-flared drapes so the wool hugs her shoulder slope below the fur collar, peaks cleanly
  // beside her upper arms, and falls nearly vertically under gravity without flaring wider below.
- const xPlumb=drop=>{
-  if(drop<=.045)return .132;
-  if(drop<=.115)return mix(.132,.162,smooth(.045,.115,drop));
-  if(drop<=.220)return mix(.162,.182,smooth(.115,.220,drop));
-  return mix(.182,.176,smooth(.220,.50,drop));
+ const xPlumb=(drop,d)=>{
+  const elbowSide=smooth(6,10,d)*(1-smooth(14,18,d));
+  const bump=elbowSide*.022*smooth(.10,.17,drop)*(1-smooth(.28,.40,drop));
+  if(drop<=.045)return .124;
+  if(drop<=.115)return mix(.124,.155,smooth(.045,.115,drop));
+  if(drop<=.210)return mix(.155,.173,smooth(.115,.210,drop))+bump;
+  return mix(.173,.160,smooth(.210,.50,drop))+bump;
  };
- const G=new Float64Array(V*2*n1*K*3),az=new Float64Array(V*2*n1),hem=new Float64Array(V*2*n1);for(let v=0;v<V;v++)for(let s=0;s<2;s++)for(let d=0;d<=h;d++){const c=s?C-1-d:d,sg=s?1:-1,P=[];let peakX=0;for(let r=F;r<R;r++){const o=((r-F)*C+c)*3,S=base[v].shape;let px=S[o]*sg,py=S[o+1],pz=S[o+2];const drop=Math.max(0,-py),lim=xPlumb(drop);if(px>lim){px=lim+(px-lim)*.04;}if(drop>.20&&px>peakX)px=peakX+(px-peakX)*.04;if(px>peakX)peakX=px;P.push([px,py,pz]);}hem[(v*2+s)*n1+d]=P[P.length-1][1];const L=[0];for(let i=1;i<P.length;i++)L.push(L[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1],P[i][2]-P[i-1][2]));
+ const G=new Float64Array(V*2*n1*K*3),az=new Float64Array(V*2*n1),hem=new Float64Array(V*2*n1);for(let v=0;v<V;v++)for(let s=0;s<2;s++)for(let d=0;d<=h;d++){const c=s?C-1-d:d,sg=s?1:-1,P=[],P0=[];let peakX=0;for(let r=F;r<R;r++){const o=((r-F)*C+c)*3,S=base[v].shape;const ox=S[o]*sg,oy=S[o+1],oz=S[o+2];P0.push([ox,oy,oz]);let px=ox,py=oy,pz=oz;const drop=Math.max(0,-py),lim=xPlumb(drop,d);if(px>lim){px=lim+(px-lim)*.04;}if(drop>.22&&px>peakX)px=peakX+(px-peakX)*.04;if(px>peakX)peakX=px;P.push([px,py,pz]);}hem[(v*2+s)*n1+d]=P[P.length-1][1];const L=[0];for(let i=1;i<P.length;i++)L.push(L[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1],P[i][2]-P[i-1][2]));
   for(let k=0;k<K;k++){const g=k*spec.grid,o=(((v*2+s)*n1+d)*K+k)*3;let i=1;while(i<P.length-1&&L[i]<g)i++;const t=(g-L[i-1])/(L[i]-L[i-1]+1e-9),a=P[i-1],b=P[i];if(t<=1)for(let e=0;e<3;e++)G[o+e]=a[e]+(b[e]-a[e])*t;else{const x=g-L[L.length-1];G[o]=b[0];G[o+1]=b[1]-x;G[o+2]=b[2];}}
-  const o=(((v*2+s)*n1+d)*K+7)*3;az[(v*2+s)*n1+d]=Math.atan2(G[o],G[o+2])/D;}
+  const a7=P0[Math.min(P0.length-1,5)];az[(v*2+s)*n1+d]=Math.atan2(a7[0],a7[2])/D;}
  for(let i=0;i<az.length;i++)if(i%n1){if(az[i]<az[i-1]+.5)az[i]=az[i-1]+.5;}
  // Precompute constant per-k/per-d weights and exact 2-pass smoothed tail (k=10..K-1) + cumulative segment lengths
  // for the arms-hanging fast path (go===0): mathematically identical to running the full 18-step smooth + sqrt loop.
@@ -78,7 +80,7 @@ export function createHang(names,base,C,R,down,spec=HANG){
  const FJ=20,FG=spec.tall/16,deeps=new Float64Array(2*FJ),bend=new Float64Array(2*17*FJ*2),own=new Float64Array(C*R);tie.own=own;{const at=(L,t)=>{const x=clamp(t,0,1)*(L.length-1),i=Math.min(L.length-2,x|0),f=x-i,a=L[i],b=L[i+1],m0=i?(b-L[i-1])/2:0,m1=i<L.length-2?(L[i+2]-a)/2:(b-a)*.5,f2=f*f,f3=f2*f;return a*(2*f3-3*f2+1)+m0*(f3-2*f2+f)+b*(3*f2-2*f3)+m1*(f3-f2);};
   for(let s=0;s<2;s++){const q=spec.fall[s];for(let j=0;j<FJ;j++){deeps[s*FJ+j]=at(q.deep,j/16);for(let d=0;d<16;d++){const o=((s*17+d)*FJ+j)*2;bend[o]=at(q.turn,j/16)*(1-smooth(2,11,d));bend[o+1]=at(q.out,j/16)*(1-smooth(4,13,d));}}}}
  // a place on the ring, j columns from the front; m: a share of the way out from her neck line to it
- const onRing=(j,m)=>{const i=j|0,f_=j-i,a=i*3,b=(i<h?i+1:i)*3,x=ring[a]+(ring[b]-ring[a])*f_,y=ring[a+1]+(ring[b+1]-ring[a+1])*f_,z=ring[a+2]+(ring[b+2]-ring[a+2])*f_;put(x*(.52+.48*m),y+(1-m)*.028*smooth(2,7,j),z*(.60+.40*m)+(1-m)*.004);};
+ const onRing=(j,m)=>{const i=j|0,f_=j-i,a=i*3,b=(i<h?i+1:i)*3,x=ring[a]+(ring[b]-ring[a])*f_,y=ring[a+1]+(ring[b+1]-ring[a+1])*f_,z=ring[a+2]+(ring[b+2]-ring[a+2])*f_;put(x*(.52+.48*m),y+(1-m)*.008*smooth(2,7,j),z*(.60+.40*m)+(1-m)*.001);};
  return {pose,tie,sideU,sideF,rest(){known=false;},
   // W: joints in the world (12 numbers each), M: bind -> world, neck: middle of the neck line; sheath: is one at her side? armed: has she the sword in her right hand?
   read(dt,W,M,neck,sheath=true,scale=1,armed=false){pose.upright=axesOf(M,chest,l,u,f);o_[0]=neck[0];o_[1]=neck[1];o_[2]=neck[2];armsOf(W,arms,M,chest,pose,scale);pose.sheath=sheath;const first=!known||!(dt>0),A=pose.arm;step=first?0:dt;
