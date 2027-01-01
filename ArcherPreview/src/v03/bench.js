@@ -177,11 +177,13 @@ export function createBench({doc,getWorld,info=()=>({}),travel=null,isReady=()=>
    finally{camera.alpha=alpha;}
    if(disposed)return null;
    const baseLevel=engine.getHardwareScalingLevel(),sweep=[];
-   try{for(const scale of SWEEP){engine.setHardwareScalingLevel(baseLevel*scale);await wait(1000);const r=await phase(scene,SWEEP_SECONDS);sweep.push({scale,width:engine.getRenderWidth(),height:engine.getRenderHeight(),fpsAvg:r.fpsAvg,frameMsMedian:r.frameMsMedian,sceneMs:r.cpuMedian.sceneMs});if(disposed)return null;}}
+   try{for(const scale of SWEEP){engine.setHardwareScalingLevel(baseLevel*scale);await wait(1000);const r=await phase(scene,SWEEP_SECONDS);sweep.push({scale,width:engine.getRenderWidth(),height:engine.getRenderHeight(),fpsAvg:r.fpsAvg,frameMsMedian:r.frameMsMedian,frameMsP95:r.frameMsP95,sceneMs:r.cpuMedian.sceneMs});if(disposed)return null;}}
    finally{engine.setHardwareScalingLevel(baseLevel);}
    const toggles=await toggleSweep(world,scene,camera);if(disposed)return null;
+   const pace=engine.customAnimationFrameRequester?.pace??null,tp=world.thermalProfile??null;
    const result={version:2,at:new Date().toISOString(),map:world.mapId,...info(),disabledFeatures:disabledComparisonFeatures(doc.defaultView?.location?.search),
     device:{ua:doc.defaultView?.navigator?.userAgent,dpr:doc.defaultView?.devicePixelRatio,hardwareScaling:baseLevel,render:[engine.getRenderWidth(),engine.getRenderHeight()]},
+    pacing:{maxFPS:engine.maxFPS??null,hz:pace?.hz??null,periodMs:pace?.period?+pace.period.toFixed(2):null,spread:pace?.spread??null,thermalStage:tp?.stage??null,thermalLabel:tp?.label??null,activeFpsCap:tp?.activeFpsCap??null,idleFpsCap:tp?.idleFpsCap??null},
     pipeline:{lookStraight:!!world.look?.final?.straight,oneInk:{...oneInkCounts}},
     scene:{meshes:scene.meshes.length,materials:scene.materials.length,textures:scene.textures.length,animationGroups:scene.animationGroups.length,skeletons:scene.skeletons.length},
     jsHeapMB:mem(),orbit,sweep,limit:verdict(sweep),toggles,toggleSummary:summarizeToggles(toggles)};

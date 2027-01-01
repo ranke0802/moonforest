@@ -68,7 +68,7 @@ import {firstSight} from './v03/first-sight.js';
 import {captureVillagePlainsHandoff} from './village-plains-handoff.js';
 import {updatePlainsBoundaryAtmosphere} from './plains-boundary-atmosphere.js';
 import {travelWaypoint} from './map-waypoints.js';
-import {applyPlayerDetail} from './player-detail.js';import {mergePlayerMeshes} from './player-mesh-merge.js';import {createRefreshMeter,calibrationMs,createSpreadCalibration} from './display-refresh.js';import {installFramePace} from './frame-pace.js';import {createTouchLag} from './touch-lag.js';import {installQuietGL} from './quiet-gl.js';import {createCoveredWorld} from './covered-world.js';import {createDeviceCondition,calibrationDue} from './device-condition.js';import {simplifierReady,simplifyEnabled,simplifyOwnMesh} from './mesh-simplify.js';
+import {applyPlayerDetail} from './player-detail.js';import {mergePlayerMeshes} from './player-mesh-merge.js';import {createRefreshMeter,calibrationMs,createSpreadCalibration} from './display-refresh.js';import {installFramePace,paceSmoothOn} from './frame-pace.js';import {createTouchLag} from './touch-lag.js';import {installQuietGL} from './quiet-gl.js';import {createCoveredWorld} from './covered-world.js';import {createDeviceCondition,calibrationDue} from './device-condition.js';import {simplifierReady,simplifyEnabled,simplifyOwnMesh} from './mesh-simplify.js';
 import {CaveCameraGuard,cavePlayerMarkerClear} from './witch-cave-camera.js';
 import {OutdoorCameraGuard} from './outdoor-camera-guard.js';
 import {pictureTest,waitForSceneReady} from './scene-ready.js';
@@ -1959,7 +1959,7 @@ function render(dt) {
     questLive()?.strike(result,actor.position);
     const thermal=thermalGuard?.profile??null;
     const overlayOpen=!!world.v03?.story?.dialogueOpen||!world.v03?.playing||!!$('#motion-speed-dialog')?.open||!!townServices?.isOpen?.()||!!deathScreen?.isOpen?.();
-    const busy=!!elenaReview||result.moving||result.state!=='idle'||result.chargeProgress>0||attackSources.size>0||input.cameraPointers.size>0||boss.combatCount>0||boss.loading||!!world.v03?.story?.cutActive;
+    const busy=!!elenaReview||result.moving||result.state!=='idle'||result.chargeProgress>0||attackSources.size>0||input.cameraPointers.size>0||boss.combatCount>0||boss.loading||!!world.v03?.story?.cutActive||(paceSmoothOn()&&!!world.v03?.benchActive);
     renderLimitState.busy=busy;renderLimitState.quality=qualityMode;
     renderLimitState.thermalRest=!!thermal?.idleRest;
     renderLimitState.overlayOpen=overlayOpen;
