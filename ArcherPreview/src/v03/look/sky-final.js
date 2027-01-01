@@ -99,8 +99,8 @@ export function createFinal({scene,engine,camera,map,options,light,touch,season=
   // right-handed scene: the camera looks along -z of its own matrix
   const sign=scene.useRightHandedSystem?-1:1;F.set(sign*wm[8],sign*wm[9],sign*wm[10]).normalize();R.set(wm[0],wm[1],wm[2]).normalize();U.set(wm[4],wm[5],wm[6]).normalize();
   const now=straightFix?performance.now():0,realDt=straightFix&&was.at>0?(now-was.at)/1000:dt;if(straightFix)was.at=now;
-  // Use the real wall interval when a long frame was clamped to dt (<= 0.05s), while keeping synthetic Node loops on dt.
-  const effDt=straightFix&&realDt>=dt*.5&&realDt<1?Math.max(dt,realDt):dt;
+  // Use the real wall interval ONLY when a long stall frame hit the engine dt clamp (>= 49ms), so synthetic 1/60 loops or brief scheduler jitter never distort motion speed.
+  const effDt=straightFix&&dt>=.049&&realDt>dt*1.25&&realDt<1?realDt:dt;
   let leap=!was.seen||!(effDt>0&&effDt<.2);
   if(!leap){
    D.set(eye.x-was.x,eye.y-was.y,eye.z-was.z);const far=D.length(),v1=far/effDt;
