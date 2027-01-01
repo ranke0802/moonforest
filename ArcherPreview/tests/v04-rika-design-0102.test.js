@@ -130,6 +130,23 @@ test('stockings legMask covers legs without gap/skirt bleed, bunny brooch tracks
  assert.ok(ly>1.15&&ly<1.42,`bunny pin sits on upper chest below collar (ly=${ly.toFixed(3)})`);
  assert.ok(lz>0.03,`bunny pin faces forward on chest front (lz=${lz.toFixed(3)})`);
 
+ // 2b. Standing back A-line silhouette widens monotonically to the hem (no jar pinch) and keeps a level horizontal hem
+ {
+  const {sheet,env}=made,{C2,R2,P}=sheet,pose=env.pose,{left:l,up:u,front:f,at}=pose;
+  const pts=[];
+  for(let r=0;r<R2;r++)for(let c=0;c<C2;c++){
+   const o=(r*C2+c)*3,dx=P[o]-at[0],dy=P[o+1]-at[1],dz=P[o+2]-at[2];
+   pts.push({r,c,x:dx*l[0]+dy*l[1]+dz*l[2],y:dx*u[0]+dy*u[1]+dz*u[2],z:dx*f[0]+dy*f[1]+dz*f[2]});
+  }
+  const bw=(yLo,yHi)=>{const b=pts.filter(q=>q.r>=3&&q.y>=yLo&&q.y<=yHi);return b.length?Math.max(...b.map(q=>q.x))-Math.min(...b.map(q=>q.x)):0;};
+  const shW=bw(-.08,-.04),waW=bw(-.22,-.18),hemW=bw(-.37,-.31);
+  assert.ok(hemW>waW&&waW>shW,`back silhouette must widen monotonically shoulder(${shW.toFixed(3)}) < waist(${waW.toFixed(3)}) < hem(${hemW.toFixed(3)})`);
+  const hemPts=pts.filter(q=>q.r===R2-1);
+  const hemFrontR=hemPts[0].y,hemSideR=hemPts[Math.round(C2*.25)].y,hemBack=hemPts[Math.round(C2*.5)].y,hemSideL=hemPts[Math.round(C2*.75)].y;
+  const levelSpan=Math.max(hemFrontR,hemSideR,hemBack,hemSideL)-Math.min(hemFrontR,hemSideR,hemBack,hemSideL);
+  assert.ok(levelSpan<0.025,`front/sides/back hem must stay level within 25mm (got ${(levelSpan*1000).toFixed(1)}mm)`);
+ }
+
  // 3. Unequipping cape removes both cape and bunny brooch cleanly
  chooseCloak('none');
  for(let i=0;i<6;i++)newRikaStep(st,[p],1/60);

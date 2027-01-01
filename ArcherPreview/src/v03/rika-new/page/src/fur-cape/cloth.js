@@ -11,11 +11,11 @@ const D=Math.PI/180,clamp=(v,a,b)=>v<a?a:v>b?b:v,mix=(a,b,k)=>a+(b-a)*k,sq=Math.
 export const CLOTH=Object.freeze({
  half:20,rows:12,fine:2,
  // Short elbow-length A-line shoulder cape (2027-01-02, user rika-design-0102.jpg):
- // Asymmetric front opening (covers Rika's right chest wider, opens toward her left from the center moon clasp)
- // and an even, flat hem at elbow height with gentle vertical drapes across the back (no pointed tips, no back notch).
- cut:[[0,13,.318],[4,42,.358],[10,92,.404],[16,144,.382],[20,180,.368]],
- cutR:[[0,13,.318],[4,42,.358],[10,92,.404],[16,144,.382],[20,180,.368]],
- cutL:[[0,38,.312],[4,66,.354],[10,100,.404],[16,146,.382],[20,180,.368]],
+ // Asymmetric front opening (covers Rika's right chest wider, opens toward her left from the center moon clasp),
+ // straight triangle/trapezoid A-line widening cleanly down to the flat horizontal hem (widest at hem, zero jar pinch).
+ cut:[[0,13,.365],[4,42,.386],[10,92,.425],[16,144,.380],[20,180,.366]],
+ cutR:[[0,13,.365],[4,42,.386],[10,92,.425],[16,144,.380],[20,180,.366]],
+ cutL:[[0,42,.366],[4,69,.394],[10,102,.436],[16,148,.382],[20,180,.366]],
  round:.06,
  // how much cloth lies round her at a distance s from the neck, as a share of a flat circle: snug over shoulders, neat A-line flare below
  full:[.68,.13,.76],hangs:[.54,.13,.38],
@@ -25,8 +25,8 @@ export const CLOTH=Object.freeze({
  long:1.12,calm:.79,quick:12,
  // how much of it is left behind: of her own starts and stops, of her turns, of what an arm does to it; and how far a place can stay behind at most (as a share of what hangs above it)
  left:[.24,.15,.14],most:.43,
- // running it streams back gracefully along airflow (deg) from this speed on (m/s), and takes so long to get there (s); falling it stands out so far (share of its length) at 6 m/s
- back:[11.5,5.0,.22],fall:.30,
+ // running it streams back smoothly along airflow (deg) without flapping wide; falling stands out gently
+ back:[13.0,4.8,.20],fall:.28,
  // no quicker than this does an arm take it along (m/s, seen from her neck); how quickly the first rows, which lie on her, settle again (1/s)
  hurry:7,settle:15,
  // nothing makes the hanging cloth quicker than this, seen from her neck (m/s): heavy cloth is never flung (what lies on shoulder and upper arm goes with them); and how far it may be drawn out for a moment when an arm goes up
@@ -131,9 +131,9 @@ export function createCloth({ring,held,spec=CLOTH}){
  // What is left behind in the air never gets through an arm: seen from the arm it stays on the side where its home is; near by at once, farther off the more it may lag (a tent over the arm). H: homes, p: wear's pose
  // An arm that comes from within takes the cloth along softly, in a few hundredths of a second (what it is ahead by does not show: the cloth is drawn before it), and lets it go more slowly.
  const T0=new Float64Array(N*3),TV=new Float64Array(N*3);let taken=false,tvSettling=false,tentSettling=false;function give(H,p,dt){const on=p.press[0]>.02||p.press[1]>.02;if(!on&&!taken)return;T0.set(X);if(on)tentArms(H,p);const a=known?1-Math.exp(-dt/spec.takes[0]):1,b=known?1-Math.exp(-dt/(spec.takes[1]+(spec.takes[2]-spec.takes[1])*fast)):1;/* (running it stays out over the steps, it does not flap with the elbows) */taken=false;for(let i=3*C;i<N;i++){const o=i*3,x=X[o]-T0[o],y=X[o+1]-T0[o+1],z=X[o+2]-T0[o+2],u=TV[o],v=TV[o+1],w=TV[o+2],k=x*x+y*y+z*z>=u*u+v*v+w*w?a:b;TV[o]=u+(x-u)*k;TV[o+1]=v+(y-v)*k;TV[o+2]=w+(z-w)*k;if(Math.abs(TV[o]-u)+Math.abs(TV[o+1]-v)+Math.abs(TV[o+2]-w)>1.5e-4)tvSettling=true;if(Math.abs(TV[o])+Math.abs(TV[o+1])+Math.abs(TV[o+2])>1e-6)taken=true;X[o]=T0[o]+TV[o];X[o+1]=T0[o+1]+TV[o+1];X[o+2]=T0[o+2]+TV[o+2];}
-  // active stride/arms-out falls plumb from the elbows; standing still (fast=0, shut=1) lets the lower cape drop cleanly under gravity
+  // Keep standing cape falling plumb without jar pinch; in running/combat ease plumb so swinging elbows don't balloon the hem sideways
   const stride=Math.max(fast,1-p.shut);
-  if(taken&&stride>.02){const keep=(.85+(spec.plumb-.85)*stride)*smooth(.02,.22,stride);for(let i=4*C;i<N;i++){const o=i*3,e=o-C*3,x=TV[e],z=TV[e+2],h=sq(x*x+z*z);if(h<1e-4)continue;const lack=h*keep-(TV[o]*x+TV[o+2]*z)/h;if(lack>0){const k=lack/h;TV[o]+=x*k;TV[o+2]+=z*k;X[o]+=x*k;X[o+2]+=z*k;}}}}
+  if(taken){const keep=mix(.94,.52,smooth(.05,.45,stride));for(let i=4*C;i<N;i++){const o=i*3,e=o-C*3,x=TV[e],z=TV[e+2],h=sq(x*x+z*z);if(h<1e-4)continue;const lack=h*keep-(TV[o]*x+TV[o+2]*z)/h;if(lack>0){const k=lack/h;TV[o]+=x*k;TV[o+2]+=z*k;X[o]+=x*k;X[o+2]+=z*k;}}}}
  const OV2=sq(1+spec.over*spec.over),OV1=spec.over/OV2;function tentArms(H,p){for(let s=0;s<2;s++){const cv=p.press[s];if(cv<.02)continue;for(let g=0;g<2;g++){const L=p.limb,W=p.wrist,q=s*6,w=s*3,ax=g?L[q+3]:L[q],ay=g?L[q+4]:L[q+1],az=g?L[q+5]:L[q+2],dx=(g?W[w]:L[q+3])-ax,dy=(g?W[w+1]:L[q+4])-ay,dz=(g?W[w+2]:L[q+5])-az,dd=1/(dx*dx+dy*dy+dz*dz+1e-9),R1=g?.031:.035,c0=s?h20:0,c1=s?C:h20+1;for(let r=3;r<R;r++)for(let c=c0;c<c1;c++){const o=(r*C+c)*3,x=X[o]-ax,y=X[o+1]-ay,z=X[o+2]-az,hx=H[o]-ax+outA[o]*.35,hy=H[o+1]-ay+outA[o+1]*.35,hz=H[o+2]-az+outA[o+2]*.35;let t=(x*dx+y*dy+z*dz)*dd,v=(hx*dx+hy*dy+hz*dz)*dd;t=t<0?0:t>1?1:t;v=v<0?0:v>1?1:v;const x1=x-dx*t,y1=y-dy*t,z1=z-dz*t,a1=hx-dx*v,b1=hy-dy*v,e1=hz-dz*v,m0=sq(a1*a1+b1*b1+e1*e1)+1e-9,m=1/m0,near_=m0>R1*.7?1:m0<R1*.25?0:smooth(R1*.25,R1*.7,m0);if(near_<=0)continue;const n0=a1*m,n1=b1*m,n2=e1*m,along=x1*n0+y1*n1+z1*n2,q2=x1*x1+y1*y1+z1*z1-along*along,off=sq(q2>0?q2:0),need=off<R1*OV1?sq(R1*R1-off*off):R1*OV2-off*spec.over/* (round the arm, then straight off it: cloth over a pole) */,k=Math.min((need-along)*near_*cv,mostA[r]);/* (what lies on her shoulders lies there: no arm tears it off) */if(k>0){X[o]+=n0*k;X[o+1]+=n1*k;X[o+2]+=n2*k;}}}}}
  // ---- one picture. H: where everything is at home now (drapes.js), rods: 9 numbers each (two ends, two thicknesses, slip); env: {home, pose (wear.js), shut, skirt, arm, floor}
  const covers=new Float64Array(2);function step(dt,rods,n,env){covers[0]=env.pose.press[0];covers[1]=env.pose.press[1];
@@ -162,7 +162,7 @@ export function createCloth({ring,held,spec=CLOTH}){
     lag[j]=ca*L0+cb*Q0;rate[j]=cc*Q0+cd*L0;lag[j+1]=ca*L1+cb*Q1;rate[j+1]=cc*Q1+cd*L1;lag[j+2]=ca*L2+cb*Q2;rate[j+2]=cc*Q2+cd*L2;L0=lag[j];L1=lag[j+1];L2=lag[j+2];
     const w2=L0*L0,ct=w2<.25?1-w2*(.5-w2*(1/24-w2/720)):Math.cos(L0),st=w2<.25?L0*(1-w2*(1/6-w2*(1/120-w2/5040))):Math.sin(L0),ra=ua*ct-uc*st,rc=uc*ct+ua*st,out1=far1+L1>.03?far1+L1:.03;let x=hl-a1+ra*out1,q_=hf-c1+rc*out1;const y=hu+L2,m=1/sq(far1*far1+b1*b1),e1=ra*far1*m,e2=b1*m,e3=rc*far1*m;/* e: the way out of her from there */
     // what stays behind her own starts and stops: never farther than the cloth can swing; the air; what presses against her gives in
-    if(swings){lag[j+3]=ca*L3+cb*Q3;rate[j+3]=cc*Q3+cd*L3;lag[j+4]=ca*L4+cb*Q4;rate[j+4]=cc*Q4+cd*L4;L3=lag[j+3];L4=lag[j+4];const n1=far[i],k=1/sq(1+(L3*L3+L4*L4)/(n1*n1)),L=hang[i];let al=L3*k+(air0+e1*air2)*L,af=L4*k+(air1+e3*air2)*L;if(fast>.02&&env.floor!=null){const wf=fast*L*.022*(Math.sin(flutterT-r*.65+c*.42)+.45*Math.sin(flutterT*1.63-r*.95-c*.31));al+=e1*wf;af+=e3*wf;}const h=al*e1+af*e3;if(h<0){const k=h*inw/(e1*e1+e3*e3+.02);al-=e1*k;af-=e3*k;}x+=al;q_+=af;}
+    if(swings){lag[j+3]=ca*L3+cb*Q3;rate[j+3]=cc*Q3+cd*L3;lag[j+4]=ca*L4+cb*Q4;rate[j+4]=cc*Q4+cd*L4;L3=lag[j+3];L4=lag[j+4];const n1=far[i],k=1/sq(1+(L3*L3+L4*L4)/(n1*n1)),L=hang[i];let al=L3*k+(air0+e1*air2)*L,af=L4*k+(air1+e3*air2)*L;if(fast>.02&&env.floor!=null){const wf=fast*L*.013*(Math.sin(flutterT-r*.65+c*.42)+.40*Math.sin(flutterT*1.63-r*.95-c*.31));al+=e1*wf;af+=e3*wf;}const h=al*e1+af*e3;if(h<0){const k=h*inw/(e1*e1+e3*e3+.02);al-=e1*k;af-=e3*k;}x+=al;q_+=af;}
     out[o]=l0*e1+u0*e2+f0x*e3;out[o+1]=l1*e1+u1*e2+f1x*e3;out[o+2]=l2*e1+u2*e2+f2x*e3;
     // from an arm: over a low one outwards; from a raised one away from the arm itself, to whichever side of it the cloth hangs
     {const m=1/sq(ra*ra+rc*rc+1e-9),h1=ra*m,h3=rc*m;outA[o]=l0*h1+f0x*h3;outA[o+1]=l1*h1+f1x*h3;outA[o+2]=l2*h1+f2x*h3;}
