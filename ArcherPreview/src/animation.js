@@ -438,11 +438,26 @@ export class CharacterAnimator {
     for(let i=0;i<count;i++)if(!this._rowsFor(entries[i])||i&&!sameJoints(entries[i]._rows,entries[0]._rows))return false;
     return count<=8;
   }
-  update(dt) {
+  update(dt, {skipWrite = false} = {}) {
     dt = Number.isFinite(dt) ? Math.max(0, dt) : 0;
     activeOwner=this;activeDt=dt;activeTotalWeight=0;activeSeeking=0;activeCanBlend=this.directBlend;
     this.active.forEach(stepActiveEntry);
     const totalWeight=activeTotalWeight,seeking=activeSeeking,entries=this._seekEntries;
+    if (skipWrite) {
+      activeOwner = null;
+      const current = this.active.get(this.current);
+      for (let i = 0; i < seeking; i++) {
+        const entry = entries[i]; entries[i] = null;
+        const state = entry.state;
+        if (totalWeight > 0) entry.weight /= totalWeight;
+        const duration = this.durations[state];
+        const sharedAttack = state !== this.current && attackClip(state) && attackClip(this.current) && entry.actionId === this.actionId && current.controlled;
+        if (sharedAttack) entry.clipTime = current.clipTime / this.durations[this.current] * duration;
+        else if ((!entry.controlled || state !== this.current) && !(entry.freezeOnExit && state !== this.current)) entry.clipTime += dt * entry.timeScale;
+        entry.clipTime = entry.loop && duration > 0 ? entry.clipTime % duration : Math.min(duration, Math.max(0, entry.clipTime));
+      }
+      return;
+    }
     let directBlend=activeCanBlend&&seeking>1;
     activeOwner=null;
     if(directBlend){

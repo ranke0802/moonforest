@@ -24,6 +24,17 @@ import {createMoves,readMoves} from './moves.js';
 import {loadModel} from '../../files.js';
 import {dataUrl,has,text} from '../../files.js';
 import {fightOf,wearFace} from './rika-face.js';
+import {nativeRikaCounts,nativeRikaOn} from '../../../native-rika-fast.js';
+
+const _anc=[],_av=new Vector3(),_aq=new Quaternion(),_ainv=new Quaternion();
+function readAncestors(rig,idx){
+ _anc.length=0;for(let i=idx;i>=0;i=rig.joints[i].parent)_anc.push(i);
+ for(let k=_anc.length-1;k>=0;k--){
+  const joint=rig.joints[_anc[k]],parent=joint.parent<0?null:rig.joints[joint.parent],local=joint.node.rotationQuaternion;
+  if(parent){parent.q.multiplyToRef(local,joint.q);joint.node.position.scaleToRef(joint.above,_av).rotateByQuaternionToRef(parent.q,joint.p);joint.p.addInPlace(parent.p);}
+  else{joint.q.copyFrom(local);joint.p.copyFrom(joint.node.position);}
+ }
+}
 
 export const HEIGHT=Object.freeze({elena:1.60,rika:1.64});
 const isInk=m=>m.metadata?.moonforestOutline===true||/outline|silhouette/i.test(m.name);
@@ -125,9 +136,24 @@ function actor({id,record,scale,height,bust=null,puff=null,fit=null,limits=null}
   closeLike(source){follows(source);readPose(follow.from);follow.retarget.fit=scale;follow.retarget.apply(1,{hands:false,dt:0});fingers[1].grip=fingers[1].row.map(r=>r.node.rotationQuaternion.clone());},get grip2(){return fingers;},
   // Recorded motion under everything: the warrior's hips are led to where hers are in the clip, before belt, sheath and sword are laid on them. `clip`: its name, or null.
   get moves(){return base.moves;},get real(){return base.w;},
+  get nativeReady(){
+   if(!follow?.over||!(base.w>=.999)||!base.moves||id!=='rika')return false;
+   if(follow.carriage&&(follow.carriage.arms[0].free<.999||follow.carriage.arms[1].free<.999||(follow.carriage.w.grab??0)>.001))return false;
+   return fingers[0].on<=.005&&fingers[1].on<=.005;
+  },
   leave(){blade?.leave();girdle?.leave?.();motions?.leave();sheath?.leave();const k=base.kept;if(!k)return;k.node.rotationQuaternion.copyFrom(k.q);k.node.position.copyFrom(k.p);base.kept=null;},
-  lead(dt,source,clip,speed=0){
+  lead(dt,source,clip,speed=0,nativePose=false){
    const m=base.moves;if(!m||!follow?.over)return;base.w=Math.max(0,Math.min(1,base.w+(clip?dt/.2:-dt/.28)));if(!(base.w>0)){m.reset();return;}m.update(dt,clip,speed);const k=base.w*base.w*(3-2*base.w),from=follows(source).from,his=from.joint('Hips'),mine=rig.joint('Hips'),up=from.joints[his.parent],grow=his.restP.y?mine.restP.y/his.restP.y:1;
+   if(nativePose&&nativeRikaOn()&&k>=1){
+    readAncestors(from,his.parent);
+    Quaternion.InverseToRef(mine.carry,_aq);m.acc.get(mine).multiplyToRef(_aq,_aq);_aq.normalize();
+    m.hips.subtractToRef(mine.restP,_av);_av.scaleInPlace(1/grow).addInPlace(his.restP);
+    Quaternion.InverseToRef(up.q,_ainv);
+    base.kept={node:his.node,q:his.node.rotationQuaternion.clone(),p:his.node.position.clone()};
+    _ainv.multiplyToRef(_aq,his.node.rotationQuaternion);
+    _av.subtractInPlace(up.p);_av.rotateByQuaternionToRef(_ainv,his.node.position);his.node.position.scaleInPlace(1/his.above);
+    his.node.markAsDirty();nativeRikaCounts.leadSkips++;return;
+   }
    readPose(from);const want=m.acc.get(mine).multiply(Quaternion.Inverse(mine.carry)),q=Quaternion.Slerp(his.q,want,k).normalize(),p=Vector3.Lerp(his.p,his.restP.add(m.hips.subtract(mine.restP).scale(1/grow)),k),back=Quaternion.Inverse(up.q);
    base.kept={node:his.node,q:his.node.rotationQuaternion.clone(),p:his.node.position.clone()};his.node.rotationQuaternion.copyFrom(back.multiply(q));his.node.position.copyFrom(p.subtract(up.p).applyRotationQuaternion(back).scale(1/his.above));his.node.markAsDirty();
   },
@@ -144,15 +170,40 @@ function actor({id,record,scale,height,bust=null,puff=null,fit=null,limits=null}
    girdle?.update(dt);limits?.update({dt});girdle?.helpers(dt);root.computeWorldMatrix(true);record.living?.watch?.(look);alive(dt,false);if(api.clearOn!==false&&clear?.update(dt,[true,true],api.hangOn===false))girdle?.helpers();api.cape?.update(dt);
   },
   // The pose of the warrior's skeleton ({skeletons}), as party-body.js has it for Joachim. carrier: the node her model hangs from; hands: both brought to where hers are.
-  take(dt,source,carrier,{hands=true,grip=false,holds=[true,true],carry=null}={}){
+  take(dt,source,carrier,{hands=true,grip=false,holds=[true,true],carry=null,nativePose=false}={}){
    follows(source);
    if(mode!=='take')mode='take';
    carrier.computeWorldMatrix(true);carrier.getWorldMatrix().decompose(S,Q,P);root.rotationQuaternion.copyFrom(Q);follow.retarget.fit=scale/S.x;root.position.copyFrom(P);root.scaling.setAll(scale);
-   readPose(follow.from);follow.retarget.apply(1,{hands,dt});
-   // The two skeletons are bound standing at other places over their feet: hers is laid over the warrior's hips once, or she would stand a hand's breadth behind the sword and stretch for it.
-   if(!follow.over){follow.over=true;const mine=rig.joint('Hips'),his=follow.from.joint('Hips');for(const j of [mine,his])for(const l of [j.node])  {const line=[];for(let n=l;n?.computeWorldMatrix;n=n.parent)line.unshift(n);for(const n of line)n.computeWorldMatrix(true);}
-    his.node.getAbsolutePosition().subtractToRef(mine.node.getAbsolutePosition(),S);S.y=0;Quaternion.InverseToRef(root.rotationQuaternion,Q);S.rotateByQuaternionToRef(Q,S);S.scaleInPlace(1/scale);mine.restP.addInPlace(S);follow.shift=S.asArray();follow.retarget.apply(1,{hands,dt});}
-   if(!this.meta?.standin)fingers[1].fist=carry?.hilt?fingers[1].grip:null;const N=api.now,busy=motions&&N?(N.rollT!=null?.72:N.airborne?.6:N.sprinting||N.moving&&N.speed>1.5?.96:N.guard||N.strikeT!=null?.8:EASY):EASY;loosen(dt,carry?[holds[0]||api.hands?.[0]||busy,holds[1]||api.hands?.[1]||Math.max(busy,carry.sole?0:.3*base.w)]:holds,carry?[holds[0],holds[1]]:null);if(carry&&id==='rika'){const k=base.w*base.w*(3-2*base.w);if(k>0){readPose(rig);['Left','Right'].forEach((n,i)=>{const h=rig.joint(n+'Hand');grips[i].p.copyFrom(h.p);grips[i].q.copyFrom(h.q);});base.moves.lay(k);}carry.real=k;carry.grips=k>0?grips:null;follow.carriage??=createCarriage({rig,source:follow.from});follow.carriage.update(dt,{...carry,holds,move:o=>{Quaternion.RotationAxisToRef(Vector3.UpReadOnly,carry.yaw,Q);o.subtractToRef(shifted,S);S.rotateByQuaternionToRef(Q,S);root.position.addInPlace(S.scaleInPlace(scale));shifted.copyFrom(o);carry.moved(o);}});}
+   const fastNative=nativePose&&nativeRikaOn()&&follow.over&&carry&&id==='rika'&&base.w>=.999&&!carry.hilt&&!holds[0]&&!holds[1]&&base.moves;
+   if(fastNative){
+    const mine=rig.joint('Hips'),parent=mine.parent<0?null:rig.joints[mine.parent];
+    if(parent){
+     readAncestors(rig,mine.parent);
+     _ainv.copyFrom(parent.q).conjugateInPlace();
+     _ainv.multiplyToRef(base.moves.acc.get(mine),mine.node.rotationQuaternion);
+     mine.node.rotationQuaternion.normalize();
+     base.moves.hips.subtractToRef(parent.p,_av);
+     _av.rotateByQuaternionToRef(_ainv,mine.node.position);
+     mine.node.position.scaleInPlace(1/mine.above);
+    }else{
+     mine.node.rotationQuaternion.copyFrom(base.moves.acc.get(mine)).normalize();
+     mine.node.position.copyFrom(base.moves.hips);
+    }
+    mine.node.markAsDirty();
+    base.moves.lay(1);
+    if(!this.meta?.standin)fingers[1].fist=null;
+    const N=api.now,busy=motions&&N?(N.rollT!=null?.72:N.airborne?.6:N.sprinting||N.moving&&N.speed>1.5?.96:N.guard||N.strikeT!=null?.8:EASY):EASY;
+    loosen(dt,[holds[0]||api.hands?.[0]||busy,holds[1]||api.hands?.[1]||Math.max(busy,carry.sole?0:.3*base.w)],[holds[0],holds[1]]);
+    carry.real=1;carry.grips=null;follow.carriage??=createCarriage({rig,source:follow.from});
+    follow.carriage.update(dt,{...carry,holds,move:o=>{Quaternion.RotationAxisToRef(Vector3.UpReadOnly,carry.yaw,Q);o.subtractToRef(shifted,S);S.rotateByQuaternionToRef(Q,S);root.position.addInPlace(S.scaleInPlace(scale));shifted.copyFrom(o);carry.moved(o);}});
+    nativeRikaCounts.retargetSkips++;
+   }else{
+    readPose(follow.from);follow.retarget.apply(1,{hands,dt});
+    // The two skeletons are bound standing at other places over their feet: hers is laid over the warrior's hips once, or she would stand a hand's breadth behind the sword and stretch for it.
+    if(!follow.over){follow.over=true;const mine=rig.joint('Hips'),his=follow.from.joint('Hips');for(const j of [mine,his])for(const l of [j.node])  {const line=[];for(let n=l;n?.computeWorldMatrix;n=n.parent)line.unshift(n);for(const n of line)n.computeWorldMatrix(true);}
+     his.node.getAbsolutePosition().subtractToRef(mine.node.getAbsolutePosition(),S);S.y=0;Quaternion.InverseToRef(root.rotationQuaternion,Q);S.rotateByQuaternionToRef(Q,S);S.scaleInPlace(1/scale);mine.restP.addInPlace(S);follow.shift=S.asArray();follow.retarget.apply(1,{hands,dt});}
+    if(!this.meta?.standin)fingers[1].fist=carry?.hilt?fingers[1].grip:null;const N=api.now,busy=motions&&N?(N.rollT!=null?.72:N.airborne?.6:N.sprinting||N.moving&&N.speed>1.5?.96:N.guard||N.strikeT!=null?.8:EASY):EASY;loosen(dt,carry?[holds[0]||api.hands?.[0]||busy,holds[1]||api.hands?.[1]||Math.max(busy,carry.sole?0:.3*base.w)]:holds,carry?[holds[0],holds[1]]:null);if(carry&&id==='rika'){const k=base.w*base.w*(3-2*base.w);if(k>0){readPose(rig);['Left','Right'].forEach((n,i)=>{const h=rig.joint(n+'Hand');grips[i].p.copyFrom(h.p);grips[i].q.copyFrom(h.q);});base.moves.lay(k);}carry.real=k;carry.grips=k>0?grips:null;follow.carriage??=createCarriage({rig,source:follow.from});follow.carriage.update(dt,{...carry,holds,move:o=>{Quaternion.RotationAxisToRef(Vector3.UpReadOnly,carry.yaw,Q);o.subtractToRef(shifted,S);S.rotateByQuaternionToRef(Q,S);root.position.addInPlace(S.scaleInPlace(scale));shifted.copyFrom(o);carry.moved(o);}});}
+   }
    if(motions&&api.now&&api.motionsOn!==false)motions.update(dt,api.now);const N1=api.now,free=[0,1].map(i=>!(holds[i]||api.hands?.[i])),still=!!N1&&!N1.moving&&!N1.guard&&N1.strikeT==null&&N1.rollT==null&&!N1.airborne&&!N1.drawing,hung=!!hang&&api.hangOn!==false;api.sees={holds:[...holds],hands:api.hands,hilt:!!carry?.hilt,on:!!carry?.hilt?.on,still,base:base.w};if(hung)hang.update(dt,free.map((v,i)=>v&&still&&!(i===0&&N1.inSheath)));if(api.girdleOn!==false)girdle?.update(dt,api.now);limits?.update({dt,grip:hands&&!!grip?true:[false,!!carry?.hilt?.on]});girdle?.helpers(dt);root.computeWorldMatrix(true);record.living?.watch?.(null);alive(dt,false);if(api.clearOn!==false&&clear?.update(dt,[0,1].map(i=>!(holds[i]||api.hands?.[i])),!(hang&&api.hangOn!==false)&&!!api.now&&!api.now.moving&&!api.now.guard&&api.now.strikeT==null&&api.now.rollT==null&&!api.now.airborne&&!api.now.drawing))girdle?.helpers();
   },
   // Put somewhere else: cloth, breath and chest begin at rest.

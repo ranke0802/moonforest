@@ -119,6 +119,7 @@ import {createWarriorScabbard} from './v03/warrior-scabbard.js';
 import {createBackpedalPose,isBackpedalInput} from './v03/backpedal-pose.js';
 import {swordsmanshipMode,onSwordsmanshipModeChange} from './v03/swordsmanship-mode.js';
 import {wantsNewRika} from './v03/rika-new/flag.js';
+import {nativeRikaCounts,nativeRikaOn} from './v03/native-rika-fast.js';
 import {dressLater,othersFirst} from './v03/rika-new/later.js';
 import {besideFight} from './v03/title-camera.js';
 import {blowsOf} from './v03/strike-power.js';
@@ -529,7 +530,7 @@ function applyAdaptivePerformance(){try{globalThis.localStorage?.setItem(ADAPTIV
 let rollDirection={x:0,z:1},breakfallSeen=0;
 const strikeSampler=new PlayerStrikeSampler();
 // 0.3 jump (v03/jump-pose.js): the lift node's pose layer for the loaded player, and a scratch anchor.
-let jumpPose=null,jumpSurfaces=null,footDust=null,playerGaze=null,heroLife=null,createHeroLife=null,heroLifeAsked=false,warriorScabbard=null,backpedalPose=null,lastMoveDistance=0,lastMoveLocalFwd=0,lastMoveLocalRight=0,wasDodgeRoll=false,postRollFaceTime=0;const jumpBefore=new Vector3();
+let jumpPose=null,jumpSurfaces=null,footDust=null,playerGaze=null,heroLife=null,createHeroLife=null,heroLifeAsked=false,warriorScabbard=null,backpedalPose=null,lastMoveDistance=0,lastMoveLocalFwd=0,lastMoveLocalRight=0,wasDodgeRoll=false,postRollFaceTime=0,nativeRikaAnimSkipped=false;const jumpBefore=new Vector3();
 // render() scratch: positions before a move (read by the constraint calls only) and the run step.
 const recoilBefore=new Vector3(),rollBefore=new Vector3(),moveBefore=new Vector3(),moveForward=new Vector3(),moveRight=new Vector3(),moveDirection=new Vector3(),moveStep=new Vector3();
 const frameMovement={x:0,y:0,run:false,alive:true,backpedal:false,worldX:0,worldZ:0};const NO_DIRECTION=Object.freeze({x:0,z:0});
@@ -1448,7 +1449,7 @@ async function loadCharacter() {
     await migrateCachedGlb(config, manifestUrl);loadMark('load:cache-migrated');
     // Her clips with the joints put right, as they were written down the last time (v03/kept-clips.js).
     const heroClips=isV2()&&versionRoute.edition==='moonforest-0.4'?keptClips().read(clipKey('warrior-v3',config.model)):null;
-    world.dressHero=null;world.newRika?.dispose();world.newRika=null;judgedShield=null;meleeAim?.reset();meleeAim=null;jumpPose?.dispose();jumpPose=null;playerGaze?.reset();playerGaze=null;heroLife?.dispose();heroLife=world.heroLife=null;warriorScabbard?.dispose();warriorScabbard=world.warriorScabbard=null;backpedalPose?.dispose();backpedalPose=null;jumpSurfaces?.reset();jumpSurfaces=world.playerJumpSurfaces=null;footDust?.dispose();footDust=null;setPlayerGuardLift(0);swordTrail?.clear();if (animator) animator.dispose();
+    world.dressHero=null;world.newRika?.dispose();world.newRika=null;nativeRikaAnimSkipped=false;judgedShield=null;meleeAim?.reset();meleeAim=null;jumpPose?.dispose();jumpPose=null;playerGaze?.reset();playerGaze=null;heroLife?.dispose();heroLife=world.heroLife=null;warriorScabbard?.dispose();warriorScabbard=world.warriorScabbard=null;backpedalPose?.dispose();backpedalPose=null;jumpSurfaces?.reset();jumpSurfaces=world.playerJumpSurfaces=null;footDust?.dispose();footDust=null;setPlayerGuardLift(0);swordTrail?.clear();if (animator) animator.dispose();
     equipment?.dispose(); equipment = null;
     heroShade?.dispose();heroShade=null;heroNet?.dispose(true);heroNet=null;
     if (container) { for (const mesh of container.meshes) world.shadows.removeShadowCaster(mesh, false); container.dispose(); }
@@ -1985,7 +1986,11 @@ function render(dt) {
     }else if(!jumpShown&&result.state==='chainThrow'&&result.moving){
       chainRunTransition.clipTime=result.runClipTime;animator.transition('run',chainRunTransition);
     }else animator.transition(jumpShown?jumpShown.state:result.state==='chainThrow'?'shieldPush':result.state, jumpShown??result);
-    animator.update(result.captured||result.staggered||result.hitStopped?0:dt);
+    const animDt=result.captured||result.staggered||result.hitStopped?0:dt;
+    nativeRikaAnimSkipped=!lsActive&&!lsTap&&!jumpShown&&!(boss?.combatCount>0)&&!world.villageDoppelganger?.active&&!!world.newRika?.isNativePose?.(result,controller,warriorScabbard,world.v03Longsword);
+    world.newRika?.noteAnimSkipped?.(nativeRikaAnimSkipped);
+    if(nativeRikaAnimSkipped){animator.update(animDt,{skipWrite:true});nativeRikaCounts.animSkips++;}
+    else animator.update(animDt);
     world.villageDoppelganger?.updateBeforeAnim?.(dt);
     frameDiagnostics.measure('playerAnimationMs',playerAnimationStart);
     const attacking = !result.captured&&!result.staggered&&ATTACK_STATES.has(result.state);
@@ -2502,6 +2507,12 @@ try {
     if(warriorScabbard){
       const inCombat=(boss?.combatCount??0)>0||!!world.villageDoppelganger?.active;
       const isTitleAttract=!!(world.v03&&!world.v03.playing&&inCombat);
+      let skipOldBodyIk=nativeRikaAnimSkipped&&!inCombat&&!isTitleAttract&&!lsNowActive&&!world.riding?.active&&(world.riding?.phase??'on-foot')==='on-foot'&&!world.v03?.story?.sceneActive&&!world.v03?.holdsPlayer&&!world.chapterResidents?.pets?.busy&&!world.firstPerson?.active&&!combatResult.airborne&&!combatResult.captured&&!combatResult.staggered&&!combatResult.groggy&&!combatResult.guarding&&!(combatResult.chargeProgress>0)&&!controller?.dead;
+      if(nativeRikaAnimSkipped&&!skipOldBodyIk){
+        // Mid-frame aggro/scene transition after animator.update({skipWrite:true}): materialize old bones immediately.
+        animator.update(0);nativeRikaAnimSkipped=false;world.newRika?.noteAnimSkipped?.(false);
+      }
+      if(skipOldBodyIk)nativeRikaCounts.scabbardIkSkips++;
       warriorScabbard.update({
         dt:meleeAimDt,
         state:combatResult.state,
@@ -2524,6 +2535,7 @@ try {
         weaponProfile:equipment?.slots?.sword?.profile??'',
         weaponId:townServices?.equippedSwordId??'',
         unseen:world.v03?.party?.unseen===true,
+        skipBodyIk:skipOldBodyIk,
       });
       const pendingAttack=warriorScabbard.consumeReadyAttackDraw?.();
       if(pendingAttack&&ready&&allowed('attack')&&!controller?.dead&&(!boss?.active||boss.playerAlive)&&!controller?.captured&&!controller?.staggered&&!controller?.groggy&&!world.riding?.active&&!world.v03?.story?.dialogueOpen&&!townServices?.isOpen?.()){
@@ -2537,11 +2549,16 @@ try {
       const petting=world.chapterResidents?.pets?.busy===true,canGaze=!!(!petting&&world.gameplayV03&&world.v03?.playing&&!lsNowActive&&!world.firstPerson?.active&&!world.riding?.active&&!world.v03.story?.sceneActive&&!world.v03.holdsPlayer&&!combatResult.airborne&&!combatResult.captured&&!combatResult.staggered&&!combatResult.groggy&&!combatResult.guarding&&!ATTACK_STATES.has(combatResult.state)&&!controller?.dead);
       playerGaze.apply(meleeAimDt,canGaze);
       // At ease with the blade in its sheath she lives as the others do (v03/hero-life.js). Made at the first such moment, out of her own standing pose.
+      // When New Rika is worn, her own living-face owns breathing/blinking/glancing (hero-blink.js delegates to rikaNew.face()).
       const talk=!!world.v03?.story?.dialogueOpen,atEase=canGaze&&warriorScabbard?.mode==='noncombat'&&!warriorScabbard.transitioning&&combatResult.state==='idle'&&!combatResult.moving&&!(boss?.combatCount>0)&&!world.villageDoppelganger?.active&&!world.v03.party?.on;
-      // Fetched when it is first wanted: not a part of the first download.
-      if(atEase&&!createHeroLife&&!heroLifeAsked){heroLifeAsked=true;import('./v03/hero-life.js').then(made=>{createHeroLife=made.createHeroLife;},error=>{console.warn('[MoonForest 0.4] hero life',error);setTimeout(()=>{heroLifeAsked=false;},3e4);});}
-      if(atEase&&createHeroLife&&!heroLife&&container)heroLife=world.heroLife=createHeroLife({scene:world.scene,actor,nodes:container.transformNodes,forwardYaw:()=>config?.forwardYaw??0});
-      heroLife?.update(meleeAimDt,{quiet:atEase,looks:!talk,talk});
+      if(nativeRikaOn()&&world.newRika?.rika?.worn){
+        if(atEase)nativeRikaCounts.heroLifeSkips++;
+      }else{
+        // Fetched when it is first wanted: not a part of the first download.
+        if(atEase&&!createHeroLife&&!heroLifeAsked){heroLifeAsked=true;import('./v03/hero-life.js').then(made=>{createHeroLife=made.createHeroLife;},error=>{console.warn('[MoonForest 0.4] hero life',error);setTimeout(()=>{heroLifeAsked=false;},3e4);});}
+        if(atEase&&createHeroLife&&!heroLife&&container)heroLife=world.heroLife=createHeroLife({scene:world.scene,actor,nodes:container.transformNodes,forwardYaw:()=>config?.forwardYaw??0});
+        heroLife?.update(meleeAimDt,{quiet:atEase,looks:!talk,talk});
+      }
       if(petting)world.chapterResidents.pets.pose(meleeAimDt);
     }
     frameDiagnostics.measure('playerMeleeAimMs',meleeAimStart);

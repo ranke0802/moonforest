@@ -8,6 +8,7 @@ import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {HILTS} from '../../longsword-review/sword-arms.js';
 import {quickMatrices} from './quick.js';
+import {nativeRikaCounts,nativeRikaOn} from '../native-rika-fast.js';
 
 const short=name=>name.replace(/^.*mixamorig:/,'');
 export function createPuppet({scene,container,actor,carrier=null,grow=1}){
@@ -26,7 +27,9 @@ export function createPuppet({scene,container,actor,carrier=null,grow=1}){
  {const depth=n=>{let d=0;for(let p=n.parent;p;p=p.parent)d++;return d;};pairs.sort((a,b)=>depth(a.to)-depth(b.to));}
  const joint=name=>pairs.find(p=>short(p.from.name)===name)??null,hand=joint('RightHand'),line=[root,lift,seat,saddle],between=[hang];for(let n=hang.parent;n&&n!==actor;n=n.parent)between.unshift(n);if(hang===actor)between.length=0;
  // her fingers are read as turns only: nobody asks where they are
- const limbs=pairs.filter(p=>!/Hand(Thumb|Index|Middle|Ring|Pinky)\d/.test(p.from.name)).map(p=>p.to);
+ const hipsPair=joint('Hips');
+ const limbPairs=pairs.filter(p=>!/Hand(Thumb|Index|Middle|Ring|Pinky)\d/.test(p.from.name));
+ const limbs=limbPairs.map(p=>p.to),limbFroms=limbPairs.map(p=>p.from);
  // everything of the copy that is not a joint and lies above one (the model's own frame) stands still
  for(const to of twins.values())if(to!==saddle&&!pairs.some(p=>p.to===to))fixed.push(to);
  const body={actor:root,saddle,sword:null,anchor:null,harness:null,skeleton:{bones},run:null,ground:0},asset={skeletons:[body.skeleton],transformNodes:[...line,...fixed,...pairs.map(p=>p.to)],meshes:[]};
@@ -57,8 +60,18 @@ export function createPuppet({scene,container,actor,carrier=null,grow=1}){
    for(let i=0;i<sockets.length;i++)local(sockets[i].from,sockets[i].to);
    if(hand){const hilt=HILTS.get(hand.from);if(hilt)HILTS.set(hand.to,hilt);else HILTS.delete(hand.to);}
   },
+  // Native-pose fast copy: only actor world root, leap/seat, sockets, and Hips (skipping 59 other old bones).
+  copyHipsOnly(ground=null){
+   actor.computeWorldMatrix(true).decompose(S,root.rotationQuaternion,root.position);root.scaling.copyFrom(S).scaleInPlace(grow);body.ground=ground??root.position.y;
+   lift.position.setAll(0);lift.rotationQuaternion.copyFromFloats(0,0,0,1);seat.position.setAll(0);seat.rotationQuaternion.copyFromFloats(0,0,0,1);
+   if(between.length>1){local(between[0],lift);lift.position.y/=grow;}if(between.length)local(between.at(-1),seat);
+   if(hipsPair){const {from,to}=hipsPair;to.position.copyFrom(from.position);if(from.rotationQuaternion)to.rotationQuaternion.copyFrom(from.rotationQuaternion);}
+   for(let i=0;i<sockets.length;i++)local(sockets[i].from,sockets[i].to);
+  },
   // every matrix of it, parents first, once
   settle(){root.markAsDirty();for(let i=0;i<line.length;i++)line[i].computeWorldMatrix(true);for(let i=0;i<fixed.length;i++)fixed[i].computeWorldMatrix(true);for(let i=0;i<limbs.length;i++)limbs[i].computeWorldMatrix(true);},
+  // Native-pose fast settle: only root chain + fixed + Hips (enough for scabbard & belt harness).
+  settleHipsOnly(){root.markAsDirty();for(let i=0;i<line.length;i++)line[i].computeWorldMatrix(true);for(let i=0;i<fixed.length;i++)fixed[i].computeWorldMatrix(true);if(hipsPair)hipsPair.to.computeWorldMatrix(true);},
   // Sword, sheath and belt onto the copy. again: as they were shown last (a picture drawn once more while no time has gone by).
   wear(again=false){
    for(const o of things){const {n}=o;if(o.worn||n.isDisposed?.()||!n.isEnabled(false))continue;const to=again?o.shown:hook(n.parent);if(again?!to||o.at!==n.parent:!to){if(!again)o.shown=null;else if(o.goes===n.parent&&n.rotationQuaternion)lies(o);continue;}/* (the blade in its sheath goes with the sheath) */
@@ -69,8 +82,13 @@ export function createPuppet({scene,container,actor,carrier=null,grow=1}){
   // a sword that only kept its place on that hand then stood 15 cm beside hers in every paused picture.
   // (What goes with another thing, the blade in its sheath, is remembered by its place in that: her movements may have laid it otherwise than the game, a blade with two edges turned half about.)
   remember(){for(const o of things){const {n}=o;if(o.worn&&!o.inside){o.shown=n.parent;o.world.copyFrom(n.computeWorldMatrix(true));}else if(!o.worn&&n.rotationQuaternion&&!n.isDisposed?.()){o.goes=n.parent;o.lp.copyFrom(n.position);o.lq.copyFrom(n.rotationQuaternion);}else if(!o.worn)o.goes=null;}},
-  give(){
-   for(let i=0;i<pairs.length;i++)pairs[i].from.computeWorldMatrix();// (as the drawn skin of the old body would have asked them: what the game reads between two frames is the same)
+  give(skipOldFrom=false){
+   if(nativeRikaOn()){
+    if(skipOldFrom){nativeRikaCounts.giveNativeSkips++;}
+    else{for(let i=0;i<limbFroms.length;i++)limbFroms[i].computeWorldMatrix();nativeRikaCounts.giveFingerSkips++;}
+   }else{
+    for(let i=0;i<pairs.length;i++)pairs[i].from.computeWorldMatrix();// (as the drawn skin of the old body would have asked them: what the game reads between two frames is the same)
+   }
    for(const o of things){if(!o.worn)continue;o.worn=o.inside=false;const {n}=o;if(n.isDisposed?.())continue;n.parent=o.up;n.position.copyFrom(o.p);if(o.euler){n.rotationQuaternion=null;n.rotation.copyFrom(o.e);}else n.rotationQuaternion.copyFrom(o.q);n.scaling.copyFrom(o.s);n.markAsDirty();n.computeWorldMatrix();}
   },
   get worn(){for(const o of things)if(o.worn)return true;return false;},

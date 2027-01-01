@@ -31,6 +31,7 @@ import {createSheathStraps} from './page/src/sheath-straps.js';
 import {createSlimSheath} from './sheath.js';
 import {createArmOver} from './arm-over.js';
 import {createCollars} from './collars.js';
+import {nativeRikaCounts,nativeRikaOn} from '../native-rika-fast.js';
 
 export const RIKA_HEIGHT=HEIGHT.rika;
 // seconds in which a pose of her own goes over into one that a scene gives, and back
@@ -73,7 +74,7 @@ export async function createNewRika({world,scene=world.scene,container,actor,car
  // everything that is drawn of her; made anew only when something of it is put on or taken off
  let drawn=meshes,had=0;function all(){const list=cloak?.meshes??NONE,belt=straps?.mesh??null,slim=sheath?.meshes??NONE,mark0=list.length*4+(belt?2:0)+((list[0]?.uniqueId??0)+(slim[0]?.uniqueId??0)*4096)*64;if(mark0!==had){had=mark0;drawn=[...meshes,...list,...belt?[belt,...belt.getChildMeshes(true)]:NONE,...slim];for(const m of list)mark(m);mark(belt);for(const m of slim)mark(m);}return drawn;}
  // ---- a pose that comes from somebody else grows out of the last one (seen: she was in the picture before this one; posed: her joints have a pose, hidden or not)
- const memory=createPoseMemory(rig),lap={hold:0,lap:0};let plain=null,fade=0,seen=false,posed=false,look=null,first=true,disposed=false,state=null;
+ const memory=createPoseMemory(rig),lap={hold:0,lap:0};let plain=null,fade=0,seen=false,posed=false,look=null,first=true,disposed=false,state=null,nativeFrame=false;
  const own=rika.motions.list;
  // what a scene wants, last of all her movements
  const footing=createFooting({rig,root,meshes:skins,puppet,old}),steps={ground:0,bears:0,holds:null,own:false,terrain:null};
@@ -109,13 +110,21 @@ export async function createNewRika({world,scene=world.scene,container,actor,car
   /** Her lids and her mouth, as hero-blink.js has them for the old one. */
   face:()=>heroFace(()=>worn&&!disposed?record.living:null),
   // The pose of the old skeleton onto the copy, and what she carries with it. frame.js does its part between begin() and finish().
-  begin(ground=null,settle=true){hideOld();flash();bare();puppet.body.run=run?.()??null;puppet.copy(ground);puppet.wear();sheath?.size();rika.hangSheath();/* where it lay on her in the picture before, for all that asks for it from here on */if(settle)puppet.settle();},
+  begin(ground=null,settle=true,nativePose=false){
+   hideOld();flash();bare();puppet.body.run=run?.()??null;
+   if(nativePose&&nativeRikaOn()){nativeFrame=true;puppet.copyHipsOnly(ground);nativeRikaCounts.puppetCopySkips++;}
+   else{nativeFrame=false;puppet.copy(ground);}
+   puppet.wear();sheath?.size();rika.hangSheath();/* where it lay on her in the picture before, for all that asks for it from here on */
+   if(settle){if(nativeFrame)puppet.settleHipsOnly();else puppet.settle();}
+  },
   finish(dt,next=PLAIN){
    state=next;const quiet=!!next.plain;if(plain!==null&&quiet!==plain&&seen){memory.store();fade=FADE;if(quiet){for(const m of own)if(m.name!=='adapt')m.rest?.();}}
    plain=quiet;for(const m of own)if(m.name!=='adapt')m.off=quiet;look=next.look??null;looks=!quiet&&next.looks===true;const holds=next.holds??NOBODY;
    if(rika.fit){const s=quiet?next.skirt:null,k=dt>0?1-Math.exp(-dt*12):s?1:0;if(quiet||lap.hold>0||lap.lap>0){for(const n of ['hold','lap']){lap[n]+=((s?.[n]??0)-lap[n])*k;if(lap[n]<.002)lap[n]=0;}rika.fit.hold=lap.hold;rika.fit.lap=lap.lap;}rika.fit.wraps=!quiet;}
    if(quiet){nothing.holds=holds;nothing.yaw=next.now?.yaw??0;nothing.inSheath=next.now?.inSheath??true;nothing.hilt=next.now?.hilt??null;nothing.mouth=next.now?.mouth??null;nothing.scene=next.now?.scene??true;nothing.struck=next.now?.struck??null;nothing.caught=next.now?.caught??null;nothing.fight=next.now?.fight??false;}rika.now=quiet?nothing:next.now;
-   rika.take(dt,puppet.asset,puppet.body.saddle,{hands:next.hands??true,grip:!!next.grip,holds,carry:quiet?null:next.carry??null});
+   const useNative=nativeFrame&&!quiet&&!next.adapt&&next.nativePose===true;
+   if(!useNative)nativeFrame=false;
+   rika.take(dt,puppet.asset,puppet.body.saddle,{hands:next.hands??true,grip:!!next.grip,holds,carry:quiet?null:next.carry??null,nativePose:useNative});
    // while the skirt is a net of its own the copies for a distance, which have it in one with her, stand back
    if(wrap&&wrap.on!==laid){laid=wrap.on;lighter.near(laid);}
    if(sword)rika.grasp(dt,sword,next.on??holds);else{straps?.update(dt);cloak?.update(dt);}over.from(cloak?.worn==='fur'?cloak.cape?.made:null);over.sheathed(sheath?puppet.body.anchor:null);seen=posed=true;state=null;
@@ -125,9 +134,9 @@ export async function createNewRika({world,scene=world.scene,container,actor,car
    if(!(dt>0)&&!next&&posed){puppet.wear(true);change();twice=true;cloak?.again();return true;}
    api.begin(next?.ground??null);next?.before?.(dt);api.finish(dt,next??PLAIN);return true;
   },
-  leave(){if(disposed||!puppet.worn)return;puppet.remember();if(twice){change();twice=false;}else{keep();rika.leave();}release.restore();puppet.give();},
+  leave(){if(disposed||!puppet.worn)return;puppet.remember();if(twice){change();twice=false;}else{keep();rika.leave();}release.restore();const skipFrom=nativeFrame;nativeFrame=false;puppet.give(skipFrom);},
   // put somewhere else: cloth, breath and all that glides begin at rest there
-  rest(){rika.rest();release.rest();footing.rest();const s=puppet.body.saddle;s.position.setAll(0);s.rotationQuaternion.copyFromFloats(0,0,0,1);lap.hold=lap.lap=0;fade=0;seen=posed=false;},
+  rest(){nativeFrame=false;rika.rest();release.rest();footing.rest();const s=puppet.body.saddle;s.position.setAll(0);s.rotationQuaternion.copyFromFloats(0,0,0,1);lap.hold=lap.lap=0;fade=0;seen=posed=false;},
   dispose(){if(disposed)return;api.leave();disposed=true;if(container.rikaNew===api)delete container.rikaNew;unmark();showOld();lighter.dispose();throwAway();puppet.dispose();meshes.length=0;look=state=null;},
  };
  // How her fingers lie round a hilt, and how the two skeletons stand to each other: read off her standing clip, on the copy alone.

@@ -287,6 +287,7 @@ export function createWarriorScabbard({
     weaponProfile = '',
     weaponId = '',
     unseen = false,
+    skipBodyIk = false,
   } = {}) {
     if (disposed) return false;
     stance.unseen = unseen === true && hiddenArms;
@@ -410,7 +411,7 @@ export function createWarriorScabbard({
       if (stance.mode !== 'noncombat') {
         stance.setMode('noncombat');
       }
-      return stance.apply({ dt: step, enabled: true, state: moving ? 'run' : 'idle', moving, sprinting });
+      return stance.apply({ dt: step, enabled: true, state: moving ? 'run' : 'idle', moving, sprinting, skipBodyIk });
     }
 
     // 6. Active combat (engaged enemies or attract battle):
@@ -441,7 +442,7 @@ export function createWarriorScabbard({
     } else if (stance.mode === 'combat' && !stance.transitioning) {
       lastDesiredReason = moving ? 'combat-linger-run' : 'combat-linger-idle';
     }
-    return stance.apply({ dt: step, enabled: true, state: moving ? 'run' : 'idle', moving, sprinting });
+    return stance.apply({ dt: step, enabled: true, state: moving ? 'run' : 'idle', moving, sprinting, skipBodyIk });
   }
 
   function dispose() {

@@ -1012,7 +1012,7 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
 
   const hasDrawMotion=!!transition&&(state==='idle'||state==='run');
   if(!(relaxWeight>1e-4)&&!(combatGuardWeight>1e-4)&&!hasDrawMotion)return false;
-  if(unseen&&!judging)return false;
+  if((unseen||context.skipBodyIk===true)&&!judging)return false;
   if(!actor||actor.isDisposed?.()||!rArm||!rFore||!rHand)return false;
 
   // Drawing and sheathing move the sockets too and keep the full walk up the skeleton; the steady poses only turn joints.
