@@ -118,8 +118,8 @@ export function createFurCape({scene,rika,shadows=null,sheath=()=>null,sword=()=
      const ds=Math.max(Math.abs(sx-lastW[nj*12+3]),Math.abs(sy-lastW[nj*12+4]),Math.abs(sz-lastW[nj*12+5]),Math.abs(wx-lastW[nj*12+6]),Math.abs(wy-lastW[nj*12+7]),Math.abs(wz-lastW[nj*12+8]));
      if(ds>diff)diff=ds;
      const p=env.pose,armsSettled=!p||((p.out[0]<=.001||p.out[0]>=.999)&&(p.out[1]<=.001||p.out[1]>=.999));
-     // Idle breath cadence (~12Hz while standing settled within 6mm; wakes on frame 1 of any walk/turn/combat).
-     if(diff<.006&&armsSettled&&cloth.isQuiet()&&trim.isQuiet()&&capeAcc+dt<.085){
+     // Only skip when truly frozen (<0.3mm, e.g. hitstop/static preview); live idle breathing (>0.3mm) runs at full frame rate with zero cloth stepping.
+     if(diff<.0003&&armsSettled&&cloth.isQuiet()&&trim.isQuiet()&&capeAcc+dt<.05){
       capeAcc+=dt;rikaClothStats.capeSkips++;return;
      }
     }
