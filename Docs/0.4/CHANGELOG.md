@@ -16,7 +16,7 @@
 - **겨울·밤 무손실 최적화(`v03/look/{ground-snow-glsl,sky-glsl,ground-cache-glsl,ground-cover}.js`, `village-toon.js`, `tests/v04-winternight.test.js`, 끄기 `?fast-winternight=0`)**:
   - `lkSnowOn`→`lkSnowLit` 미세 노이즈(`lkTile`)·거리 계산 재사용 및 48m 밖 `roll` 텍스처 조회 생략.
   - `lkThrough` 겨울 침엽/활엽 미사용 분기 및 여름 원거리 `faint` 조회 생략, `VillageToonShade` 수직 벽(`lkN.y < 0.20`)·높은 지붕(`lkHigh >= 0.999`)의 `lkShade` 조회 제거.
-  - `ground-cache-glsl` `lkSnowMuch()`·태양 방위 정점 호이스팅, 40m 밖 `nC`·완전 설원(`buried`) 불필요 법선/낙엽 연산 생략, 평탄 설원 `vLgSky` 재사용.
+  - `ground-cache-glsl` `lkSnowMuch()`·태양 방위 정점 호이스팅, 40m 밖 `nC`·완전 설원(`buried`) 불필요 법선/낙엽 연산 및 평탄 설원 중복 정규화 생략.
   - `createGroundTone`이 야간(`22:30`) 정지 중 `fireflyLight[3]`의 완만한 호흡(`0.22Hz`)만으로 매 프레임 `!quiet`를 걸지 않게 보정해 야간 정지 `ground.calm` 절감을 복구(이동·동굴 전환 시 즉시 기동).
 - **안정본 복구 지점 유지**: 크로마 어워즈 제출용 안정본 태그 `chroma-awards-stable-507c118a`(`507c118a`)는 그대로 보존한다.
 

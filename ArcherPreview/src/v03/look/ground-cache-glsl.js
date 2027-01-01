@@ -42,11 +42,7 @@ varying highp vec4 vLgIn;      // xy: hands, zw: the baked shade
 varying mediump vec4 vLgFar;   // x: near 0..1, y: how still the strokes are, z: metres to the eye, w: light that shines through the blades
 varying mediump vec4 vLgAir;   // the air between the eye and the place
 varying mediump vec4 vLgSky;   // rgb: light of the sky on it, w: the clouds' shadow
-${WN_FAST?`varying mediump vec4 vLgSnow;  // x: lkSnowMuch(), yz: normalize(lkToward.xz), w: length(lkToward.xz)
-mediump vec3 lgSnowLightOf(mediump vec3 sky,mediump float lit,mediump float rim,mediump float sun,mediump float open){
- mediump float s=(.20+.28*smoothstep(-.46,-.24,lit)+.38*smoothstep(-.25,-.03,lit)+.14*smoothstep(.04,.22,lit))*sun;
- return LK_SNOW*(mix(vec3(dot(lkSun.rgb,vec3(.3333))),lkSun.rgb,.80)*s+mix(vec3(dot(sky,vec3(.3333))),sky,.80)*open)*(1.-.20*rim);
-}`:''}
+${WN_FAST?'varying mediump vec4 vLgSnow;  // x: lkSnowMuch(), yz: normalize(lkToward.xz), w: length(lkToward.xz)':''}
 mediump vec3 lgRowOf(highp float x,highp float y){return textureLod(lgRows,vec2(${at('x')},y),0.).rgb;}
 mediump float lgStep3(mediump float x){x=clamp(x,0.,1.);return x*x*(3.-2.*x);}
 // lgBands with half floats. w: 1/(2*soft)
@@ -193,7 +189,7 @@ vec3 lgShown;
     ${WN_FAST?`bool flatN=down.x==0.&&down.y==0.;vec3 n_=flatN?lgN:normalize(vec3(lgN.x+down.x*relief,lgN.y,lgN.z+down.y*relief));`:`vec3 n_=normalize(vec3(lgN.x+down.x*relief,lgN.y,lgN.z+down.y*relief));`}
     float dirt=0.;if(on<.42&&max(cart,bare)>0.)dirt=max(cart,bare*.8)*smoothstep(.42,-.05,on)*smoothstep(.35,.62,height*.5+nC.y*.5+.25)*deep;
     float lit=dot(n_,lgL)-lgL.y+(rise*(1.5+4.*rim)*(1.-in_)+dot(lean*.55+hoof.xy*.30,T))*relief*${WN_FAST?'vLgSnow.w':'length(lgL.xz)'}+.10*pit.w;
-    vec3 white=${WN_FAST?'flatN&&steep<=.13?lgSnowLightOf(vLgSky.rgb,lit,rim*(1.-in_),sun_*pit.y,mix(.62,1.,shade.b)*(1.-shut_*.40)*pit.z):lkSnowLight(n_,lit,rim*(1.-in_),sun_*pit.y,mix(.62,1.,shade.b)*(1.-shut_*.40)*pit.z)':'lkSnowLight(n_,lit,rim*(1.-in_),sun_*pit.y,mix(.62,1.,shade.b)*(1.-shut_*.40)*pit.z)'};if(pit.x>0.)white*=mix(vec3(1.),vec3(.64,.82,1.),min(1.,pit.x*14.)*(1.-.40*pit.y));if(dirt>0.)white*=mix(vec3(1.),vec3(.70,.60,.50),dirt*.75);if(sole>0.)white*=mix(vec3(1.),vec3(.70,.69,.67)*(1.-.30*lkTraceShade),min(1.,sole*2.5));
+    vec3 white=lkSnowLight(n_,lit,rim*(1.-in_),sun_*pit.y,mix(.62,1.,shade.b)*(1.-shut_*.40)*pit.z);if(pit.x>0.)white*=mix(vec3(1.),vec3(.64,.82,1.),min(1.,pit.x*14.)*(1.-.40*pit.y));if(dirt>0.)white*=mix(vec3(1.),vec3(.70,.60,.50),dirt*.75);if(sole>0.)white*=mix(vec3(1.),vec3(.70,.69,.67)*(1.-.30*lkTraceShade),min(1.,sole*2.5));
     if(rim>.01){${WN_FAST?'if(!water)lgV=normalize(lkEye.xyz-lgP);':''}float back=max(0.,-dot(lgV,lgL));white+=LK_SNOW*sunny*(rim*back*back*.40*sun_*lgSite.w);}
     if(lgD<3.8&&lgOn.z>0.){${WN_FAST?'if(!water&&rim<=.01)lgV=normalize(lkEye.xyz-lgP);':''}highp vec2 g=xz*180.,id=floor(g),h=lgHash(id);vec2 r=fract(g)-.5;float flash=fract(h.x*17.3+dot(lgV.xz,vec2(h.y*31.,h.x*27.)));white+=sunny*(1.5*sun_*lgOn.z*step(.93,h.y)*smoothstep(.90,.98,flash)*(1.-smoothstep(.12,.46,length(r)))*(1.-smoothstep(2.4,3.8,lgD)));}
     c=mix(c,white,x);stuff=mix(stuff,LK_SNOW*.45,x);

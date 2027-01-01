@@ -2,7 +2,7 @@
 // - SNOW_GLSL reuses lkSnowFine & lkSnowDist from lkSnowOn inside lkSnowLit and skips roll texture fetch beyond 48m.
 // - LOOK_LIGHT_GLSL lkThrough skips unused fir/deciduous texture reads in winter and distant faint reads in summer.
 // - VillageToonShade early-outs vertical walls (<0.20) before lkSnowSky and skips lkShade fetch on high roofs (>=0.999).
-// - LEAN_VERTEX/LEAN_BODY hoist lkSnowMuch() & sun-azimuth to vertex varying, skip >40m nC noise read, skip dead buried normal/leaf math, and reuse vertex vLgSky on flat snow.
+// - LEAN_VERTEX/LEAN_BODY hoist lkSnowMuch() & sun-azimuth to vertex varying, skip >40m nC noise read, skip dead buried normal/leaf math, and skip redundant flat-snow normalize.
 // - createGroundTone stays quiet at night when fireflyLight is stationary, restoring idle calm throttling at 22:30.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,9 +23,9 @@ test('winternight fast switch defaults on and shader optimizations are present',
  assert.match(LOOK_LIGHT_GLSL, /float sMix=smoothstep\(\.40,\.60,g\)/);
  assert.match(LEAN_VERTEX_DEFINITIONS, /vLgSnow/);
  assert.match(LEAN_VERTEX, /vLgSnow=vec4/);
- assert.match(LEAN_DEFINITIONS, /lgSnowLightOf/);
  assert.match(LEAN_BODY, /vLgSnow\.x/);
  assert.match(LEAN_BODY, /if\(!buried\)/);
+ assert.doesNotMatch(LEAN_BODY, /vLgSky\.rgb/);
 
  const engine = new NullEngine();
  engine._webGLVersion = 2;
