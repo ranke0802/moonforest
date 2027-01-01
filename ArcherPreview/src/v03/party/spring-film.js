@@ -28,8 +28,8 @@ export const FILM=Object.freeze({
  view:Object.freeze({
   road:Object.freeze({eye:V([.95,1.12,5.60],[.55,1.26,3.15]),aim:V([.10,1.22,0],[-.04,1.30,.10]),seconds:9}),
   faces:Object.freeze({eye:V([.42,1.34,1.62],[.30,1.36,1.38]),aim:V([-.12,1.50,.16],[-.14,1.51,.18]),seconds:8}),
-  // Close-up from above Elena's upturned face and chest: both closed eyes read cleanly below the bangs, her curled left hand grips the dried flower on her chest, and Vivian's face & lower waist strap stay cleanly out of frame.
-  hand:Object.freeze({eye:V([-.32,1.89,.58],[-.29,1.81,.55]),aim:V([-.285,1.375,.45],[-.275,1.385,.455]),seconds:6}),
+  // Framing shows BOTH Vivian's uncropped face looking down and Elena's upturned face + curled left fingers visibly gripping the dried flower stem.
+  hand:Object.freeze({eye:V([-.34,1.68,1.16],[-.30,1.64,1.06]),aim:V([-.14,1.41,.37],[-.15,1.40,.38]),seconds:6}),
  }),
  // The still melts (seconds: how long it stands while the morning is made behind it, how long it takes); the lens leaves the flower, and is on the road.
  melt:Object.freeze([.35,1.9]),leave:Object.freeze([2.6,9.4]),near:.92,brush:2.1,room:.66,
@@ -44,12 +44,12 @@ const ease=v=>v<=0?0:v>=1?1:v*v*(3-2*v),span=(t,[from,to])=>ease((t-from)/(to-fr
 const m=name=>'mixamorig:'+name;
 // Her left hand on her breast, curled tightly around the dried flower stem (fallen-elena.glb carries rigged finger joints hand_f1L/hand_f2L/hand_thL).
 export const FLOWER_ARM=Object.freeze([[m('LeftArm'),m('LeftForeArm'),[.168,.869,.465]],[m('LeftForeArm'),m('LeftHand'),[.472,-.491,-.732]],[m('LeftHand'),m('LeftHandMiddle1'),[-.03,-.36,-.93]]].map(Object.freeze));
-// Turn the clenched fist partially thumb-up / side-on toward the lens so the curled fingers and thumb visibly grip the stem over her breast.
-const THUMB=Object.freeze([.74,.67,-.04]);
+// Rotate the clenched hand so the curled fingers and thumb wrapping around the dried stem face cleanly toward the camera (3/4 finger/thumb side, not flat back of hand).
+const THUMB=Object.freeze([.22,.62,.75]);
 // Finger curl angles (radians, local bone axes measured on fallen-elena.glb: -Z flexes hand_f1L/f2L into palm).
 const GRIP=Object.freeze({f1:-1.18,f2:-1.34,thX:.48,thY:-.52,thZ:-.62});
-// The stem held inside the hollow of her curled hand: enters cleanly at the pinky side, wrapped inside her fingers and thumb, blossom rising clearly above her thumb toward her chin.
-const HELD=Object.freeze({size:.58,below:.36,under:.012,back:.032,lean:.04,bend:.45});
+// The stem held inside the hollow of her curled hand: clearly clasped by curled fingers & thumb, blossom rising prominently above her thumb toward her chin.
+const HELD=Object.freeze({size:.64,below:.34,under:.006,back:.018,lean:.06,bend:.42});
 
 // ----- the flower -----
 // The clump of the model (scripts drew it: six of them, one after the other): corners of its stem, blossom, stamens and leaf.
