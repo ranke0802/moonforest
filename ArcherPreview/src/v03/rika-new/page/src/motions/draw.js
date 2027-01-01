@@ -86,23 +86,26 @@ export function create({kit,rig}){
   tell:()=>({out:leg.out.x/D,cost:elbow.cost,kind,t,x:blade.x,free:blade.free,lead,miss:hands[1].miss}),
   update(dt,s){
    const T=find();if(!T)return;undo(T.sword);undo(T.sheath);undo(T.harness);readPose(rig);for(const r of rows)r.in.copyFrom(r.j.node.rotationQuaternion);
-   const attacking=ATTACKS.has(s.state)&&!s.ring;root.computeWorldMatrix(true);root.getWorldMatrix().invertToRef(toModel);
+   const attacking=ATTACKS.has(s.state)&&!s.ring;
    // ---- what begins, what ends
    if(first){first=false;for(const r of rows){r.was.copyFrom(r.in);r.before.copyFrom(r.in);}Object.assign(was,{drawing:s.drawing,ring:s.ring,inSheath:s.inSheath,state:s.state,attacking});blade.free=!s.inSheath;}
    const begins=s.drawing!==was.drawing?s.drawing:null,ends=was.drawing&&!s.drawing;
-   const rolls=s.rollT!=null;if(begins){elbow.at=null;own=resume=0;}if(begins==='draw'&&!rolls){kind='draw';t=0;x0=blade.x;hands.forEach(h=>h.from=h.last??pose(h.c));for(const f of feet){f.at=f.lastP??f.c.p.clone();f.q=f.lastQ??f.c.q.clone();f.free=0;f.landed=false;f.el=null;f.gone=0;f.goal=null;toWorld(f);}}
-   else if(begins==='sheathe'&&!rolls){kind='sheathe';t=0;hands.forEach(h=>h.from=h.last??pose(h.c));}
-   if(s.ring&&!was.ring&&was.inSheath&&!s.inSheath){kind='ring';t=0;elbow.at=null;x0=blade.x;hands.forEach(h=>h.from=h.last??pose(h.c));}
+   const rolls=s.rollT!=null;if(begins){elbow.at=null;own=resume=0;}if(begins==='draw'&&!rolls){kind='draw';t=0;x0=blade.x;hands.forEach(h=>h.from=h.last?{p:h.last.p.clone(),q:h.last.q.clone(),pole:h.last.pole.clone()}:pose(h.c));for(const f of feet){f.at=f.lastP?f.lastP.clone():f.c.p.clone();f.q=f.lastQ?f.lastQ.clone():f.c.q.clone();f.free=0;f.landed=false;f.el=null;f.gone=0;f.goal=null;toWorld(f);}}
+   else if(begins==='sheathe'&&!rolls){kind='sheathe';t=0;hands.forEach(h=>h.from=h.last?{p:h.last.p.clone(),q:h.last.q.clone(),pole:h.last.pole.clone()}:pose(h.c));}
+   if(s.ring&&!was.ring&&was.inSheath&&!s.inSheath){kind='ring';t=0;elbow.at=null;x0=blade.x;hands.forEach(h=>h.from=h.last?{p:h.last.p.clone(),q:h.last.q.clone(),pole:h.last.pole.clone()}:pose(h.c));}
    const ended=was.attacking&&!attacking&&!s.ring&&!s.airborne,starts=!was.attacking&&attacking&&since<.12;since=s.drawing?0:since+dt;if(ended||starts||was.drawing&&!s.drawing){shake=3;if(!blade.free||!busyWas){hands[1].rel=null;}}else if(shake>0)shake--;changed=shake>0||s.drawing!==was.drawing;
    if(kind==='draw'&&!s.drawing||kind==='sheathe'&&!s.drawing){const by=kind;kind=null;trigger(rows.filter(r=>r.j!==hips&&!(/Leg|Foot|Toe/.test(r.j.name))),dt);void by;}
    else if(rolls&&(kind||!was.rolls&&since<.3)){kind=null;blade.fly=null;shake=3;rollShake=2;}if(shake>0&&(!rolls||since<.3&&!was.rolls||rollShake-->0))trigger(rows.filter(r=>r.j!==hips&&!(/Leg|Foot|Toe/.test(r.j.name))),dt);was.rolls=rolls;
    if(kind==='draw'){if(s.airborne)resume=Math.max(DRAW.pull,own);else own+=Math.max(0,s.drawT-(begins?0:was.drawT));t=own;}else if(kind==='sheathe')t=s.drawT;else if(kind==='ring'){t+=dt;if(!s.ring||t>.55){if(t<=.4)trigger(rows.filter(r=>r.j!==hips&&!(/Leg|Foot|Toe/.test(r.j.name))),dt);kind=null;blade.fly=null;}}
    if(lead>0){lead-=dt;for(const r of rows){fade(r.o,DRAW.lead,dt);}if(lead<=0)drop(rows);}
    const busy=busyNow=busyWas=!!(kind||swivel.x>.002||aside.x>.0005||lead>0||blade.sinceFree<.5||blade.x>.0005&&!blade.free||back.x>.0005||Math.abs(leg.out.x)>1e-3||Math.abs(sink.x)>.0005||look.x>.004||down.x>.004||feet.some(f=>f.at));
+   if(busy||!s.inSheath||blade.seat==null){root.computeWorldMatrix(true);root.getWorldMatrix().invertToRef(toModel);}
    if(busy)work(dt,s,T,attacking);else{blade.free=!s.inSheath;blade.x=0;if(s.inSheath&&blade.seat==null)blade.seat=place(T.sword.n).s;/* how large it is in its sheath: known before the first draw */if(s.inSheath)blade.lp=blade.bp=null;else{const g=place(T.sword.n);blade.bp=blade.lp;blade.bq=blade.lq;blade.bs=blade.ls;blade.lp=g.p;blade.lq=g.q;blade.ls=g.s;}}
    s.tube=busy&&!blade.free;// (stance.js: the blade is still inside)
    // ---- kept for the next frame
-   readPose(rig);for(const h of hands)h.last={...pose(h.c),pole:across(h.b.p.subtract(h.a.p),h.c.p.subtract(h.a.p).normalize())};for(const f of feet){f.lastP=f.c.p.clone();f.lastQ=f.c.q.clone();}
+   if(busy)readPose(rig);
+   for(const h of hands){if(!h.last)h.last={p:V(0,0,0),q:new Quaternion(),pole:V(0,0,0)};h.last.p.copyFrom(h.c.p);h.last.q.copyFrom(h.c.q);h.last.pole.copyFrom(across(h.b.p.subtract(h.a.p),h.c.p.subtract(h.a.p).normalize()));}
+   for(const f of feet){(f.lastP??=V(0,0,0)).copyFrom(f.c.p);(f.lastQ??=new Quaternion()).copyFrom(f.c.q);}
    for(const r of rows){r.inWas.copyFrom(r.in);r.before.copyFrom(r.was);r.was.copyFrom(r.j.node.rotationQuaternion);}was.drawing=s.drawing;was.drawT=s.drawT;was.ring=s.ring;was.inSheath=s.inSheath;was.state=s.state;was.attacking=attacking;
   }};
  function toWorld(f){const m=root.getWorldMatrix();f.w=Vector3.TransformCoordinates(f.at,m);f.wq=root.rotationQuaternion.multiply(f.q);}

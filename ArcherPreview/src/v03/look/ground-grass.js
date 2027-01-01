@@ -119,19 +119,25 @@ export function createMeadow({scene,engine,camera,map,touch,options,light,sun,ar
  const measure=()=>{const h=engine.getRenderHeight()*engine.getHardwareScalingLevel();if(h===high)return;high=h;upright=touch?Math.max(.62,Math.min(1,(h/740)**.62)):1;last[0]=NaN;stretch();};
  function stretch(){const s=reach*upright;law.full=rich.full*s;law.even=rich.even*(.4+.6*s);for(let i=0;i<2;i++){law.knees[i]=rich.knees[i]*s;law.blocks[i]=rich.blocks[i]*s;}law.near=law.blocks[0];at.thin.x=law.full;at.thin.y=law.even;at.knees.x=law.knees[0];at.knees.y=law.knees[1];}
  const draw=dt=>{reach=reach<wanted?Math.min(wanted,reach+dt*.25):Math.max(wanted,reach-dt*.25);stretch();last[0]=NaN;};
- let gone=false,ready=false,last=[NaN,0,0,0,0,0,0],stamp=-1;
- const how={cold:0,cut:0,grows:true,wholeSquares:false};let was=null,wasLay=null;
+ let gone=false,ready=false,last=[NaN,0,0,0,0,0,0],stamp=-1,waitCooldown=0;
+ const how={cold:0,cut:0,grows:true,wholeSquares:false,pad:false};let was=null,wasLay=null;
  function lay(){
   const layFast=groundLayOn();
-  strips.step();if(was!==tufts||wasLay!==layFast){was=tufts;wasLay=layFast;last[0]=NaN;}
+  strips.step();if(was!==tufts||wasLay!==layFast){was=tufts;wasLay=layFast;last[0]=NaN;waitCooldown=0;}
+  const widePad=layFast&&!strips.cut;
   const eye=camera.globalPosition,m=camera.getViewMatrix().m,k=Math.tan(camera.fov/2);
-  const minDot=layFast?.99900:.99939;
-  if(Math.abs(eye.x-last[0])+Math.abs(eye.y-last[1])+Math.abs(eye.z-last[2])<.44&&-m[2]*last[3]-m[6]*last[4]-m[10]*last[5]>minDot&&Math.abs(k-last[6])<.004){if(layFast)groundLayStats.grassSkips++;return;}
+  const maxMove=widePad?.95:.44,minDot=widePad?.99619:layFast?.99900:.99939;
+  const moved=!(Math.abs(eye.x-last[0])+Math.abs(eye.y-last[1])+Math.abs(eye.z-last[2])<maxMove&&-m[2]*last[3]-m[6]*last[4]-m[10]*last[5]>minDot&&Math.abs(k-last[6])<.004);
+  if(!moved){
+   if(!waitCooldown){if(layFast)groundLayStats.grassSkips++;return;}
+   if(--waitCooldown>0){if(layFast)groundLayStats.grassSkips++;return;}
+  }
   if(layFast)groundLayStats.grassRuns++;
   last[0]=eye.x;last[1]=eye.y;last[2]=eye.z;last[3]=-m[2];last[4]=-m[6];last[5]=-m[10];last[6]=k;
   at.thin.w=2*k/engine.getRenderHeight();
   // (what grows is reckoned with the whole noise of the ground: while the author's switch for it is moving, all is sent)
-  how.cold=light.uniforms?.lkSnow?.z??0;how.wholeSquares=!tufts;how.cut=strips.cut;how.grows=tone.on[0]===1;picker.pick(camera.getViewMatrix().multiplyToRef(camera.getProjectionMatrix(),clip).m,eye,law,how);if(picker.waits)last[0]=NaN;
+  how.cold=light.uniforms?.lkSnow?.z??0;how.wholeSquares=!tufts;how.cut=strips.cut;how.grows=tone.on[0]===1;how.pad=widePad;picker.pick(camera.getViewMatrix().multiplyToRef(camera.getProjectionMatrix(),clip).m,eye,law,how);
+  waitCooldown=picker.waits?(widePad?4:1):0;
   for(let i=0;i<parts.length;i++)parts[i].send(list);
  }
  const waiting=(async()=>{for(const part of parts){part.mesh.thinInstanceCount=1;await material.forceCompilationAsync(part.mesh,{useInstances:true}).catch(()=>{});part.mesh.thinInstanceCount=0;}ready=!gone;})();
