@@ -79,9 +79,10 @@ export function createTitleAttractController({
    wanted = Math.min(wanted, view.radius);
    pitch = Math.max(pitch, view.beta);
   }
-  const quick = drawn ? 1 : Math.min(1, k * 2.5);
-  camera.radius += (wanted - camera.radius) * (drawn || wanted < camera.radius ? quick : k);
-  camera.beta += (pitch - camera.beta) * (drawn || pitch > camera.beta ? quick : k);
+  const snap = drawn || state.stagingTitle === true;
+  const quick = snap ? 1 : Math.min(1, k * 2.5);
+  camera.radius += (wanted - camera.radius) * (snap || wanted < camera.radius ? quick : k);
+  camera.beta += (pitch - camera.beta) * (snap || pitch > camera.beta ? quick : k);
  }
 
  // The picture of the title: whoever fights stands right of the menu with the beast beyond them, wholly in it, and their faces are
@@ -89,10 +90,11 @@ export function createTitleAttractController({
  // side where the beast is to the right, and stands as far back as all of them need. focus: main.js takes it as `cameraFocusOffset`.
  const focus = {x: 0, y: 0, z: 0, weight: 0};
  function compose(dt, player, target, camera) {
-  const at = target?.actor.position; if (!at || !state.revealed || !(dt > 0)) return;
+  const at = target?.actor.position; if (!at || (!state.revealed && !state.stagingTitle) || !(dt > 0)) return;
+  const snap = drawn || state.stagingTitle === true;
   const p = player.position, dx = at.x - p.x, dz = at.z - p.z, far = Math.hypot(dx, dz); if (!(far > .3) || far > 14) return;
-  const sway = Math.sin((state.sway = (state.sway ?? 0) + dt) * VIEW.pace) * VIEW.sway, off = Math.atan2(dz, dx) + VIEW.turn + sway - camera.alpha, by = Math.atan2(Math.sin(off), Math.cos(off));
-  camera.alpha += drawn ? by : Math.sign(by) * Math.min(Math.abs(by) * VIEW.rate, VIEW.most) * Math.min(.1, dt); // nobody sees it go there behind the curtain
+  const sway = Math.sin((state.sway = (state.sway ?? 0) + (state.revealed ? dt : 0)) * VIEW.pace) * VIEW.sway, off = Math.atan2(dz, dx) + VIEW.turn + sway - camera.alpha, by = Math.atan2(Math.sin(off), Math.cos(off));
+  camera.alpha += snap ? by : Math.sign(by) * Math.min(Math.abs(by) * VIEW.rate, VIEW.most) * Math.min(.1, dt); // nobody sees it go there behind the veil/curtain
   // Along the picture's right, from the hero: everybody's near and far end.
   const rx = Math.sin(camera.alpha), rz = -Math.cos(camera.alpha), foe = dx * rx + dz * rz, wide = VIEW.beast * Math.max(1, (target.radius ?? 1) / 1.1), ally = state.pair ? party.ally : null;
   let low = Math.min(-VIEW.body, foe - wide), high = Math.max(VIEW.body, foe + wide), ax = 0, az = 0;
@@ -100,33 +102,43 @@ export function createTitleAttractController({
   const aspect = Math.max(.8, api.world.scene?.getEngine?.()?.getAspectRatio?.(camera) || 1.78), half = (high - low) / (VIEW.right - VIEW.left);
   state.arm = Math.max(VIEW.near, Math.min(VIEW.back, half / (Math.tan((camera.fov ?? .65) / 2) * aspect) + 1));
   // In depth between them; across so that the nearest end stands beside the menu.
-  const mid = low - VIEW.left * half, depth = ((dx + ax) * rz - (dz + az) * rx) / (ally ? 3 : 2), k = focus.weight > 0 && !drawn ? 1 - Math.exp(-2.2 * dt) : 1;
+  const mid = low - VIEW.left * half, depth = ((dx + ax) * rz - (dz + az) * rx) / (ally ? 3 : 2), k = focus.weight > 0 && !snap ? 1 - Math.exp(-2.2 * dt) : 1;
   const x = p.x + rx * mid + rz * depth, z = p.z + rz * mid - rx * depth;
   focus.x += (x - focus.x) * k; focus.z += (z - focus.z) * k; focus.y = p.y + VIEW.up; focus.weight = 1;
  }
 
  function showHero(on) { const actor = api.getPlayer?.(); if (state.heroHidden === !on) return; state.heroHidden = !on; actor?.setEnabled?.(on); }
  // She alone. The start has not dressed her where the two were to stand (rika-new/later.js): then nobody is on the road until she is.
- async function herself() { const job = api.dressHero?.(); if (!job) return; showHero(false); await Promise.resolve(job).catch(() => {}); if (state.screen === 'title') showHero(true); }
- // Joachim and Elena once chapter 1 has been told (user 2026-12-24). Their bodies come after the title stands, never before it:
- // the way to the first picture is as long as it was. Until they are there nobody stands on the road; without them it is Rika.
- async function gatherPair() {
-  if (!party || !pair()) { await herself(); return false; }
+ async function herself({maxMs = 0} = {}) {
+  const job = api.dressHero?.(); if (!job) return;
+  showHero(false);
+  const done = Promise.resolve(job).catch(() => {});
+  await (maxMs > 0 ? Promise.race([done, wait(maxMs)]) : done);
+  if (state.screen === 'title' || state.screen === 'boot') showHero(true);
+ }
+ // Joachim and Elena once chapter 1 has been told (user 2026-12-24). When staged behind the loading veil (`fastFail`),
+ // fail fast on a broken cast file and fall back cleanly to Rika instead of trapping on the loading screen.
+ async function gatherPair({fastFail = false} = {}) {
+  if (!party || !pair()) { await herself({maxMs: fastFail ? 6000 : 0}); return false; }
+  const activeScreen = () => state.screen === 'title' || (fastFail && state.screen === 'boot');
   showHero(false);
   try {
    party.set({members: ['joachim', 'elena'], active: 'joachim', swap: false, title: true});
-   for (let i = 0; i < 3 && !party.ready && state.screen === 'title'; i++) await Promise.race([Promise.resolve(party.prepare()).catch(() => {}).then(() => party.ready ? null : wait(400)), wait(20000)]);
+   const tries = fastFail ? 2 : 3, cap = fastFail ? 6000 : 20000, gap = fastFail ? 120 : 400;
+   for (let i = 0; i < tries && !party.ready && activeScreen(); i++) {
+    await Promise.race([Promise.resolve(party.prepare()).catch(() => {}).then(() => party.ready ? null : (i + 1 < tries ? wait(gap) : null)), wait(cap)]);
+   }
   } catch (error) { console.warn('[MoonForest 0.4] title pair unavailable', error); }
-  if (state.screen !== 'title') return false;
+  if (!activeScreen()) return false;
   if (party.ready) return true;
-  party.set(null); await herself(); if (state.screen === 'title') showHero(true); return false;
+  party.set(null); await herself({maxMs: fastFail ? 6000 : 0}); if (activeScreen()) showHero(true); return false;
  }
 
  function stopAttract() {
   openCurtain();
   for (const foe of battle.encounters ?? []) setFoeVisibility(foe, 1);
   if (state.attract && swordPilot) { api.world?.v03Longsword?.reset?.(); lines?.reset(); }
-  state.attract = false; state.held = 0; state.attractFade = 1; state.crowns = null; pilot.reset(); swordPilot?.reset();
+  state.attract = false; state.stagingTitle = false; state.held = 0; state.attractFade = 1; state.crowns = null; pictures = 0; pilot.reset(); swordPilot?.reset();
   state.pair = false; focus.weight = 0; showHero(true);
   bringWagonsBack();
   if (state.savedCamera) {
@@ -136,14 +148,46 @@ export function createTitleAttractController({
   }
  }
 
- async function startAttract() {
-  if (state.summoning || state.attract || state.screen !== 'title') return;
-  state.summoning = true; if (party && pair()) drawCurtain();
+ async function startAttract({behindVeil = false} = {}) {
+  const validScreen = () => state.screen === 'title' || (behindVeil && state.screen === 'boot');
+  if (state.summoning || state.attract || !validScreen()) return;
+  state.summoning = true;
+  if (behindVeil) state.stagingTitle = true;
+  else if (party && pair()) drawCurtain();
   putWagonsAway();
   try {
    input.setSuspended(true);
-   // The longsword and the two bodies come side by side.
    if (swordPilot) api.dressAgain?.();
+   if (behindVeil) {
+    // Stage longsword, hero/pair and title wolf IN PARALLEL behind the progress-visible loading veil:
+    // never show a black screen under a visible menu, and a single failed file never traps loading.
+    const summonWolf = Promise.resolve().then(() => battle.summon(api.getPlayer(), titleFoe.count, titleFoe.kind)).catch(error => {
+     console.warn('[MoonForest 0.4] title wolf unavailable', error);
+     return false;
+    });
+    const [, two, ok] = await Promise.all([
+     swordPilot ? Promise.resolve(api.longsword?.()).catch(error => console.warn('[MoonForest 0.4] title longsword unavailable', error)) : null,
+     gatherPair({fastFail: true}),
+     summonWolf,
+    ]);
+    if (!validScreen() || state.disposed) {
+     if (ok) {
+      for (const foe of battle.encounters ?? []) setFoeVisibility(foe, 1);
+      battle.resetBattle();
+     }
+     return;
+    }
+    ensureSavedCamera();
+    if (two) {
+     const at = api.getPlayer(), yaw = at?.rotation?.y ?? 0;
+     if (at?.position) { place.x = at.position.x + Math.sin(yaw) * 5; place.y = at.position.y; place.z = at.position.z + Math.cos(yaw) * 5; }
+    }
+    state.attractFade = 1;
+    if (ok) for (const foe of battle.encounters ?? []) setFoeVisibility(foe, 1);
+    state.pair = two; showHero(true); state.attract = true; pictures = 0;
+    return;
+   }
+   // The longsword and the two bodies come side by side.
    const [, two] = await Promise.all([swordPilot ? Promise.resolve(api.longsword?.()).catch(error => console.warn('[MoonForest 0.4] title longsword unavailable', error)) : null, gatherPair()]);
    // The two stand there as soon as they have come; the wolf comes to them (measured 2026-12-25: ready, they waited unseen for it for two
    // seconds more).
@@ -167,7 +211,7 @@ export function createTitleAttractController({
     state.pair = two; showHero(true); state.attract = true;
    }
   } catch (error) { console.warn('[MoonForest 0.4] title battle unavailable', error); }
-  finally { state.summoning = false; if (!state.pair) openCurtain(); }
+  finally { state.summoning = false; if (!behindVeil && !state.pair) openCurtain(); }
  }
 
  function shoveOff(player, foe) {
@@ -237,5 +281,6 @@ export function createTitleAttractController({
   startAttract,
   driveAttract,
   focus,
+  get stagedPictures() { return pictures; },
  };
 }

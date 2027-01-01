@@ -1427,6 +1427,10 @@ async function loadCharacter() {
       return loadTrackedContainer(world.scene, () => SceneLoader.LoadAssetContainerAsync(rootUrl, bare?.text ?? modelUrl.pathname.split('/').pop() + modelUrl.search, world.scene, null, modelUrl.pathname.endsWith('.gltf') ? '.gltf' : '.glb'));};
     // Whatever is read ahead is read after our own decoders are named (found by C, 2026-12-30: Babylon fetched its own from another house and chapter 2 did not start).
     const decodersNamed=files?files.ready('decoders').then(()=>Promise.all([initializeVillageMeshopt(),initializeVillageKtx2()])):null;decodersNamed?.catch(()=>{});
+    if(world.firstPicture&&boss?.wolfModels?.load){
+      void (decodersNamed??Promise.all([initializeVillageMeshopt(),initializeVillageKtx2()])).then(()=>{void boss.wolfModels.load().catch(()=>{});}).catch(()=>{});
+      void import('./wolf-v02-authored-clips.js').catch(()=>{});
+    }
     if(files&&!config.legacyCacheMap){bodyAhead=Promise.all([files.ready('player'),decodersNamed]).then(readBody);bodyAhead.catch(()=>{});}
     const loadSky=()=>world.sky.load(new URL(`${import.meta.env.BASE_URL}assets/sky.json`, location.href)),skyReady=world.cave?Promise.resolve():files?files.ready('sky').then(loadSky):loadSky();
     if(files)skyReady.catch(()=>{});// said again where it is waited for; a broken download is told by the map before
@@ -1632,6 +1636,7 @@ async function loadCharacter() {
     // camera keeps its own orientation, preserving map continuity/resume.
     if(isV2()&&!arrival&&!resumePose&&!villageOverview&&!villageHorizon&&!elenaReviewMode){world.camera.alpha=Math.PI/2+actor.rotation.y-(config.forwardYaw||0);world.camera.beta=1.25;if(isVillage()&&world.gameplayV03)applyMinimapArrivalPose(actor,world.camera,input.panOffset,{destination:character,position:mapSpawn()});syncCameraFocus(0,{snap:true});}
     restoreMapCamera();turnToTwo(world.camera,actor.rotation.y); updateButtons();
+    if(world.firstPicture)world.v03?.warmTitleActors?.();
     await skyReady;loadMark('load:player-set-up');
     // 0.3: after M08 Vivian has taken Elena; she no longer waits in the cave (elena-fight.js).
     if(isCave()&&world.v03?.elenaResidentWanted?.()!==false){const phase=world.v03?.elenaRetryPhase?.()??1;await boss.activateResident(actor,{reset:true,phase});}
