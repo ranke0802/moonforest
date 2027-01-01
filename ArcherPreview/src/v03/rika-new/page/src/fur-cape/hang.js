@@ -46,12 +46,12 @@ export function createHang(names,base,C,R,down,spec=HANG){
  // Reshape the baked bell-flared drapes so the wool hugs her shoulder slope below the fur collar, peaks cleanly
  // beside her upper arms, and falls nearly vertically under gravity without flaring wider below.
  const xPlumb=drop=>{
-  if(drop<=.050)return .150;
-  if(drop<=.120)return mix(.150,.195,smooth(.050,.120,drop));
-  if(drop<=.220)return mix(.195,.232,smooth(.120,.220,drop));
-  return mix(.232,.228,smooth(.220,.52,drop));
+  if(drop<=.045)return .134;
+  if(drop<=.115)return mix(.134,.172,smooth(.045,.115,drop));
+  if(drop<=.220)return mix(.172,.206,smooth(.115,.220,drop));
+  return mix(.206,.192,smooth(.220,.50,drop));
  };
- const G=new Float64Array(V*2*n1*K*3),az=new Float64Array(V*2*n1),hem=new Float64Array(V*2*n1);for(let v=0;v<V;v++)for(let s=0;s<2;s++)for(let d=0;d<=h;d++){const c=s?C-1-d:d,sg=s?1:-1,P=[];let peakX=0;for(let r=F;r<R;r++){const o=((r-F)*C+c)*3,S=base[v].shape;let px=S[o]*sg,py=S[o+1],pz=S[o+2];const drop=Math.max(0,-py),lim=xPlumb(drop);if(px>lim){px=lim+(px-lim)*.08;}if(drop>.21&&px>peakX)px=peakX+(px-peakX)*.05;if(px>peakX)peakX=px;P.push([px,py,pz]);}hem[(v*2+s)*n1+d]=P[P.length-1][1];const L=[0];for(let i=1;i<P.length;i++)L.push(L[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1],P[i][2]-P[i-1][2]));
+ const G=new Float64Array(V*2*n1*K*3),az=new Float64Array(V*2*n1),hem=new Float64Array(V*2*n1);for(let v=0;v<V;v++)for(let s=0;s<2;s++)for(let d=0;d<=h;d++){const c=s?C-1-d:d,sg=s?1:-1,P=[];let peakX=0;for(let r=F;r<R;r++){const o=((r-F)*C+c)*3,S=base[v].shape;let px=S[o]*sg,py=S[o+1],pz=S[o+2];const drop=Math.max(0,-py),lim=xPlumb(drop);if(px>lim){px=lim+(px-lim)*.04;}if(drop>.20&&px>peakX)px=peakX+(px-peakX)*.04;if(px>peakX)peakX=px;P.push([px,py,pz]);}hem[(v*2+s)*n1+d]=P[P.length-1][1];const L=[0];for(let i=1;i<P.length;i++)L.push(L[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1],P[i][2]-P[i-1][2]));
   for(let k=0;k<K;k++){const g=k*spec.grid,o=(((v*2+s)*n1+d)*K+k)*3;let i=1;while(i<P.length-1&&L[i]<g)i++;const t=(g-L[i-1])/(L[i]-L[i-1]+1e-9),a=P[i-1],b=P[i];if(t<=1)for(let e=0;e<3;e++)G[o+e]=a[e]+(b[e]-a[e])*t;else{const x=g-L[L.length-1];G[o]=b[0];G[o+1]=b[1]-x;G[o+2]=b[2];}}
   const o=(((v*2+s)*n1+d)*K+7)*3;az[(v*2+s)*n1+d]=Math.atan2(G[o],G[o+2])/D;}
  for(let i=0;i<az.length;i++)if(i%n1){if(az[i]<az[i-1]+.5)az[i]=az[i-1]+.5;}

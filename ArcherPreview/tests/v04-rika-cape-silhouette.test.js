@@ -171,7 +171,8 @@ test('standing fur cape hugs shoulders, stays below max width cap, does not bell
 
  // Upper bound on standing cape width (was 0.654..0.721 m before fix) and no bell flare below upper arms.
  assert.ok(stand.maxWidth <= 0.58, `standing cape max width ${stand.maxWidth.toFixed(3)}m exceeds 0.58m cap`);
- assert.ok(stand.shoulderWidth <= 0.44, `shoulder width ${stand.shoulderWidth.toFixed(3)}m still puffs out (>0.44m)`);
+ assert.ok(stand.shoulderWidth <= 0.41, `shoulder width ${stand.shoulderWidth.toFixed(3)}m still puffs out (>0.41m)`);
+ assert.ok(stand.lowerWidth <= 0.50, `lower cape (${stand.lowerWidth.toFixed(3)}m) must drape slimly without bell flare (>0.50m)`);
  assert.ok(stand.lowerWidth <= stand.armWidth + 0.005, `lower cape (${stand.lowerWidth.toFixed(3)}m) must not flare wider than beside upper arms (${stand.armWidth.toFixed(3)}m)`);
  // Length preserved (~0.70..0.80 m from collar to hem tips).
  assert.ok(stand.heightSpan >= 0.68 && stand.heightSpan <= 0.84, `cape length span ${stand.heightSpan.toFixed(3)}m out of expected range`);
@@ -204,10 +205,20 @@ test('standing fur cape hugs shoulders, stays below max width cap, does not bell
  runMove('stand', 40, () => {});
  runMove('walk', 75, () => { p.move.y = 0.35; });
  runMove('run', 75, () => { p.move.y = 1.0; p.controller.setSprintHeld(true, 1); });
- runMove('stop', 90, () => { p.controller.setSprintHeld(false); p.move.y = 0; });
+ // Verify fast-rikacloth (cloth.isQuiet()) never freezes the cape mid-settle right after stopping from a sprint.
+ p.controller.setSprintHeld(false); p.move.y = 0;
+ let quietWhileWide = false;
+ for (let i = 0; i < 18; i++) {
+  newRikaStep(st, [p], 1 / 60);
+  const w = capeBoundsLocal(rika, made).lowerWidth;
+  if (w > 0.52 && made.cloth.isQuiet()) quietWhileWide = true;
+ }
+ assert.equal(quietWhileWide, false, 'cloth.isQuiet() must stay false while post-stop lift/tent is still settling');
+ runMove('stop', 72, () => {});
  const afterStop = capeBoundsLocal(rika, made);
  assert.ok(stand.hemZ - runHemZ >= 0.04, `cape must trail back while running (stand=${stand.hemZ.toFixed(3)}m run=${runHemZ.toFixed(3)}m)`);
  assert.ok(afterStop.maxWidth <= 0.58, `after stopping, cape must settle back under 0.58m (got ${afterStop.maxWidth.toFixed(3)}m)`);
+ assert.ok(afterStop.lowerWidth <= 0.50, `after stopping, lower cape must settle back under 0.50m (got ${afterStop.lowerWidth.toFixed(3)}m)`);
  runMove('draw-and-attack', 100, () => { p.attack(); });
  runMove('roll', 90, () => { p.move.y = 1.0; p.dodge(); });
  runMove('settle', 75, () => { p.move.y = 0; });
