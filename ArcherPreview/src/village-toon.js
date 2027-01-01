@@ -82,7 +82,7 @@ export class VillageToonShade extends MaterialPluginBase {
         if(kind==='rock')buffer.updateFloat4('villageGroundContact',0.78,0.54,0.28,nightLift);
         else if(kind==='tree')buffer.updateFloat4('villageGroundContact',1.05,0.52,0.26,nightLift);
         else if(kind==='plant')buffer.updateFloat4('villageGroundContact',0.52,0.56,0.34,nightLift);
-        else if(kind==='prop')buffer.updateFloat4('villageGroundContact',0.38,0.34,0.14,nightLift);
+        else if(kind==='prop'||kind==='building')buffer.updateFloat4('villageGroundContact',0.38,0.34,0.14,nightLift);
         else buffer.updateFloat4('villageGroundContact',0,0,0,nightLift);
       }else{
         buffer.updateFloat4('villageGroundContact',0,0,0,0);
