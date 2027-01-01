@@ -16,6 +16,7 @@ test('guide wisp uses non-additive blending and proportional near-camera scaling
   const guide=createGuideWisp(scene),core=scene.getMeshByName('v03-guide-core'),dust=scene.getParticleSystemById('v03-guide-dust');
   t.after(()=>{guide.dispose();scene.dispose();engine.dispose();});
   assert.equal(core.material.alphaMode,Constants.ALPHA_COMBINE,'core must not use ALPHA_ADD which clips to white over bright snow/foliage');
+  assert.equal(core.material.emissiveColor.r+core.material.emissiveColor.g+core.material.emissiveColor.b,0,'emissiveColor must stay Black so StandardMaterial does not add emissiveColor + emissiveTexture into a white ball at night');
   assert.equal(dust.blendMode,ParticleSystem.BLENDMODE_STANDARD,'dust must not stack additively into a white glare blob');
   // At keepOnScreen() near distance (~2.2 m), scale proportionally down so screen diameter stays small and crisp.
   guide.show(0,1.6,2.2,0,true,1);
