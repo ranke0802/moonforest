@@ -46,9 +46,17 @@ export function createGroundTone({scene,options,season,map,veil=null,rockVeil=nu
   tone.frame++;
   if(to){time=Math.min(1,time+dt/2.5);const k=time*time*(3-2*time);for(let i=0;i<to.length;i++)tone.ramp[i]=from[i]+(to[i]-from[i])*k;tone.turned++;tone.table?.update(tone.ramp);if(time>=1)from=to=null;}
   tone.on[0]=amounts[INDEX.noise];tone.on[1]=amounts[INDEX.normal];tone.on[2]=amounts[INDEX.rough];tone.on[3]=amounts[INDEX.ao];tone.glow=amounts[INDEX.scatter];
-  const worm=scene.metadata?.v03Remaster?.fireflyLight;if(worm)for(let i=0;i<4;i++)tone.worm[i]=worm[i];else tone.worm[3]=0;
+  const worm=scene.metadata?.v03Remaster?.fireflyLight;
+  let wormMoved=false;
+  if(worm){
+   const dx=Math.abs(tone.worm[0]-worm[0])+Math.abs(tone.worm[1]-worm[1])+Math.abs(tone.worm[2]-worm[2]);
+   const dw=Math.abs(tone.worm[3]-worm[3]);
+   if(dx>1e-3||dw>0.05||(tone.worm[3]===0)!==(worm[3]===0))wormMoved=true;
+   for(let i=0;i<4;i++)tone.worm[i]=worm[i];
+  }else{if(tone.worm[3]!==0)wormMoved=true;tone.worm[3]=0;}
   tone.sun[3]=map?.lighting?.shadowsActive===false||scene.shadowsEnabled===false?0:1;given();
-  tone.quiet=!to&&!(tone.worm[3]>0);   // the season does not turn, no light of fireflies wanders over it (ground-part.js calm)
+  // At night (22:30), fireflyLight[3] breathes slowly (0.22 Hz, <0.01 per 15 Hz calm tick): keep idle ground calm while stationary and wake immediately on movement or on/off transitions (?fast-winternight=0 keeps old always-busy night).
+  tone.quiet=!to&&(fastOn('winternight')?!wormMoved:!(tone.worm[3]>0));
  };
  tone.update();
  // the lean program's table (ground-cache.js), shared by all grounds of this visit; whoever made the tone frees it

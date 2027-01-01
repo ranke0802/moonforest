@@ -187,11 +187,20 @@ export class VillageToonShade extends MaterialPluginBase {
             // Asked of the face itself: the normals painted into the old roofs point anywhere (the chapel's boards were white and brown in turn, 2026-12-30).
             vec3 lkN = normalize(cross(dFdx(vPositionW), dFdy(vPositionW)) + vec3(0.0, 1.0e-7, 0.0));
             if (dot(lkN, vEyePosition.xyz - vPositionW) < 0.0) lkN = -lkN;
-            // (how deep a post stands in it cannot be told from here: a model of several parts has its own zero in each of them)
+            ${fastOn('winternight')?`// Early-out vertical walls (lkN.y < 0.20) & skip lkShade read on high roofs (lkHigh >= 0.999).
+            if (lkN.y >= 0.20) {
+              float lkHigh = smoothstep(1.7, 2.6, vVillageBaseH);
+              vec3 lkSnowN = lkHigh > 0.001 ? normalize(lkN + vec3(0.0, 0.95 * lkHigh * smoothstep(0.20, 0.42, lkN.y), 0.0)) : lkN;
+              if (lkSnowN.y >= 0.30) {
+                float lkOpen = lkHigh >= 0.999 ? 1.0 : mix(lkSnowSky(vPositionW), 1.0, lkHigh);
+                vec2 lkLies = lkSnowOn(vPositionW, lkSnowN, lkOpen, 0.10);
+                if (lkLies.x > 0.0) finalDiffuse = mix(finalDiffuse, lkSnowLit(vPositionW, lkN, lkLies, lkSeen, lkOpen), lkLies.x);
+              }
+            }`:`// (how deep a post stands in it cannot be told from here: a model of several parts has its own zero in each of them)
             float lkHigh = smoothstep(1.7, 2.6, vVillageBaseH), lkOpen = mix(lkSnowSky(vPositionW), 1.0, lkHigh);
             // Shingles hold it on slopes from which it would slide elsewhere: a steep roof is white too, only the edges of its boards show.
             vec2 lkLies = lkSnowOn(vPositionW, normalize(lkN + vec3(0.0, 0.95 * lkHigh * smoothstep(0.20, 0.42, lkN.y), 0.0)), lkOpen, 0.10);
-            if (lkLies.x > 0.0) finalDiffuse = mix(finalDiffuse, lkSnowLit(vPositionW, lkN, lkLies, lkSeen, lkOpen), lkLies.x);
+            if (lkLies.x > 0.0) finalDiffuse = mix(finalDiffuse, lkSnowLit(vPositionW, lkN, lkLies, lkSeen, lkOpen), lkLies.x);`}
           }
         }`:''}
         if (villageGroundContact.w > 0.001) {
