@@ -74,10 +74,14 @@ export function createSkyLight({scene,camera,map}){
  function colours(st){
   const s=st?.sunTint??[1.06,1.03,.94],a=st?.shadowTint??[.62,.81,.92],g=st?.groundShadowTint??[.47,.62,.78],night=st?.skyNight??0,cloud=clamp((st?.cloudIntensity??0)/.74),fc=scene.fogColor,sky=options.on('skylight');
   // Out of doors the road and its edge have to be read ten steps ahead at night (main, 2026-12-30; the forest's night was right as it is): land and wood get more of the moon there, the sky stays.
-  const moon=1+night*lerp(MOON[map?.mapId]??0,MOON['great-plains'],outside()),cold=snow.winter,white=snow.lie*(options.on('snow')?1:0),
-   lit=[lin(s[0])*1.06*moon,lin(s[1])*1.04*moon,lin(s[2])*1.04*moon];
-  // winter: a pale sun, rose and not orange in the evening; on white ground the summer's gold looked like sand
-  if(cold>0){const m=(.2126*lit[0]+.7152*lit[1]+.0722*lit[2])*.97;for(let i=0;i<3;i++)lit[i]+=(m*ROSE[i]-lit[i])*.42*cold;}
+  // On snow (white > 0), albedo is already ~6x brighter than summer turf, so ease the night moon boost to keep snow/walls/canvas textured rather than blown white (FIX4 B2 approved).
+  const cold=snow.winter,white=snow.lie*(options.on('snow')?1:0),
+   snowEase=1-.55*white*night,
+   moon=1+night*lerp(MOON[map?.mapId]??0,MOON['great-plains'],outside())*snowEase,
+   snowNightDim=1-.20*white*night,
+   lit=[lin(s[0])*1.06*moon*snowNightDim,lin(s[1])*1.04*moon*snowNightDim,lin(s[2])*1.04*moon*snowNightDim];
+  // winter: a pale sun, rose and not orange in the evening; on white ground the summer's gold looked like sand. Gate ROSE by (1-night) so winter moonlight stays crisp silver-blue with no pink blotches.
+  if(cold>0&&night<1){const m=(.2126*lit[0]+.7152*lit[1]+.0722*lit[2])*.97;for(let i=0;i<3;i++)lit[i]+=(m*ROSE[i]-lit[i])*.42*cold*(1-night);}
   const up=[0,1,2].map(i=>lit[i]*Math.max((lin(a[i])*.55+lin(g[i])*.45)*(1+.35*cloud),.10+.16*night)*(1+[-.10,.03,.20][i]*cold+.16*white));
   // under a shut sky the light comes from everywhere: the sun gives way, the sky gains
   // (while snow falls the air itself is bright: whiter light, and more of it, from all sides)
