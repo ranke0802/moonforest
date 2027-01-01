@@ -63,9 +63,10 @@ export function createInk({scene,node,black,fur,hare,bunny=null,chain,trim,sheet
  const F=trim.fur,tufts=new Mesh('rika-cape-fur-ink',scene);for(const k of ['position','mark','soft'])tufts.setVerticesBuffer(fur.getVertexBuffer(k));tufts.setVerticesBuffer(new VertexBuffer(E,F.O,'edge',false,false,3));tufts.setIndices(F.I.slice(F.roll));dress(tufts,'rika-cape-fur-ink',FUR_VS,ONE_FS,['position','mark','soft','edge'],['ring','sway']);
  const moon=dress(again('rika-cape-hare-ink',hare),'rika-cape-hare-ink',HARE_VS,ONE_FS,['position','normal'],['seat','own']);
  const pin=bunny?dress(again('rika-cape-bunny-ink',bunny),'rika-cape-bunny-ink',HARE_VS,ONE_FS,['position','normal'],['seat','own']):null;
- const links=dress(again('rika-cape-chain-ink',chain),'rika-cape-chain-ink',CHAIN_VS,ONE_FS,['position','normal','mark'],['pixel','own']);links.setEnabled(false);
+ const chainActive=chain.isEnabled();
+ const links=dress(again('rika-cape-chain-ink',chain),'rika-cape-chain-ink',CHAIN_VS,ONE_FS,['position','normal','mark'],['pixel','own']);if(!chainActive)links.setEnabled(false);
  const B=createBorder(sheet,sheet.from),hem=new Mesh('rika-cape-edge-ink',scene),data=new VertexBuffer(E,B.D,'position',true,false,B.stride,false,0,3);B.follow();hem.setVerticesBuffer(data);for(const [k,o] of [['normal',3],['along',6],['inner',9]])hem.setVerticesBuffer(new VertexBuffer(E,data._buffer,k,true,false,B.stride,false,o,3));hem.setVerticesBuffer(new VertexBuffer(E,B.side,'side',false,false,2));hem.setIndices(B.I);dress(hem,'rika-cape-edge-ink',EDGE_VS,EDGE_FS,['position','normal','along','inner','side'],[]);
- const meshes=[cloth,hem,tufts,moon,...(pin?[pin]:[]),links],baseMeshes=[cloth,hem,tufts],activeDetail=[moon,...(pin?[pin]:[])],frame=new Vector4(),wide=new Vector4(),c3=a=>new Color3(...a),hers=own?.metadata?.outlineTint??c3(INK.hers);
+ const meshes=[cloth,hem,tufts,moon,...(pin?[pin]:[]),links],baseMeshes=[cloth,hem,tufts],activeDetail=[moon,...(pin?[pin]:[]),...(chainActive?[links]:[])],frame=new Vector4(),wide=new Vector4(),c3=a=>new Color3(...a),hers=own?.metadata?.outlineTint??c3(INK.hers);
  for(const [q,t,z] of [[cloth,c3(INK.tone),INK.cloth],[hem,c3(INK.tone),INK.cloth],[tufts,c3(INK.fur),INK.furFar],[moon,hers,INK.hers],...(pin?[[pin,hers,INK.hers]]:[]),[links,hers,INK.hers]]){q.material.setColor3('tone',t);q.material.setColor3('far',c3(z));}
  moon.material.setFloat('own',metal[0]-.0045);if(pin)pin.material.setFloat('own',metal[0]-.0045);links.material.setFloat('own',metal[1]-.0012);let shown=true,detailShown=true;
  // follow: the cloth has moved; look: before each picture. seat: where the clasp sits; bunnySeat: where the chest bunny pin sits
@@ -78,5 +79,5 @@ export function createInk({scene,node,black,fur,hare,bunny=null,chain,trim,sheet
   const s=E.getHardwareScalingLevel?.()||1;frame.copyFromFloats(2/E.getRenderWidth(),2/E.getRenderHeight(),0,0);wide.copyFromFloats((scene.metadata?.characterStyleSettings?.player?.outlineWidth??CHARACTER_STYLE_DEFAULTS.player.outlineWidth)/s,INK_FADE.hullMetres,INK_FADE.hullFloor,inkStrength());
   for(const q of detail?[...baseMeshes,...activeDetail]:baseMeshes){const t=q.material;paint?.bind(t,joint);t.setVector3('eyeAt',eye);t.setVector4('frame',frame);t.setVector4('wide',wide);t.setVector3('nape',nape);t.setFloat('pullMost',most);}
   tufts.material.setArray4('ring',trim.ring);tufts.material.setArray4('sway',trim.sway);
-  if(detail){moon.material.setMatrix('seat',seat);if(pin&&bunnySeat)pin.material.setMatrix('seat',bunnySeat);}
+  if(detail){moon.material.setMatrix('seat',seat);if(pin&&bunnySeat)pin.material.setMatrix('seat',bunnySeat);if(chainActive)links.material.setFloat('pixel',pixel);}
   else if(drawMergeOn())drawMergeCounts.capeInkSkipped+=activeDetail.length;}};}

@@ -109,17 +109,18 @@ export function createTitleAttractController({
 
  function showHero(on) { const actor = api.getPlayer?.(); if (state.heroHidden === !on) return; state.heroHidden = !on; actor?.setEnabled?.(on); }
  // She alone. The start has not dressed her where the two were to stand (rika-new/later.js): then nobody is on the road until she is.
- async function herself({maxMs = 0} = {}) {
+ async function herself() {
   const job = api.dressHero?.(); if (!job) return;
   showHero(false);
   const done = Promise.resolve(job).catch(() => {});
+  const maxMs = state.stagingTitle ? 6000 : 0;
   await (maxMs > 0 ? Promise.race([done, wait(maxMs)]) : done);
   if (state.screen === 'title' || state.screen === 'boot') showHero(true);
  }
  // Joachim and Elena once chapter 1 has been told (user 2026-12-24). When staged behind the loading veil (`fastFail`),
  // fail fast on a broken cast file and fall back cleanly to Rika instead of trapping on the loading screen.
  async function gatherPair({fastFail = false} = {}) {
-  if (!party || !pair()) { await herself({maxMs: fastFail ? 6000 : 0}); return false; }
+  if (!party || !pair()) { await herself(); return false; }
   const activeScreen = () => state.screen === 'title' || (fastFail && state.screen === 'boot');
   showHero(false);
   try {
@@ -131,7 +132,7 @@ export function createTitleAttractController({
   } catch (error) { console.warn('[MoonForest 0.4] title pair unavailable', error); }
   if (!activeScreen()) return false;
   if (party.ready) return true;
-  party.set(null); await herself({maxMs: fastFail ? 6000 : 0}); if (activeScreen()) showHero(true); return false;
+  party.set(null); await herself(); if (activeScreen()) showHero(true); return false;
  }
 
  function stopAttract() {

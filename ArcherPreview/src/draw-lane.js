@@ -348,18 +348,14 @@ const stirPart=part=>{
  // Those for other cameras and for the shadow maps.
  if(all)for(let i=0;i<all.length;i++){const one=all[i];if(!one)continue;const other=one[LANE],dark=one[SHADE];if(other!==undefined)other.epoch=0;if(dark!==undefined)dark.epoch=0;}
 };
-const stirMesh=mesh=>{const parts=mesh.subMeshes;if(parts)for(let i=0;i<parts.length;i++)stirPart(parts[i]);};
+const stirMesh=mesh=>{const parts=mesh.subMeshes;if(parts)for(let i=0;i<parts.length;i++)stirPart(parts[i]);const md=mesh.metadata;if(md){if(md.oneShade?.mesh&&md.oneShade.mesh!==mesh)stirMesh(md.oneShade.mesh);if(md.shadowStandIn&&md.shadowStandIn!==mesh)stirMesh(md.shadowStandIn);}};
 const stirShape=(shape,first)=>{const all=shape._meshes;if(all)for(let i=0;i<all.length;i++)stirMesh(all[i]);if(first instanceof AbstractMesh)stirMesh(first);};
 const stirAll=()=>{epoch++;},forget=defines=>{const lane=defines[OWNER];if(lane!==undefined){lane.epoch=0;const deep=lane.part[DEEP];if(deep!==undefined)deep.epoch=0;}};
 const stirMaterial=mat=>{
  if(!staticBatchOn()){stirAll();return;}
  const sc=mat?._scene;if(!sc?.meshes){stirAll();return;}
- const all=sc.meshes;for(let i=0;i<all.length;i++){const m=all[i];if(m._internalAbstractMeshDataInfo?._material===mat)stirMesh(m);}
+ const all=sc.meshes;for(let i=0;i<all.length;i++){const m=all[i];if(m.material===mat||m._internalAbstractMeshDataInfo?._material===mat)stirMesh(m);}
  staticBatchStats.materialEpochSkips++;
-};
-const stirEffectPrepare=eff=>{
- if(staticBatchOn()&&!eff?._pipelineContext){staticBatchStats.effectEpochSkips++;return;}
- stirAll();
 };
 // Somebody may put a function of his own over one of these later (a part of the engine that is loaded late, a part of the game). So the place itself is ours: what is laid
 // there is heard at once and called through ours. (Asked in every picture, thirty-one times by name, that was a hundredth of the script on the plains.) What is put there
@@ -391,8 +387,7 @@ function listen(frame=-1){
  before(AbstractMesh.prototype,['setMaterialForRenderPass'],stirMesh);
  before(Mesh.prototype,['_freeze','_unFreeze','_rebuild','_invalidateInstanceVertexArrayObject','convertToUnIndexedMesh','registerInstancedBuffer','thinInstanceSetBuffer','thinInstanceAdd','thinInstanceAddSelf'],stirMesh);
  before(SubMesh.prototype,['_removeDrawWrapper','_setMainDrawWrapperOverride','resetDrawCache','_rebuild'],stirPart);
- before(Effect.prototype,['_prepareEffect'],stirEffectPrepare);
- before(Effect.prototype,['_rebuildProgram','dispose'],stirAll);
+ before(Effect.prototype,['_prepareEffect','_rebuildProgram','dispose'],stirAll);
  before(PBRMaterial.prototype,['markDirty'],stirMaterial);
  beforeSet(AbstractMesh.prototype,['occlusionType']);beforeSet(Mesh.prototype,['renderOutline','renderOverlay','overridenInstanceCount','isUnIndexed']);
  // The switches of one part: only that part's note. A light that comes or goes marks them, too (AbstractMesh._markSubMeshesAsLightDirty).
