@@ -3499,7 +3499,7 @@ try {
                 canUseSlot:slot=>allowed('potion')&&!controller.captured&&!controller.groggy&&townServices?.canDrink(slot),
                 hp:boss.playerHp,maxHp:boss.playerMaxHp,stamina:controller.stamina,maxStamina:controller.maxStamina,
                 gold:goldLoot.balance,potions:townServices?.remaining??boss.potions.remaining,canUsePotion:allowed('potion')&&!controller.captured&&!controller.groggy&&(townServices?townServices.canDrink():boss.canUsePotion),
-                touch:root.dataset.hudInput==='touch',allows:allowed,wardrobe:world.v03?.party?.on?null:world.newRika?.wardrobe??null};
+                touch:root.dataset.hudInput==='touch',allows:allowed,wardrobe:null,cloakHung:()=>world.newRika?.rika?.cloak?.hung??Promise.resolve()};
               // Two people, two pages (party-gear.js).
               return townServices&&world.v03?.party?.on?personState(base,{party:world.v03.party,who,worth:townServices.worth,blowsFor:light=>blowsOf({style:strikeStyle(light),attack:townServices.attackPower})}):base;
             },

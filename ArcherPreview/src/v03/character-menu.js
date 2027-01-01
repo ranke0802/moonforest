@@ -158,10 +158,10 @@ export function createCharacterMenu({root,read,equip,equipItem,unequipItem,regis
     model.append(left,poseFrame,right);body.append(stats,model);
     slotPicker=statusEquipment({doc,win,dialog,stats,model,left,right,items,make,button,equip(row){
       const result=row.tradeId?equipItem?.(row.tradeId):equip(row.slot,row.style);
-      if(result!==false){show('Status');body.querySelector('[data-gear-slot="'+row.slot+'"]')?.focus();}
+      if(result!==false){show('Status');body.querySelector('[data-gear-slot="'+row.slot+'"]')?.focus();void state.cloakHung?.().then?.(invalidate);}
     },unequip:unequipItem?(slot=>{
       const result=unequipItem(slot);
-      if(result!==false){show('Status');body.querySelector('[data-gear-slot="'+slot+'"]')?.focus();}
+      if(result!==false){show('Status');body.querySelector('[data-gear-slot="'+slot+'"]')?.focus();void state.cloakHung?.().then?.(invalidate);}
     }):null});
     for(const [index,slot] of (state.slots??SLOTS).entries()){
       const label=t(state.slotLabels?.[slot]??'char.slot.'+slot);
@@ -214,7 +214,7 @@ export function createCharacterMenu({root,read,equip,equipItem,unequipItem,regis
       if(row.forgeGrades!==undefined)detail.append(forgeHistory(root.ownerDocument,row.level,row.forgeGrades));
       if(row.worn){
         detail.append(make('span','mf-menu-equipped',row.wearer?t('char.wornBy',{who:personName(row.wearer)}):t('char.equipped')));
-        if(unequipItem&&!row.fixed&&(row.slot==='shield'||row.slot==='armor')){
+        if(unequipItem&&!row.fixed&&(row.slot==='shield'||row.slot==='armor'||row.slot==='cloak')){
           detail.append(button(t('char.unequip'),()=>{restoreBagFocus=true;unequipItem(row.slot);show('Inventory');}));
         }
         return;

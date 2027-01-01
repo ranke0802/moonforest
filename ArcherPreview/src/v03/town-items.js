@@ -61,7 +61,13 @@ export const TOWN_ITEMS=Object.freeze({
  'crimson-tonic':{type:'Supplies',quick:true,sell:22,icon:'bear-bile'},
  // For the animals of the village (pet-bond.js PET_FOOD, 2026-12-29): the plain thing all four of them eat. Drawn as the meat.
  'pet-treat':{...mat(1),icon:'boar-meat'},
+ // Wearable Rika cloaks (2027-01-02, user): cosmetic cloak slot items gifted by default in chapter 1; wearing/unequipping toggles visibility immediately.
+ 'fur-cape':{type:'Gear',slot:'cloak',cloak:'fur',defense:0,max:100,cosmetic:true,icon:'hunter-coat'},
+ 'purple-cloak':{type:'Gear',slot:'cloak',cloak:'purple',defense:0,max:100,cosmetic:true,icon:'leather-coat'},
 });
+export const STARTER_CLOAKS=Object.freeze(['fur-cape','purple-cloak']);
+export const CLOAK_CHOICE_TO_ITEM=Object.freeze({fur:'fur-cape',purple:'purple-cloak',none:null});
+export const cloakChoiceOfItem=id=>TOWN_ITEMS[id]?.cloak??'none';
 // Who drops a material (LOOT_TABLES, the likeliest first), by the name over its head: said where a piece is short of it.
 const DROPPED_BY=Object.freeze({'iron-scrap':['고블린'],'wolf-fang':['회색 늑대'],'wolf-bone':['회색 늑대'],'wolf-pelt':['회색 늑대'],'alpha-wolf-fang':['우두머리 늑대'],
  'boar-tusk':['멧돼지'],'boar-meat':['멧돼지'],'fox-pelt':['여우'],'bear-meat':['곰'],'rune-shard':['고블린 주술사'],'iron-stud':['홉고블린'],'tainted-fang':['검은 늑대'],

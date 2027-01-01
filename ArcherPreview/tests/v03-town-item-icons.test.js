@@ -91,7 +91,7 @@ test('all owned items open the matching detail and equipped and shop icons use t
  modal(dialog);
  const drawn=el=>[...el.querySelectorAll('.mf-town-item-icon[data-item-icon]')].map(n=>n.getAttribute('data-item-icon'));
  menu.show('Status');
- assert.deepEqual(drawn(dialog).sort(),['field-bow','silver-shield','guard-armor'].sort());
+ assert.deepEqual(drawn(dialog).sort(),['field-bow','silver-shield','guard-armor','hunter-coat'].sort());
  assert.equal(dialog.querySelector('.mf-equipment-icon'),null);
  menu.show('Inventory');
  assert.deepEqual(drawn(dialog.querySelector('.mf-menu-grid')).sort(),ids.map(itemPicture).sort());
@@ -99,7 +99,7 @@ test('all owned items open the matching detail and equipped and shop icons use t
   const id=tile.querySelector('.mf-town-item-icon').getAttribute('data-item-id');assert.ok(TOWN_ITEMS[id],id);assert.ok(tile.getAttribute('aria-label'));tile.click();
   const detail=dialog.querySelector('.mf-menu-item');
   assert.deepEqual(drawn(detail),[itemPicture(id)]);
-  const expected=TOWN_ITEMS[id].slot?'+'+(levels[id]??0):undefined;
+  const expected=TOWN_ITEMS[id].slot&&!TOWN_ITEMS[id].cosmetic?'+'+(levels[id]??0):undefined;
   assert.equal(tile.querySelector('.mf-equipment-icon>b')?.textContent,expected,id+' grid level');
   assert.equal(detail.querySelector('.mf-equipment-card .mf-equipment-icon>b')?.textContent,expected,id+' detail level');
   if(id==='field-bow'){

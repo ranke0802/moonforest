@@ -1,5 +1,6 @@
 import {createTownEconomy} from './town-economy.js';
-import {TOWN_ITEMS,BOOSTS,itemName,gearName,itemNote,itemUsage,boostText} from './town-items.js';
+import {TOWN_ITEMS,BOOSTS,cloakChoiceOfItem,itemName,gearName,itemNote,itemUsage,boostText} from './town-items.js';
+import {chooseCloak,cloakChoice} from './rika-new/cloak.js';
 import {t} from './i18n.js';
 import {monsterExperience,levelHp,levelAttack} from './character-progression.js';
 import {FINISH_XP} from './combat-feel.js';
@@ -56,11 +57,32 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
    if(node!==shieldMesh&&!node.isDisposed?.()&&/^Shield_/.test(node.name??''))node.setEnabled(visible);
   }
  }
- // Sword and shield alone, on the model that is there. The load asks for it while she is still behind the cover (main.js loadCharacter), so that shape and painting are there when it goes; everything else of apply() comes when play or the title begins.
+ // Sword, shield and cloak on the model that is there. The load asks for it while she is still behind the cover (main.js loadCharacter), so that shape and painting are there when it goes; everything else of apply() comes when play or the title begins.
+ let cloakSynced=null,manualCloak=false;
+ function syncCloak(s,force=false){
+  if(world.v03?.party?.on)return;
+  if(world.gameplayV03||world.newRika){
+   economy.ensureCloaks(cloakChoice());
+   s=items();
+  }
+  const urlCloak=(()=>{try{return new URLSearchParams(win?.location?.search??'').get('cloak');}catch{return null;}})();
+  const desired=cloakChoiceOfItem(s.equipped.cloak);
+  if((force||!urlCloak)&&(world.gameplayV03||world.newRika||force)&&cloakSynced!==desired){
+   cloakSynced=desired;
+   chooseCloak(desired);
+  }
+  const royal=world.royalCape;
+  if(royal?.portraitMeshes){
+   const on=Boolean(s.equipped.cloak);
+   for(const m of royal.portraitMeshes)if(m&&!m.isDisposed?.())m.setEnabled(on);
+  }
+ }
  function putOn(){
   // At the title it is the longsword in both hands, whatever the record wears (user 2026-12-24); play puts its own things on again.
-  const title=world.v03?.titleFight===true,e=appearance(),s=items(),sword=TOWN_ITEMS[title&&TOWN_ITEMS[s.equipped.sword]?.profile?.startsWith?.('trophy:')?'field-sword':s.equipped.sword],shield=!title&&s.equipped.shield?TOWN_ITEMS[s.equipped.shield]:null;
-  const gearKey=`${s.equipped.sword}/${s.equipped.shield??'none'}${title?'/title':''}`;
+  const title=world.v03?.titleFight===true,e=appearance();
+  syncCloak(items(),manualCloak);
+  const s=items(),sword=TOWN_ITEMS[title&&TOWN_ITEMS[s.equipped.sword]?.profile?.startsWith?.('trophy:')?'field-sword':s.equipped.sword],shield=!title&&s.equipped.shield?TOWN_ITEMS[s.equipped.shield]:null;
+  const gearKey=`${s.equipped.sword}/${s.equipped.shield??'none'}/${s.equipped.cloak??'none'}${title?'/title':''}`;
   if(e&&(lastGear!==gearKey||dressed!==e)){
    e.selectTrophy(sword.finish,sword.profile);
    if(shield)e.select('shield',shield.finish);
@@ -122,12 +144,14 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
    const it=TOWN_ITEMS[id],count=s.bag[id]??0;if(!it)continue;
    const row={id,name:it.slot?gearName(id,s.condition[id]?.blessed===true,s.condition[id]?.quality):itemName(id),type:it.type,icon:id,quantity:count,
     worn:!!it.slot&&s.equipped[it.slot]===id,slot:it.slot,tradeId:id,quick:it.quick,quickSlot:it.quick?s.quickSlots.indexOf(id):-1};
-   if(it.slot){
+   if(it.slot&&!it.cosmetic){
     const gear=economy.gear(id);row.level=gear.level;if(gear.quality)row.quality=gear.quality;if(!it.chain)row.forgeGrades=s.condition[id]?.grades??'';row.broken=gear.hp===0;
     row.stat=it.slot==='sword'?'attack':'defense';row.value=gear[row.stat];
     row.delta=row.value-(it.slot==='sword'?economy.attack:economy.gear(s.equipped[it.slot])?.defense??0);
     if(gear.level)row.name+=' +'+gear.level;
     row.note=t('char.durability',{hp:gear.hp,max:gear.max})+(it.usage?' · '+itemUsage(id):'');
+   }else if(it.cosmetic){
+    row.cosmetic=true;row.note=itemNote(id)??'';
    }else row.note=itemNote(id)??t('char.materialNote');
    equipment.push(row);
   }
@@ -139,12 +163,12 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
  const potionButton=root.querySelector('#potion-button');
  const potionHud=usePotion&&potionButton?createPotionHud({root,button:potionButton,read:items,canDrink,use:usePotion,canOpen:canOpenPotionPicker,
   select:slot=>economy.selectQuickSlot(slot),onPause,onLayout:onPotionLayout}):null;
- function reset(keepOld){generation++;xpRatio=null;shop?.close();potionHud?.clear();treasure?.clear();economy.reset(keepOld?legacy():{});lastGear=null;wasPlaying=false;apply();}
+ function reset(keepOld){generation++;xpRatio=null;shop?.close();potionHud?.clear();treasure?.clear();economy.reset(keepOld?legacy():{});lastGear=null;cloakSynced=null;manualCloak=false;wasPlaying=false;apply();}
  // A sword or shield on the ground is the real piece (drop-looks.js): an owned copy from the equipment.
  const gearPiece=id=>{const item=TOWN_ITEMS[id],gear=appearance();return item&&gear?.piece?gear.piece(item.slot,item.finish,item.profile):null;};
  function getTreasure(){return treasure??=createTownTreasure({root,world,economy,player,canInteract,sound,gear:gearPiece,equip:id=>equipGear(id),wearer});}
- function equipGear(id){if(!economy.equip(id))return false;apply();sound('equip');return true;}
- function unequipGear(slot){if(!economy.unequip(slot))return false;apply();sound('equip');return true;}
+ function equipGear(id){if(!economy.equip(id))return false;if(TOWN_ITEMS[id]?.slot==='cloak'){manualCloak=true;cloakSynced=null;}apply();sound('equip');return true;}
+ function unequipGear(slot){if(!economy.unequip(slot))return false;if(slot==='cloak'){manualCloak=true;cloakSynced=null;}apply();sound('equip');return true;}
  // The 3D smith's bench: the game's scene and camera, and the piece: the worn mesh when it is
  // the one worn; other swords and shields borrow the same source used for equipment drops.
  function forgeStage(){

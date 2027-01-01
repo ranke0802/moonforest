@@ -4,7 +4,7 @@ import {t} from './i18n.js';
 import {TOWN_ITEMS,itemName} from './town-items.js';
 
 // Slot ids; the label is t('char.slot.<id>').
-export const SLOTS = ['sword','shield','helmet','armor','gloves','boots','charm1','charm2'];
+export const SLOTS = ['sword','shield','helmet','armor','cloak','boots','gloves','charm1'];
 
 // Rows use stable ids for logic (type: Gear/Supplies/Materials, stat:
 // attack/defense) and carry the translated name the page shows.

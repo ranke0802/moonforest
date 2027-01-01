@@ -1,15 +1,15 @@
-import {TOWN_ITEMS,STOCK,RECIPES,BOOSTS,FORGE_RULES,FORGE_MATERIALS,QUALITY_KEYS,qualityOf,betterQuality,gradeStrike,forgeGradeWear,forgeMax,forgeResult,forgeGain,forgeWear,legacyForgeBonus} from './town-items.js';
+import {TOWN_ITEMS,STARTER_CLOAKS,CLOAK_CHOICE_TO_ITEM,STOCK,RECIPES,BOOSTS,FORGE_RULES,FORGE_MATERIALS,QUALITY_KEYS,qualityOf,betterQuality,gradeStrike,forgeGradeWear,forgeMax,forgeResult,forgeGain,forgeWear,legacyForgeBonus} from './town-items.js';
 import {ALCHEMY_RECIPE_BY_ID,countIngredients,normalizeDiscoveredAlchemy} from './alchemy-brew.js';
 import {validateItemDrop} from '../item-drop-data.js';
 import {MAX_TOTAL_XP,PASSIVE_LIMITS,SKILL_REFUND_GOLD,levelExperience,normalizeProgression,progressionStatus,questExperience,weaponWearInterval} from './character-progression.js';
 export const MAX_GROUND_DROPS=128;
 export const POTION_SLOT_COUNT=4;
 const validPotionSlot=i=>Number.isInteger(i)&&i>=0&&i<POTION_SLOT_COUNT;
-const slots=['sword','shield','armor'];
+const slots=['sword','shield','armor','cloak'];
 const qty=n=>Number.isSafeInteger(n)&&n>0&&n<=99999?n:0;
 // A new game fights with the longsword in both hands: no shield is worn or carried (0.4). Shields are sold
 // and forged at the smith; wearing one is the choice of the one-handed style.
-const defaultGear={sword:'field-sword',shield:null,armor:null};
+const defaultGear={sword:'field-sword',shield:null,armor:null,cloak:null};
 const own=(state,id)=>!!state.bag[id];
 const GRADE_ORDER=Object.freeze(['Perfect','Success','Near miss','Failed']);
 // A stat with a crafted quality's change: never below 1 when it had any (the chain's 0 defence stays 0).
@@ -22,22 +22,25 @@ const validQuestId=id=>typeof id==='string'&&/^[A-Za-z0-9:_-]{1,80}$/.test(id);
 const WEAR_UNITS=2100;
 export function normalizeTown(raw,legacy={}){
  const bag={'field-sword':1};
+ const isFresh=!raw;
  if(!raw){
   bag.potion=3;
+  bag['fur-cape']=1;
+  bag['purple-cloak']=1;
   const swords={original:'oathblade','teal-bronze':'bronze-blade','violet-silver':'violet-blade','soldier-sword':'field-sword'};
   const shields={original:'field-shield','teal-bronze':'oak-shield','violet-silver':'silver-shield'};
-  const gear={...defaultGear};
+  const gear={...defaultGear,cloak:'fur-cape'};
   if(swords[legacy.sword])bag[gear.sword=swords[legacy.sword]]=1;
   if(shields[legacy.shield])bag[gear.shield=shields[legacy.shield]]=1;
   if(legacy.armor==='leather')bag[gear.armor='leather-coat']=1;
-  raw={bag,equipped:gear};
+  raw={bag,equipped:gear,cloaksInitialized:true};
  }
  for(const [id,count] of Object.entries(raw.bag??{}))if(TOWN_ITEMS[id]&&qty(count))bag[id]=qty(count);
  const equipped={...defaultGear},condition={};
  for(const slot of slots){
   const hasExplicit=!!(raw.equipped&&Object.hasOwn(raw.equipped,slot));
   const id=raw.equipped?.[slot];
-  if(hasExplicit&&id===null&&(slot==='shield'||slot==='armor'))equipped[slot]=null;
+  if(hasExplicit&&id===null&&(slot==='shield'||slot==='armor'||slot==='cloak'))equipped[slot]=null;
   else if(bag[id]&&TOWN_ITEMS[id]?.slot===slot)equipped[slot]=id;
  }
  // A record from before 0.4 wore a shield because there was no other start: it goes into the bag once,
@@ -74,7 +77,7 @@ export function normalizeTown(raw,legacy={}){
  const selectedQuickSlot=validPotionSlot(raw.selectedQuickSlot)&&quickSlots[raw.selectedQuickSlot]?raw.selectedQuickSlot:Math.max(0,quickSlots.findIndex(Boolean));
  return {version:1,stance:'longsword',bag,equipped,condition,opened,drops,settledQuests,progression:normalizeProgression(raw.progression),quickSlots,selectedQuickSlot,quick:quickSlots[0],
    boost:Math.max(0,Math.min(90,Number(raw.boost)||0)),boostRate:raw.boostRate===1.75?1.75:1.5,
-   alchemyDiscovered:normalizeDiscoveredAlchemy(raw.alchemyDiscovered)};
+   alchemyDiscovered:normalizeDiscoveredAlchemy(raw.alchemyDiscovered),...(isFresh||raw.cloaksInitialized===true?{cloaksInitialized:true}:{})};
 }
 function give(state,id,count){
  const item=TOWN_ITEMS[id];if(!item||!qty(count))return;
@@ -289,8 +292,8 @@ export function createTownEconomy(wallet,legacy={},{random=Math.random}={}){
   repairCost(id){const w=gear(id);return w?Math.ceil((w.max-w.hp)/7):0;},
   repair(id=state.equipped.sword){const cost=api.repairCost(id);return told(cost>0&&transact(-cost,s=>{s.condition[id].hp=gear(id).max;delete s.condition[id].wearUnits;}),'repair',id);},
   forgeCost(id){return 12+4*(gear(id)?.level??0);},
-  // The Chain of Light has nothing to temper (no attack or defence; it does not wear).
-  canForge(id){const w=gear(id);return !!w&&!TOWN_ITEMS[id].chain&&w.level<FORGE_RULES.maxLevel&&wallet.balance>=api.forgeCost(id)&&FORGE_MATERIALS.some(key=>own(state,key));},
+  // The Chain of Light and cosmetic cloaks have nothing to temper (no attack or defence; they do not wear).
+  canForge(id){const w=gear(id);return !!w&&!TOWN_ITEMS[id].chain&&!TOWN_ITEMS[id].cosmetic&&w.level<FORGE_RULES.maxLevel&&wallet.balance>=api.forgeCost(id)&&FORGE_MATERIALS.some(key=>own(state,key));},
   // Every attempt counts towards +N and is written at once, whatever its grade; the grade
   // decides the gain and how much of the rolled wear it takes (FORGE_RULES.gradeWear).
   forge(position,id=state.equipped.sword){if(!Number.isFinite(position)||!api.canForge(id))return null;
@@ -312,10 +315,23 @@ export function createTownEconomy(wallet,legacy={},{random=Math.random}={}){
    give(s,id,count);addKillExperience(s,experience);
   });},
   // Hands bag items over (an errand delivery). All or nothing.
-  spend(id,count=1){const item=TOWN_ITEMS[id];return !!item&&qty(count)>0&&(state.bag[id]??0)>=count&&
+  spend(id,count=1){const item=TOWN_ITEMS[id];return !!item&&!item.cosmetic&&qty(count)>0&&(state.bag[id]??0)>=count&&
    !(defaultGear[item.slot]===id&&count===state.bag[id])&&transact(0,s=>take(s,id,count));},
+  ensureCloaks(initialChoice='fur'){
+   const missing=STARTER_CLOAKS.filter(id=>!own(state,id));
+   if(!missing.length&&state.cloaksInitialized)return false;
+   return transact(0,s=>{
+    for(const id of STARTER_CLOAKS)if(!own(s,id))give(s,id,1);
+    if(!s.cloaksInitialized){
+     const want=CLOAK_CHOICE_TO_ITEM[initialChoice]??null;
+     if(want&&own(s,want))s.equipped.cloak=want;
+     else s.equipped.cloak=null;
+     s.cloaksInitialized=true;
+    }
+   });
+  },
   equip(id){const item=TOWN_ITEMS[id];return Boolean(item?.slot&&own(state,id))&&transact(0,s=>{s.equipped[item.slot]=id;});},
-  unequip(slot){if((slot!=='shield'&&slot!=='armor')||!state.equipped[slot])return false;return transact(0,s=>{s.equipped[slot]=null;});},
+  unequip(slot){if((slot!=='shield'&&slot!=='armor'&&slot!=='cloak')||!state.equipped[slot])return false;return transact(0,s=>{s.equipped[slot]=null;});},
   register(id,slot=state.selectedQuickSlot){
    if(!validPotionSlot(slot)||typeof id!=='string'||!TOWN_ITEMS[id]?.quick)return false;
    const previous=state.quickSlots.indexOf(id);
