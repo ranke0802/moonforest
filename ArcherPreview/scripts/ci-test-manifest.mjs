@@ -244,6 +244,7 @@ export const CI_TEST_TIERS = Object.freeze({
   'ArcherPreview/tests/v04-rika-new-body.test.js',
   'ArcherPreview/tests/v04-rika-new-scenes.test.js',
   'ArcherPreview/tests/v04-rika-new-cloak.test.js',
+  'ArcherPreview/tests/v04-rika-cape-silhouette.test.js',
   'ArcherPreview/tests/v04-rika-new-look.test.js',
   'ArcherPreview/tests/v04-rika-new-mouth.test.js',
   'ArcherPreview/tests/v04-rika-new-arms-over.test.js',
