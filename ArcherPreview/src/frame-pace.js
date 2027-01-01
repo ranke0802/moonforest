@@ -32,7 +32,7 @@ export function setPaceSmooth(value){paceSmooth=!!value;}
 
 export class FramePace{
  constructor(){
-  this.period=0;this.last=null;this.before=null;this.light=true;this.hasty=false;this.credit=0;this.count=0;this.owed=0;this.cap=0;this.exact=1;this.spread=false;this.slowLight=0;
+  this.period=0;this.last=null;this.before=null;this.light=true;this.hasty=false;this.credit=0;this.count=0;this.owed=0;this.cap=0;this.exact=1;this.spread=false;this.slowLight=0;this.slowGap=0;
   this.gaps=new Float64Array(SEEN);this.order=new Float64Array(SEEN);
   this.drawn=0;this.passed=0;
   this.load=0;this.stage=0;this.lean=0;this.look=null;this.since=null;this.spent=0;this.pictures=0;
@@ -42,10 +42,11 @@ export class FramePace{
   if(this.before!==null){
    const gap=time-this.before;
    if(paceSmooth&&this.light&&this.period>0){
-    if(gap>this.period*1.45&&gap<70){
-     if(++this.slowLight>=4){
-      for(let i=0;i<4;i++)this.gaps[i]=gap;
-      this.count=4;this.slowLight=0;this.learn();this.before=time;return;
+    if(gap>this.period*1.55&&gap<70&&(this.slowLight===0||Math.abs(gap-this.slowGap)<2.0)){
+     this.slowGap=this.slowLight===0?gap:this.slowGap*.5+gap*.5;
+     if(++this.slowLight>=8){
+      for(let i=0;i<8;i++)this.gaps[i]=this.slowGap;
+      this.count=8;this.slowLight=0;this.learn();this.before=time;return;
      }
     }else this.slowLight=0;
    }else if(!this.light)this.slowLight=0;
@@ -66,7 +67,7 @@ export class FramePace{
   const least=order[Math.min(n-1,odd)];
   if(paceSmooth){
    const start=Math.min(n-1,odd);let alike=start;while(alike<n&&order[alike]<=1.35*least)alike++;
-   const gap=order[start+((alike-start)>>1)],rate=1000/gap;let best=0,off=.08;
+   const gap=order[start+((alike-start)>>1)],rate=1000/gap;let best=0,off=.06;
    for(let i=0;i<RATES.length;i++){const d=Math.abs(rate/RATES[i]-1);if(d<off){off=d;best=RATES[i];}}
    this.period=best>0?1000/best:gap;return;
   }

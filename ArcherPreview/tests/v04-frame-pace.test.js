@@ -209,7 +209,7 @@ test('pacesmooth: noisy 60Hz rAF gaps snap cleanly to 60Hz, 1-refresh skips neve
   const g60=s60.times.slice(21).map((v,i)=>v-s60.times[20+i]);
   assert.ok(g60.every(g=>g<34),`60Hz@45fps must not suffer setTimeout overshoot (>34ms), max=${Math.max(...g60).toFixed(1)}`);
 
-  // 3. LTPO 120Hz -> 60Hz drop while at 45fps adapts within 6 light refreshes (no 2-second stall at 30fps)
+  // 3. LTPO 120Hz -> 60Hz drop while at 45fps adapts within 10 steady light refreshes (no 2-second stall at 30fps)
   const engine2={maxFPS:45,_isOverFrameTime(){return true;}};
   const view2={requestAnimationFrame(f){view2.f=f;return 1;},cancelAnimationFrame(){view2.f=null;}};
   const p2=installFramePace(engine2,{view:view2});
@@ -217,8 +217,8 @@ test('pacesmooth: noisy 60Hz rAF gaps snap cleanly to 60Hz, 1-refresh skips neve
   engine2.customAnimationFrameRequester.requestAnimationFrame(draw2);
   for(let i=0;i<60;i++){clk+=1000/120;const f=view2.f;view2.f=null;f?.(clk);}
   assert.equal(p2.hz,120);
-  for(let i=0;i<6;i++){clk+=1000/60;const f=view2.f;view2.f=null;f?.(clk);}
-  assert.equal(p2.hz,60,`LTPO 120->60Hz must adapt within 6 refreshes (got ${p2.hz})`);
+  for(let i=0;i<10;i++){clk+=1000/60;const f=view2.f;view2.f=null;f?.(clk);}
+  assert.equal(p2.hz,60,`LTPO 120->60Hz must adapt within 10 steady refreshes (got ${p2.hz})`);
 
   // 4. ?fast-pacesmooth=0 cleanly restores legacy sleep/learn behavior
   setPaceSmooth(false);
