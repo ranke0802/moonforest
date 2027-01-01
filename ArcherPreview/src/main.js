@@ -1653,7 +1653,8 @@ async function loadCharacter() {
     mapResourceInspector.captureReady();
     if(world.villageStreaming)world.villageStreaming.active=true;await land;loadMark('load:land');await settleWorldBehindCover();assertFrameHealthy();
     loadMark('load:complete');endAhead();
-    loadingView.reveal(loadingGeneration);programQueueFor(engine)?.trickle?.();showMinimap();
+    loadingView.reveal(loadingGeneration);showMinimap();
+    if(typeof programQueueFor==='function')programQueueFor(engine)?.trickle?.();
     if (!motionSpeedControls.isOpen()) canvas.focus({ preventScroll: true });
     frameLoop?.invalidate();
   } catch (error) {
@@ -2736,7 +2737,8 @@ try {
         const safe=safeRoadArrival(world,position,Math.max(.64,playerDimensions(actor).moveRadius),movementLimit);
         return {...safe,y:world.terrain.heightAt(safe.x,safe.z)};
       }))syncCameraFocus(0,{snap:true});
-      loadingView.reveal(mapLoadingGeneration);programQueueFor(engine)?.trickle?.();showMinimap();world.nextMapPrefetch?.arrived(loadingView.shown);
+      loadingView.reveal(mapLoadingGeneration);showMinimap();world.nextMapPrefetch?.arrived(loadingView.shown);
+      if(typeof programQueueFor==='function')programQueueFor(engine)?.trickle?.();
       if(!document.hidden)canvas.focus({preventScroll:true});world.developmentCinema?.notifyReady();world.developmentEditor?.notifyReady?.();world.authoringNavigation?.notifyReady();
     },
     onError:error=>{travelResume=false;loadingAsset=false;ready=false;frameLoop?.setPaused(true);audio.setSuspended(true);world.nextMapPrefetch?.cancel();world.cancelResourceDownloads?.();loadDiagnostics.finish(error.message);console.error('[Map transition]',error);const timedOut=error.name==='TimeoutError'||/시간.*초과/.test(error.message);loadingView.fail(timedOut?'맵 이동 시간이 초과되었습니다':'맵 이동을 완료하지 못했습니다',frameFailure?'게임 실행 오류: '+frameFailure.message:timedOut?'준비 작업의 응답이 없어 이동을 중단했습니다. 아래 버튼으로 다시 시도해 주세요.':'아래 오류 내용과 진단 복사 버튼으로 기록을 전달할 수 있습니다.',{retryLabel:frameFailure?'다시 불러오기':'맵 이동 다시 시도',error:frameFailure??error,phase:loadDiagnostics.snapshot()?.failedPhase??'map-transition'});},
