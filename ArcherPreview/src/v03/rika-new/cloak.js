@@ -8,20 +8,11 @@ import {Vector3,Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {characterAir} from '../../character-air.js';
 import {CAPE_WIND_PRESETS} from '../cape-cloth-sim.js';
 import {rikaClothOn} from '../rika-cloth-fast.js';
+import {CLOAKS,CLOAK_KEY,cloakChoice,chooseCloak,forgetCloak,registerCloakWearer} from '../cloak-choice.js';
 
-export const CLOAKS=Object.freeze(['none','purple','fur']),CLOAK_KEY='moonforest:rika-cloak:v1';
+export {CLOAKS,CLOAK_KEY,cloakChoice,chooseCloak,forgetCloak};
 // LONGEST: nobody waits longer than this for a cape (ms).
-const LONGEST=5000,NONE=Object.freeze([]),everybody=new Set(),clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v;let chosen=null;
-const store=()=>{try{return (globalThis.window??globalThis).localStorage??null;}catch{return null;}};
-/** The one that is chosen: ?cloak=none|purple|fur, else what was kept, else the black one with fur. */
-export function cloakChoice(){
- if(chosen===null){let said=null;try{said=new URLSearchParams((globalThis.window??globalThis).location?.search??'').get('cloak');}catch{/* no address here */}if(!CLOAKS.includes(said))try{said=store()?.getItem(CLOAK_KEY)??null;}catch{/* no memory here */}chosen=CLOAKS.includes(said)?said:'fur';}
- return chosen;
-}
-/** Everybody who is drawn changes at once. */
-export function chooseCloak(id){if(!CLOAKS.includes(id))return false;chosen=id;try{store()?.setItem(CLOAK_KEY,id);}catch{/* only for this game then */}for(const one of everybody)one.wear(id);return true;}
-/** Tests only: read again. */
-export const forgetCloak=()=>{chosen=null;};
+const LONGEST=5000,NONE=Object.freeze([]),clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v;
 
 // The purple cloth has wind by the names of cape-cloth-sim.js. On the comparison page it hangs in the light air of the village, and that is how it hangs on every map: with the wind that the old cape has on the
 // plains it stood away from a woman who only stands there. Rain brings more, still no storm.
@@ -85,7 +76,7 @@ export function createCloak({scene,world=null,rika,shadows=null,sheath=()=>null,
   again(){if(now==='fur'&&made.fur?.made?.ready)made.fur.made.draw();},
   // somewhere else at once: it hangs at rest there
   rest(){made[now]?.rest();},
-  dispose(){if(disposed)return;disposed=true;everybody.delete(api);for(const k in made){made[k]?.dispose();made[k]=null;}tones.clear();},
+  dispose(){if(disposed)return;disposed=true;unregister();for(const k in made){made[k]?.dispose();made[k]=null;}tones.clear();},
  };
- everybody.add(api);api.wear(cloakChoice());return api;
+ const unregister=registerCloakWearer(api);api.wear(cloakChoice());return api;
 }

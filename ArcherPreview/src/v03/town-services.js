@@ -1,6 +1,6 @@
 import {createTownEconomy} from './town-economy.js';
 import {TOWN_ITEMS,BOOSTS,cloakChoiceOfItem,itemName,gearName,itemNote,itemUsage,boostText} from './town-items.js';
-import {chooseCloak,cloakChoice} from './rika-new/cloak.js';
+import {chooseCloak,cloakChoice} from './cloak-choice.js';
 import {t} from './i18n.js';
 import {monsterExperience,levelHp,levelAttack} from './character-progression.js';
 import {FINISH_XP} from './combat-feel.js';
