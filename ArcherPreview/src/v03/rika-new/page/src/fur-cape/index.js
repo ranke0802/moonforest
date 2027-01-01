@@ -77,7 +77,9 @@ export function createFurCape({scene,rika,shadows=null,sheath=()=>null,sword=()=
    const p=env.pose=wear.read(dt,W,M,neck,!!s,rika.scale,armed(s,w));env.shut=p.shut;B.pins(M,cloth.pin,0,0,aim,yoke);drapes.mix(p.share,p,rika.scale,B.held,cloth.pin,H);
    const low=ground?ground(home.x,home.z):0;env.floor=home.y-low>.2?null:low+.012;}
   // for arm-over.js: how far each arm, from where on it, and the sword with its hilt are drawn towards the eye with the cape
-  function before(){const p=env.pose,hand=smooth(p.cut[0]-.12,p.cut[0]+.12,2.6);for(let q=0;q<2;q++){const i=q*3,c=p.cut[q];over[i]=c<3.95?FULL:0;over[i+1]=c<3.95?Math.max(c+.16,.58):c-.12;over[i+2]=.22;}over[6]=inHand?FULL*hand:0;nape[0]=p.at[0];nape[1]=p.at[1];nape[2]=p.at[2];}
+  // Keep 48ab445a's c-.12 depth-pull boundary during running/sheathed motion so arms never get sliced by the cape mid-stride;
+  // only guard the raised right shoulder yoke (>=0.58) while holding a drawn sword (FIX4 C-09).
+  function before(){const p=env.pose,hand=smooth(p.cut[0]-.12,p.cut[0]+.12,2.6);for(let q=0;q<2;q++){const i=q*3,c=p.cut[q];over[i]=c<3.95?FULL:0;over[i+1]=inHand&&q===0&&c<3.95?Math.max(c-.12,.58):c-.12;over[i+2]=.24;}over[6]=inHand?FULL*hand:0;nape[0]=p.at[0];nape[1]=p.at[1];nape[2]=p.at[2];}
   function shown(dt){before();sheet.draw(dt);trim.update(dt,cloth.pin,yoke,closure,M,chest*12,env);fine.fill();fresh=true;}
   // ---- what is drawn
   const node=new TransformNode('rika fur cape',scene),make=(name,vs,fs,attributes,uniforms)=>{const [V,F]=paint?.text(name,vs,fs)??[vs,fs],m=new ShaderMaterial(name,scene,{vertexSource:V,fragmentSource:F},{attributes,uniforms:['world','viewProjection','lamp','ahead','eyeAt','nape','pullMost',...uniforms,...paint?.uniforms??[]]});m.backFaceCulling=false;return m;},mesh=(name,m,P,N,I,moving)=>{const q=new Mesh(name,scene),v=new VertexData();v.positions=P;v.normals=N;v.indices=I;v.applyToMesh(q,moving);q.parent=node;q.material=m;q.isPickable=false;q.alwaysSelectAsActiveMesh=true;q.receiveShadows=false;q.metadata={characterStyleGroup:'player'};return q;},mark=(q,L,size)=>q.setVerticesBuffer(new VertexBuffer(scene.getEngine(),L,'mark',false,false,size));

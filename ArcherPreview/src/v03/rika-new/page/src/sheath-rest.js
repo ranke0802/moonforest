@@ -51,7 +51,7 @@ export function createSheathRest({rig,meshes,scale=()=>1,spec=REST}){
  const LONG=spec.hull.at(-1)[0],B0=-.32,STEP=.015,NB=Math.ceil((LONG-B0)/STEP)+1,N2=NB*2,need=new Float64Array(N2),where=new Float64Array(N2),side=new Float64Array(N2),was=new Float64Array(N2);
  const half=[0,0],hull=s=>{const H=spec.hull;let i=1;while(i<H.length-1&&H[i][0]<s)i++;const a=H[i-1],b=H[i],t=clamp((s-a[0])/(b[0]-a[0]),0,1);half[0]=a[1]+(b[1]-a[1])*t;half[1]=a[2]+(b[2]-a[2])*t;return half;};
  // t: metres out at the mouth; y: radians, the point out; r: radians about its own length, its lower edge out; s: radians steeper; and how fast. fix: what a guard moves its mouth by
- const st={t:0,y:0,s:0,r:0,vt:0,vy:0,vs:0,vr:0},done={t:0,y:0,s:0,r:0,x:0,l:0},low=V(),base={p:V(),q:Q(),on:false},v={p:V(),v:V(),a:V(),on:false};let first=true,on=true,live=false,deepest=0,held=false,pressed=0,sheathAcc=0,lastSheathed=null;const lastSheathIn=new Float64Array(10).fill(NaN);const next={t:0,y:0,s:0,r:0,x:0,l:0},same=(a,b)=>{for(const k in next)a[k]=b[k];};
+ const st={t:0,y:0,s:0,r:0,vt:0,vy:0,vs:0,vr:0},done={t:0,y:0,s:0,r:0,x:0,l:0},low=V(),base={p:V(),q:Q(),on:false},v={p:V(),v:V(),a:V(),on:false};let first=true,on=true,live=false,deepest=0,held=false,pressed=0;const next={t:0,y:0,s:0,r:0,x:0,l:0},same=(a,b)=>{for(const k in next)a[k]=b[k];};
  const q=Q(),q1=Q(),q2=Q(),a=V(),b=V(),c=V(),e=V(),inv=new Matrix(),X=Vector3.RightReadOnly,Zz=new Vector3(0,0,1);
  // the correction as a turn and a way in the anchor's own axes (across x, to the hilt y, to her z)
  const Yy=Vector3.UpReadOnly,q3=Q(),turnOf=(o,out)=>{Quaternion.RotationAxisToRef(Zz,o.s,q1);Quaternion.RotationAxisToRef(X,o.y,q2);q1.multiplyToRef(q2,q3);Quaternion.RotationAxisToRef(Yy,o.r,q2);return q3.multiplyToRef(q2,out);};
@@ -101,19 +101,9 @@ export function createSheathRest({rig,meshes,scale=()=>1,spec=REST}){
   // as soon as the game has set it: where it hung in the picture before, from there on
   before(){const n=find();if(!n||!n.isEnabled())return;n.rotationQuaternion??=Quaternion.FromEulerVector(n.rotation);(n.metadata??={}).press=pressed;n.metadata.guard=held;base.p.copyFrom(n.position);base.q.copyFrom(n.rotationQuaternion);base.on=true;base.up=n.parent;done.on=false;if(!on||!live)return;line(n);const k=unit(n);same(done,next);lay(n,done,k);done.on=true;n.computeWorldMatrix(true);},
   leave(){if(!base.on||!A)return;base.on=false;if(A.parent!==base.up)return;A.position.copyFrom(base.p);A.rotationQuaternion.copyFrom(base.q);A.markAsDirty();},
-  rest(){this.leave();for(const k in st)st[k]=0;for(const k in next)next[k]=done[k]=0;low.setAll(0);first=true;live=false;v.on=false;palm=along=rightly=pressed=sheathAcc=0;lastSheathIn[0]=NaN;lastSheathed=null;},
+  rest(){this.leave();for(const k in st)st[k]=0;for(const k in next)next[k]=done[k]=0;low.setAll(0);first=true;live=false;v.on=false;palm=along=rightly=pressed=0;},
   update(dt,s,busy=false){
    const n=find(),held1=s.palm??0;s.palm=0;if(!n||!n.isEnabled()||!base.on||!on)return;line(n);const k=unit(n),size=scale();p0.copyFrom(n.getAbsolutePosition());q0.copyFrom(n.absoluteRotationQuaternion);palm+=clamp(held1-palm,-dt/spec.hold.quick,dt/spec.hold.quick);
-   // Skip heavy 350-vertex ask() + 4-substep spring solve on settled idle frames (< 2mm hip/anchor delta, max 75ms cadence).
-   const hPos=hips.node.getAbsolutePosition(),hRot=hips.node.absoluteRotationQuaternion;
-   if(rikaClothOn()&&!first&&live&&done.on&&!busy&&palm<=.001&&along<=.001&&rightly<=.001&&dt>0&&dt<.1&&lastSheathed===!!s.inSheath&&lastSheathIn[0]===lastSheathIn[0]){
-    const d=Math.max(Math.abs(p0.x-lastSheathIn[0]),Math.abs(p0.y-lastSheathIn[1]),Math.abs(p0.z-lastSheathIn[2]),Math.abs(hPos.x-lastSheathIn[3]),Math.abs(hPos.y-lastSheathIn[4]),Math.abs(hPos.z-lastSheathIn[5]),Math.max(Math.abs(hRot.x-lastSheathIn[6]),Math.abs(hRot.y-lastSheathIn[7]),Math.abs(hRot.z-lastSheathIn[8]),Math.abs(hRot.w-lastSheathIn[9]))*.25);
-    const settled=Math.abs(st.vt)<.025&&Math.abs(st.vy)<.06&&Math.abs(st.vs)<.06&&Math.abs(st.vr)<.06&&low.lengthSquared()<1e-7;
-    if(d<.006&&settled&&sheathAcc+dt<.085){sheathAcc+=dt;return;}
-   }
-   const stepDt=dt>0?Math.min(.1,dt+sheathAcc):dt;sheathAcc=0;lastSheathed=!!s.inSheath;
-   lastSheathIn[0]=p0.x;lastSheathIn[1]=p0.y;lastSheathIn[2]=p0.z;lastSheathIn[3]=hPos.x;lastSheathIn[4]=hPos.y;lastSheathIn[5]=hPos.z;lastSheathIn[6]=hRot.x;lastSheathIn[7]=hRot.y;lastSheathIn[8]=hRot.z;lastSheathIn[9]=hRot.w;
-   dt=stepDt;
    refreshBones();for(let i=0;i<bones.length;i++){const o=bones[i];o.inv.multiplyToRef(o.node.getWorldMatrix(),o.M);}
    if(done.on)lift(n,done,k);n.computeWorldMatrix(true);
    // ---- its slant: weight, and what sets it swinging
