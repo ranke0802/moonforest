@@ -23,7 +23,9 @@ export function villageLodSources(config,touch,gameplayV03=false){
   let levels;
   if(!config.geometryLod)levels=config.lods.filter(l=>!touch||l.level>0);
   else{
-    levels=[touch?config.mobileNear:config.lods[0],config.lods[1],config.lods[2]];
+    // Close-up interior story set (병동): keep the 2048 near texture on touch too (same 5,600 triangles, 4x texel clarity).
+    const keepNear2048=gameplayV03&&config.category==='building'&&config.name==='병동'&&config.lods?.[0]?.textureSize===2048;
+    levels=[touch&&!keepNear2048?config.mobileNear:config.lods[0],config.lods[1],config.lods[2]];
     // 0.3, every device (2026-12-04, user: nothing above 2048): the 2048 exterior phones already used.
     if(gameplayV03&&config.approvedVillageExterior?.assetId==='village-approach'){
       // Change both model dependencies and prefetch together, only for the reviewed shell.

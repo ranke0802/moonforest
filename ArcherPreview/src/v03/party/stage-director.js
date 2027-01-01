@@ -544,8 +544,16 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  // in now (party.js builds them anew when Elena turns dark), the villagers and Rika as their models settle.
  const bodied=id=>{const who=sets[id]?.people??{};if(sets[id]?.ride&&!carriage()?.ready)return false;for(const role in who)if(ours(role)&&!party.body?.(ROLE[role])?.ready)return false;return true;};
  // What a set stands on (`needs`: an asset of the map) is streamed in by nearness, so whoever is played is taken there first,
- // in the dark. Without it he would lie on air.
- const standing=id=>{const need=sets[id]?.needs;if(!need)return true;const all=(api.world?.villageRenderRecords??[]).filter(record=>record.placement?.asset===need);return !all.length||all.some(record=>record.meshes?.length>0);};
+ // in the dark. Without it he would lie on air; when a near tier (level 0) exists, wait for it so close-up walls never open blurry.
+ const standing=id=>{
+  const need=sets[id]?.needs;if(!need)return true;
+  const all=(api.world?.villageRenderRecords??[]).filter(record=>record.placement?.asset===need);
+  if(!all.length)return true;
+  if(!all.some(record=>record.meshes?.length>0))return false;
+  const asset=api.world?.villagePrepared?.assets?.get?.(need);
+  if(asset&&asset.baseLevel>0&&asset.levels?.some(l=>l.level===0))return false;
+  return true;
+ };
  async function gathered(id,ms){
   const roles=Object.keys(sets[id]?.people??{});let over=false;const limit=later(ms).then(()=>{over=true;});
   if(!standing(id)){const actor=api.getPlayer?.(),at=sets[id].at,free=openSpot(api,{x:at.x,z:at.z});if(actor){actor.position.x=free.x;actor.position.z=free.z;api.world.terrain?.place?.(actor.position);}while(!standing(id)&&!over&&!disposed)await later(80);}

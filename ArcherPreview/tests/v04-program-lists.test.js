@@ -132,6 +132,24 @@ test('a proven list with many hits survives a brief localized mismatch burst wit
  assert.equal(a.lists.stats.stale,true);assert.equal(a.queue.dropped,1);
 });
 
+test('a large cross-release device map list waits past early updated ground/sky misses until unchanged monster/cutscene shaders hit',async()=>{
+ const storage=caches(),beat=()=>new Promise(resolve=>setTimeout(resolve,5));
+ const a=made(storage,{release:'moonforestV3-r1.js'});await a.lists.begin('map:great-plains');
+ for(let n=0;n<60;n++)a.queue.onAsk(...pair(n));assert.equal(await a.lists.settle(),60);
+ const b=made(storage,{release:'moonforestV3-r2.js'});assert.equal(await b.lists.begin('map:great-plains'),0);await beat();
+ // 12 updated ground/sky shaders miss first (costs zero GPU compiles since offered===0); list must NOT drop prematurely.
+ for(let n=0;n<12;n++)b.queue.onAsk(...pair(300+n));
+ assert.equal(b.lists.stats.stale,false,'zero-cost waiting device list survives 12 early misses');
+ assert.equal(b.queue.offered.length,0);
+ // First unchanged monster shader hits and unlocks ahead offering of the rest.
+ b.queue.onAsk(...pair(20));for(let n=0;n<200&&!b.lists.stats.offered;n++)await beat();
+ assert.equal(b.lists.stats.stale,false);assert.equal(b.queue.offered.length,59);
+ // A genuinely dead large list (3 * STALE consecutive misses with zero hits) still drops cleanly.
+ const c=made(storage,{release:'moonforestV3-r3.js'});assert.equal(await c.lists.begin('map:great-plains'),0);await beat();
+ for(let n=0;n<STALE*3;n++)c.queue.onAsk(...pair(400+n));
+ assert.equal(c.lists.stats.stale,true);assert.equal(c.queue.offered.length,0);
+});
+
 test('what the place before had and nobody asked for goes with it, but for what the next one knows, too; that is not built twice',async()=>{
  const storage=caches(),write=async(place,list)=>{const a=made(storage);await a.lists.begin(place);for(const n of list)a.queue.onAsk(...pair(n));await a.lists.settle();a.lists.dispose();};
  await write('one',[0,1,2]);await write('two',[2,5]);

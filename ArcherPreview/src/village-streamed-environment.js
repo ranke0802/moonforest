@@ -316,7 +316,7 @@ export function loadStreamedVillage(world,{
         // What a thing is: its foot stands in shade and earth, old wood is weathered (village-toon.js). Until 2026-12-30 this never ran out of doors, its `else` hung on the loop's own `if`: older pages keep their look, the new land has it.
         else if(!world.cave&&landIsNew(world)){
           const cat=asset.config.category;
-          const groundKind=cat==='rock'||cat==='tree'||cat==='plant'?cat:(['prop','building','fence','wall','tower','landmark','defense'].includes(cat)?'prop':null);
+          const groundKind=cat==='rock'||cat==='tree'||cat==='plant'||cat==='building'?cat:(['prop','fence','wall','tower','landmark','defense'].includes(cat)?'prop':null);
           if(cat==='rock'||groundKind)for(const mesh of meshes)if(mesh.material)mesh.material.metadata={...mesh.material.metadata,...(cat==='rock'?{outdoorRockTone:true}:{}),...(groundKind?{groundContactKind:groundKind}:{})};
         }
         // (one net as large as a village, its outer works seen from the plains, is sent piece by piece: mesh-pieces.js)

@@ -75,13 +75,14 @@ export class VillageToonShade extends MaterialPluginBase {
       buffer.updateFloat4('villageRemasterFog',t.fr,t.fg,t.fb,t.fog);
       const own=this._material.metadata,isOutdoorRock=!this._ground&&!t.isCave&&own?.outdoorRockTone===true?1:0;
       const wood=this._look&&!t.isCave&&own?.groundContactKind==='prop';   // fences, carts, casks, signposts: they have stood out in the weather
-      buffer.updateFloat4('villageRockStyle',isOutdoorRock,t.rockCool,this._ground?1:wood?.4:0,t.rain);
+      const plant=this._look&&!t.isCave&&own?.groundContactKind==='plant'; // planters/shrubs: frost-muted in winter snow
+      buffer.updateFloat4('villageRockStyle',isOutdoorRock,t.rockCool,this._ground?1:wood?.4:plant?.75:0,t.rain);
       if(t.toLinear){
         const kind=own?.groundContactKind??(isOutdoorRock?'rock':null),nightLift=t.nightLift;
         if(kind==='rock')buffer.updateFloat4('villageGroundContact',0.78,0.54,0.28,nightLift);
         else if(kind==='tree')buffer.updateFloat4('villageGroundContact',1.05,0.52,0.26,nightLift);
         else if(kind==='plant')buffer.updateFloat4('villageGroundContact',0.52,0.56,0.34,nightLift);
-        else if(kind==='prop')buffer.updateFloat4('villageGroundContact',0.38,0.34,0.14,nightLift);
+        else if(kind==='prop'||kind==='building')buffer.updateFloat4('villageGroundContact',0.38,0.34,0.14,nightLift);
         else buffer.updateFloat4('villageGroundContact',0,0,0,nightLift);
       }else{
         buffer.updateFloat4('villageGroundContact',0,0,0,0);
@@ -177,6 +178,14 @@ export class VillageToonShade extends MaterialPluginBase {
             float lkMost = max(rmAlbedo.r, max(rmAlbedo.g, rmAlbedo.b)), lkLeast = min(rmAlbedo.r, min(rmAlbedo.g, rmAlbedo.b));
             float lkOld = 0.20 + 0.34 * texture2D(lkTile, vPositionW.xz * 0.21 + vPositionW.y * 0.33).r + 0.34 * smoothstep(0.74, 0.90, (lkMost - lkLeast) / max(lkMost, 0.02)) * step(rmAlbedo.b, rmAlbedo.g);
             rmAlbedo = mix(rmAlbedo, vec3(1.05, 1.0, 0.90) * dot(rmAlbedo, vec3(0.299, 0.587, 0.114)), lkOld) * (1.0 - 0.25 * lkOld);
+          }
+          // Outdoor foliage props (e.g. garden-bed cabbages) mute lush summer-green into frosted winter sage when snow lies.
+          if (villageRockStyle.z > 0.6 && (lkSnow.z > 0.0 || lkSnow.x > 0.0)) {
+            float lkFrost = max(lkSnow.z * 0.78, lkSnow.x * 0.92);
+            float lkGreen = smoothstep(0.004, 0.042, rmAlbedo.g - max(rmAlbedo.r, rmAlbedo.b) * 0.90);
+            float lkPLuma = dot(rmAlbedo, vec3(0.299, 0.587, 0.114));
+            rmAlbedo = mix(rmAlbedo, vec3(lkPLuma * 0.94, lkPLuma * 0.98, lkPLuma * 1.04), lkFrost * lkGreen * 0.84);
+            rmAlbedo = mix(rmAlbedo, vec3(0.58, 0.63, 0.69), lkFrost * lkGreen * smoothstep(0.05, 0.72, normalW.y) * 0.36);
           }
           // Down along the light to the land: the crowns that shade it there shade this point too.
           vec3 lkFoot = vPositionW - lkToward.xyz * (vVillageBaseH / max(lkToward.y, 0.2));

@@ -28,7 +28,8 @@ export const FILM=Object.freeze({
  view:Object.freeze({
   road:Object.freeze({eye:V([.95,1.12,5.60],[.55,1.26,3.15]),aim:V([.10,1.22,0],[-.04,1.30,.10]),seconds:9}),
   faces:Object.freeze({eye:V([.42,1.34,1.62],[.30,1.36,1.38]),aim:V([-.12,1.50,.16],[-.14,1.51,.18]),seconds:8}),
-  hand:Object.freeze({eye:V([-.40,1.84,.96],[-.31,1.68,.76]),aim:V([-.225,1.425,.47],[-.262,1.44,.485]),seconds:6}),
+  // Close-up from above Elena's upturned face and chest: both closed eyes read cleanly below the bangs, her curled left hand grips the dried flower on her chest, and Vivian's face & lower waist strap stay cleanly out of frame.
+  hand:Object.freeze({eye:V([-.32,1.89,.58],[-.29,1.81,.55]),aim:V([-.285,1.375,.45],[-.275,1.385,.455]),seconds:6}),
  }),
  // The still melts (seconds: how long it stands while the morning is made behind it, how long it takes); the lens leaves the flower, and is on the road.
  melt:Object.freeze([.35,1.9]),leave:Object.freeze([2.6,9.4]),near:.92,brush:2.1,room:.66,
@@ -41,12 +42,14 @@ export const FILM=Object.freeze({
 });
 const ease=v=>v<=0?0:v>=1?1:v*v*(3-2*v),span=(t,[from,to])=>ease((t-from)/(to-from)),lerp=(a,b,k)=>a+(b-a)*k;
 const m=name=>'mixamorig:'+name;
-// Her left hand on her breast, the stem under its palm, over the hold of chapter 1: directions [up, front, left] of her upright root, found on her skin (story/main/hold.mjs: hand 1 cm over the gown, wrist 32
-// degrees, nothing in anything). thumb: which way its thumb looks [toward her head, up, her left]. Her fingers have no skin of their own on their bones: the hand lies on the stem, it does not close.
+// Her left hand on her breast, curled tightly around the dried flower stem (fallen-elena.glb carries rigged finger joints hand_f1L/hand_f2L/hand_thL).
 export const FLOWER_ARM=Object.freeze([[m('LeftArm'),m('LeftForeArm'),[.168,.869,.465]],[m('LeftForeArm'),m('LeftHand'),[.472,-.491,-.732]],[m('LeftHand'),m('LeftHandMiddle1'),[-.03,-.36,-.93]]].map(Object.freeze));
-const THUMB=Object.freeze([1,.12,0]);
-// The stem in that hand: how large the flower is, how much of it is below the hand, how far under the palm, how it leans, how far it hangs over.
-const HELD=Object.freeze({size:.52,below:.42,under:.02,lean:-.10,bend:.5});
+// Turn the clenched fist partially thumb-up / side-on toward the lens so the curled fingers and thumb visibly grip the stem over her breast.
+const THUMB=Object.freeze([.74,.67,-.04]);
+// Finger curl angles (radians, local bone axes measured on fallen-elena.glb: -Z flexes hand_f1L/f2L into palm).
+const GRIP=Object.freeze({f1:-1.18,f2:-1.34,thX:.48,thY:-.52,thZ:-.62});
+// The stem held inside the hollow of her curled hand: enters cleanly at the pinky side, wrapped inside her fingers and thumb, blossom rising clearly above her thumb toward her chin.
+const HELD=Object.freeze({size:.58,below:.36,under:.012,back:.032,lean:.04,bend:.45});
 
 // ----- the flower -----
 // The clump of the model (scripts drew it: six of them, one after the other): corners of its stem, blossom, stamens and leaf.
@@ -114,7 +117,7 @@ export function wither({positions:rest,soft},out,dry,high,bend=DRY.bend){
 
 export function createSpringFilm({api,makeBody=createPartyBody,loadFlower=loadPropModel,hours=null,doc=globalThis.document,hidden=()=>false}){
  const world=()=>api.world,height=(x,z)=>world()?.terrain?.heightAt?.(x,z)??0;
- let scene=null,job=null,disposed=false,body=null,bearer=null,lies=null,holds=null,arm=null,hood=null,flowers=[],single=null,rest=null,bent=null,sprig=null,clump=[],line=null,time=0,shot=null,tall=.47,still=null,melting=-1,walked=0,lids=0;
+ let scene=null,job=null,disposed=false,body=null,bearer=null,lies=null,holds=null,arm=null,hood=null,flowers=[],single=null,rest=null,bent=null,sprig=null,clump=[],line=null,time=0,shot=null,tall=.47,still=null,melting=-1,walked=0,lids=0,savedLidZ=null;
  const at=new Vector3(),moon=new Vector3(0,1,0),brush={x:0,y:0,z:0,r:0},her={x:0,y:0,z:0,yaw:0};
  const point=(along,right,out)=>{out.x=line.x-line.fx*along+line.fz*right;out.z=line.z-line.fz*along-line.fx*right;out.y=height(out.x,out.z);return out;};
  // A place in Vivian's own frame [to her left, up, ahead] in the world; she walks along the road.
@@ -162,9 +165,12 @@ export function createSpringFilm({api,makeBody=createPartyBody,loadFlower=loadPr
    if(!current()){for(const row of asset??[])row.dispose();made?.dispose();carrier?.dispose();return false;}
    if(asset)build(asset);
    if(made){
-    // As chapter 1 lays her into those arms (elena-fight.js 'vanish'): body, robe, hood; and the hand with the flower.
+    // As chapter 1 lays her into those arms (elena-fight.js 'vanish'): body, robe, hood; and the hand gripping the flower.
     const nodes=made.root.getDescendants(false),cloth=made.record.cloth,hips=nodes.find(node=>/Hips$/.test(node.name)),gown=createSaintGown(made.root,cloth?.skirt,hips);
     lies=createSaintFallPose(made.root,{nodes});arm=createBonePose(made.root,FLOWER_ARM,{nodes});hand.of(nodes);if(gown)cloth?.laid?.(()=>gown.lay(1));hood=createHoodFall(made.record.encounter.asset,made.root);
+    // Keep closed-lid overlay cleanly behind the front bangs (face-sheet default zOffset=-2 can depth-punch eyelashes through hair at close angles).
+    const lidMat=made.record?.living?.lids?.mesh?.material;
+    if(lidMat&&savedLidZ===null){savedLidZ=[lidMat.zOffset,lidMat.zOffsetUnits];lidMat.zOffset=-.25;lidMat.zOffsetUnits=-.25;}
    }
    if(carrier)holds=createVivianHold(carrier.root);
    try{await prepareModelShaders({meshes:[single,sprig,clump[0]].filter(Boolean)},{preparation:createBossPreparation({label:'spring-film',scene,isCurrent:current})});}catch(error){if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] prologue programs',error);}
@@ -233,7 +239,7 @@ export function createSpringFilm({api,makeBody=createPartyBody,loadFlower=loadPr
   // Her eyes: half open while she asks, they close as she is told to.
   const shut=name==='road'?.45:1;lids+=(shut-lids)*Math.min(1,dt*(name==='faces'?.8:3));
  }
- const spot=new Vector3(),hand={wrist:null,mid:null,thumb:null,of(nodes){const find=name=>nodes.find(node=>node.name.endsWith(m(name)))??null;this.wrist=find('LeftHand');this.mid=find('LeftHandMiddle1');this.thumb=find('LeftHandThumb1');}};
+ const spot=new Vector3(),hand={wrist:null,mid:null,thumb:null,f1:null,f2:null,th:null,f1Rest:null,f2Rest:null,thRest:null,lockL:null,lockR:null,lockLRest:null,lockRRest:null,bag:null,bagRestP:null,bagRestQ:null,of(nodes){const find=name=>nodes.find(node=>node.name.endsWith(m(name)))??null,raw=name=>nodes.find(node=>node.name===name)??null,qOf=n=>n?(n.rotationQuaternion??=n.rotation.toQuaternion()).clone():null;this.wrist=find('LeftHand');this.mid=find('LeftHandMiddle1');this.thumb=find('LeftHandThumb1');this.f1=raw('hand_f1L');this.f2=raw('hand_f2L');this.th=raw('hand_thL');this.f1Rest=qOf(this.f1);this.f2Rest=qOf(this.f2);this.thRest=qOf(this.th);this.lockL=raw('cloth_lockL');this.lockR=raw('cloth_lockR');this.lockLRest=qOf(this.lockL);this.lockRRest=qOf(this.lockR);this.bag=raw('cloth_bag');this.bagRestP=this.bag?.position?.clone?.()??null;this.bagRestQ=qOf(this.bag);}};
  // The two, after every other layer of the frame: she walks, and who lies in her arms goes up and down with them.
  function draw(dt){
   if(!line||!(dark(shot)||melting>=0&&!turned))return;if(hidden())dt=0;
@@ -241,7 +247,24 @@ export function createSpringFilm({api,makeBody=createPartyBody,loadFlower=loadPr
   if(bearer?.ready){bearer.play('Casual_Walk',{rate:FILM.walk.rate});bearer.at(her.x,her.y,her.z,her.yaw);bearer.pose(dt);holds?.apply(1);bearer.live(dt);}
   if(!body?.ready||!lies)return;
   const x=her.x+A[0]*c+A[2]*s,z=her.z-A[0]*s+A[2]*c;body.play('Idle_Stand',{rate:0,time:.2,loop:true});body.at(x,her.y,z,her.yaw+Math.PI/2);body.pose(dt);
-  lies.apply(0,0,time,x,her.y,z,1,A[1]-.10+(holds?.sway??0));arm?.apply(1);turnHand();body.record?.living?.shut?.(lids);body.live(dt);hood?.lay(1);hang();
+  lies.apply(0,0,time,x,her.y,z,1,A[1]-.10+(holds?.sway??0));arm?.apply(1);turnHand();body.record?.living?.shut?.(lids);body.live(dt);hood?.lay(1);settleCarry();gripHand();hang();
+ }
+ // While Elena lies horizontally in Vivian's arms, keep loose side locks resting cleanly back on the hood (never piercing her chin/neck or eye) and tuck the waist bag down out of Vivian's sleeve.
+ function settleCarry(){
+  if(hand.lockL&&hand.lockLRest){hand.lockL.rotationQuaternion.copyFrom(hand.lockLRest).multiplyInPlace(LOCK_L_TUCK);hand.lockL.markAsDirty();hand.lockL.computeWorldMatrix(true);}
+  if(hand.lockR&&hand.lockRRest){hand.lockR.rotationQuaternion.copyFrom(hand.lockRRest).multiplyInPlace(LOCK_R_TUCK);hand.lockR.markAsDirty();hand.lockR.computeWorldMatrix(true);}
+  if(hand.bag&&hand.bag.parent&&hand.bagRestP&&hand.bagRestQ){
+   hand.bag.parent.computeWorldMatrix(true);hand.bag.position.copyFrom(hand.bagRestP);
+   // Shift bag cleanly downward in world Y (resting along her lower hip, away from Vivian's arm/sleeve).
+   hand.bag.parent.getWorldMatrix().invertToRef(axes);Vector3.TransformNormalFromFloatsToRef(0,-.11,0,axes,W);
+   hand.bag.position.addInPlace(W);hand.bag.rotationQuaternion.copyFrom(hand.bagRestQ).multiplyInPlace(BAG_TUCK);hand.bag.markAsDirty();hand.bag.computeWorldMatrix(true);
+  }
+ }
+ // Curl Elena's rigged left fingers (hand_f1L, hand_f2L) and thumb (hand_thL) tightly around the dried flower stem.
+ function gripHand(){
+  if(hand.f1&&hand.f1Rest){hand.f1.rotationQuaternion.copyFrom(hand.f1Rest).multiplyInPlace(GRIP_F1);hand.f1.markAsDirty();hand.f1.computeWorldMatrix(true);}
+  if(hand.f2&&hand.f2Rest){hand.f2.rotationQuaternion.copyFrom(hand.f2Rest).multiplyInPlace(GRIP_F2);hand.f2.markAsDirty();hand.f2.computeWorldMatrix(true);}
+  if(hand.th&&hand.thRest){hand.th.rotationQuaternion.copyFrom(hand.thRest).multiplyInPlace(GRIP_TH);hand.th.markAsDirty();hand.th.computeWorldMatrix(true);}
  }
  // The hand about its own fingers until its thumb looks to her chin.
  function turnHand(){
@@ -252,15 +275,16 @@ export function createSpringFilm({api,makeBody=createPartyBody,loadFlower=loadPr
   Quaternion.RotationAxisToRef(F,Math.atan2(Vector3.Dot(X,F),Vector3.Dot(T,W)),turn);turn.multiplyToRef(wrist.absoluteRotationQuaternion,own);above.copyFrom(wrist.parent.absoluteRotationQuaternion).conjugateInPlace();above.multiplyToRef(own,wrist.rotationQuaternion);wrist.computeWorldMatrix(true);
  }
  const square=v=>{const d=Vector3.Dot(v,F);v.x-=F.x*d;v.y-=F.y*d;v.z-=F.z*d;return v.normalize();};
- // The stem lies under her palm, its head at her chin.
+ // The stem passes cleanly through the hollow of her curled palm and fingers, blossom emerging cleanly past her thumb toward her chin.
  function hang(){
   const {wrist,mid,thumb}=hand;if(!sprig?.isEnabled()||!wrist)return;wrist.computeWorldMatrix(true);mid.computeWorldMatrix(true);thumb.computeWorldMatrix(true);mid.absolutePosition.subtractToRef(wrist.absolutePosition,F).normalize();square(thumb.absolutePosition.subtractToRef(wrist.absolutePosition,T));
   Vector3.CrossToRef(F,T,P).normalize();if(P.y>0)P.scaleInPlace(-1);
   Y.copyFrom(T);Y.x+=P.x*HELD.lean;Y.y+=P.y*HELD.lean;Y.z+=P.z*HELD.lean;Y.normalize();X.set(-P.x,-P.y,-P.z);const d=Vector3.Dot(X,Y);X.x-=Y.x*d;X.y-=Y.y*d;X.z-=Y.z*d;X.normalize();Vector3.CrossToRef(X,Y,Z);Matrix.FromXYZAxesToRef(X,Y,Z,axes);Quaternion.FromRotationMatrixToRef(axes,sprig.rotationQuaternion);
-  const o=mid.absolutePosition,k=tall*HELD.size*HELD.below;sprig.position.set(o.x+P.x*HELD.under-Y.x*k,o.y+P.y*HELD.under-Y.y*k,o.z+P.z*HELD.under-Y.z*k);
+  const o=mid.absolutePosition,k=tall*HELD.size*HELD.below;sprig.position.set(o.x+P.x*HELD.under-F.x*HELD.back-Y.x*k,o.y+P.y*HELD.under-F.y*HELD.back-Y.y*k,o.z+P.z*HELD.under-F.z*HELD.back-Y.z*k);
  }
  function close(){
   if(world()?.meadowBrush===brush)world().meadowBrush=null;still?.remove();still=null;melting=-1;turned=false;morning.done=false;
+  if(savedLidZ&&body?.record?.living?.lids?.mesh?.material){const m=body.record.living.lids.mesh.material;m.zOffset=savedLidZ[0];m.zOffsetUnits=savedLidZ[1];}savedLidZ=null;
   scene=null;job=null;shot=null;line=null;for(const mesh of clump)mesh.dispose();clump=[];
   single=sprig=null;for(const asset of flowers)asset.dispose();flowers=[];rest=bent=null;hood?.clear?.();hood=null;body?.record?.cloth?.laid?.(null);
   body?.dispose();bearer?.dispose();body=bearer=null;lies=holds=arm=null;
@@ -271,3 +295,9 @@ export function createSpringFilm({api,makeBody=createPartyBody,loadFlower=loadPr
   inspect:()=>({shot,time,dark:dark(shot),body:!!body?.ready,bearer:!!bearer?.ready,flowers:clump.length,melting,still:!!still,walked}),dispose(){if(disposed)return;close();disposed=true;}};
 }
 const F=new Vector3(),T=new Vector3(),W=new Vector3(),P=new Vector3(),X=new Vector3(),Y=new Vector3(),Z=new Vector3(),axes=new Matrix(),turn=new Quaternion(),own=new Quaternion(),above=new Quaternion();
+const AX_X=new Vector3(1,0,0),AX_Y=new Vector3(0,1,0),AX_Z=new Vector3(0,0,1);
+const GRIP_F1=Quaternion.RotationAxis(AX_Z,GRIP.f1),GRIP_F2=Quaternion.RotationAxis(AX_Z,GRIP.f2);
+const GRIP_TH=Quaternion.RotationAxis(AX_Z,GRIP.thZ).multiply(Quaternion.RotationAxis(AX_Y,GRIP.thY)).multiply(Quaternion.RotationAxis(AX_X,GRIP.thX));
+const LOCK_L_TUCK=Quaternion.RotationAxis(AX_X,.62).multiply(Quaternion.RotationAxis(AX_Z,.32));
+const LOCK_R_TUCK=Quaternion.RotationAxis(AX_X,.68).multiply(Quaternion.RotationAxis(AX_Z,-.68));
+const BAG_TUCK=Quaternion.RotationAxis(AX_X,-.55).multiply(Quaternion.RotationAxis(AX_Z,-.30));

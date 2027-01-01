@@ -10,20 +10,31 @@ export const CHARACTER_AIR=Object.freeze({
  rain:Object.freeze([.80,.86,.94]),mist:Object.freeze([.93,.95,.98]),cloud:Object.freeze([.93,.95,.98]),
  pale:Object.freeze({rain:.16,mist:.10,cloud:.05,night:.14}),   // colour lost
  // in the shade of a crown or a house (v03/look/figure-shade.js): what is left of red, green and blue as one sees it, and how much of that a figure takes while a told scene is on
- // (.74 .80 .90 on the first evening: skin went lilac, most of all in the snow)
- shade:Object.freeze([.795,.80,.85]),shadeTold:.75,
+ // (.74 .80 .90 on the first evening: skin went lilac, most of all in the snow; keeping green mid-way between red and blue keeps shade cool-slate, never violet)
+ shade:Object.freeze([.795,.822,.848]),shadeTold:.75,
 });
 // what the shade takes, in linear light
 const LOST=CHARACTER_AIR.shade.map(v=>1-v**2.2);
 let sunOf=null;
 /** fn(mesh or joint): whoever it belongs to, {sun: 0..1, air}, or null. null: nobody is asked. */
 export function setFigureSun(fn){sunOf=fn;}
-const NONE=Object.freeze([1,1,1,1]),clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,known=new WeakMap();
+const NONE=Object.freeze([1,1,1,1]),clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,known=new WeakMap(),H=[1,1,1];
 // The four numbers for the shader (linear light, and the share of colour kept) at a state of the theme.
 export function airOf(state,share,out=[1,1,1,1]){
- const air=CHARACTER_AIR,tint=state.airTint??state.sunTint,rain=clamp(state.rainIntensity??0),mist=clamp(state.fogIntensity??0),cloud=clamp((state.cloudIntensity??0)-Math.max(rain,mist)),veil=Math.min(1,share*1.25);
- for(let i=0;i<3;i++){const hour=1+(tint[i]/MORNING[i]-1)*share,weather=(1+(air.rain[i]-1)*rain*veil)*(1+(air.mist[i]-1)*mist*veil)*(1+(air.cloud[i]-1)*cloud*veil);out[i]=Math.pow(Math.max(.02,hour*weather),2.2);}
- out[3]=1-(air.pale.rain*rain+air.pale.mist*mist+air.pale.cloud*cloud+air.pale.night*clamp(state.skyNight??0))*veil;return out;
+ const air=CHARACTER_AIR,tint=state.airTint??state.sunTint,rain=clamp(state.rainIntensity??0),mist=clamp(state.fogIntensity??0),cloud=clamp((state.cloudIntensity??0)-Math.max(rain,mist)),night=clamp(state.skyNight??0),veil=Math.min(1,share*1.25);
+ let h0=1+(tint[0]/MORNING[0]-1)*share,h1=1+(tint[1]/MORNING[1]-1)*share,h2=1+(tint[2]/MORNING[2]-1)*share;
+ // Night moonlight on figures (FIX4 B3): never amplify blue past daylight (>1), and keep green above the red-blue midpoint
+ // so cool moonlight reads silver-blue rather than violet/lilac on painted skin without altering any skin texture.
+ if(night>.55&&share<.85&&h2>h0){
+  const nCool=clamp((night-.55)/.35),cap=1-.06*night;
+  if(h2>cap)h2=cap;if(h1>cap)h1=cap;if(h0>cap)h0=cap;
+  const mid=.2126*h0+.7152*h1+.0722*h2;
+  h0+=(mid-h0)*.24*nCool;h2+=(mid-h2)*.30*nCool;
+  const silverG=h0+(h2-h0)*.56;if(silverG>h1)h1+=(silverG-h1)*nCool;
+ }
+ H[0]=h0;H[1]=h1;H[2]=h2;
+ for(let i=0;i<3;i++){const weather=(1+(air.rain[i]-1)*rain*veil)*(1+(air.mist[i]-1)*mist*veil)*(1+(air.cloud[i]-1)*cloud*veil);out[i]=Math.pow(Math.max(.02,H[i]*weather),2.2);}
+ out[3]=1-(air.pale.rain*rain+air.pale.mist*mist+air.pale.cloud*cloud+air.pale.night*night)*veil;return out;
 }
 // Read for every drawn mesh; worked out again only when the hour or the weather has moved.
 export function characterAir(scene,mesh){

@@ -46,15 +46,29 @@ export function createHang(names,base,C,R,down,spec=HANG){
  // Reshape the baked bell-flared drapes so the wool hugs her shoulder slope below the fur collar, peaks cleanly
  // beside her upper arms, and falls nearly vertically under gravity without flaring wider below.
  const xPlumb=drop=>{
-  if(drop<=.045)return .134;
-  if(drop<=.115)return mix(.134,.172,smooth(.045,.115,drop));
-  if(drop<=.220)return mix(.172,.206,smooth(.115,.220,drop));
-  return mix(.206,.192,smooth(.220,.50,drop));
+  if(drop<=.045)return .132;
+  if(drop<=.115)return mix(.132,.162,smooth(.045,.115,drop));
+  if(drop<=.220)return mix(.162,.182,smooth(.115,.220,drop));
+  return mix(.182,.176,smooth(.220,.50,drop));
  };
  const G=new Float64Array(V*2*n1*K*3),az=new Float64Array(V*2*n1),hem=new Float64Array(V*2*n1);for(let v=0;v<V;v++)for(let s=0;s<2;s++)for(let d=0;d<=h;d++){const c=s?C-1-d:d,sg=s?1:-1,P=[];let peakX=0;for(let r=F;r<R;r++){const o=((r-F)*C+c)*3,S=base[v].shape;let px=S[o]*sg,py=S[o+1],pz=S[o+2];const drop=Math.max(0,-py),lim=xPlumb(drop);if(px>lim){px=lim+(px-lim)*.04;}if(drop>.20&&px>peakX)px=peakX+(px-peakX)*.04;if(px>peakX)peakX=px;P.push([px,py,pz]);}hem[(v*2+s)*n1+d]=P[P.length-1][1];const L=[0];for(let i=1;i<P.length;i++)L.push(L[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1],P[i][2]-P[i-1][2]));
   for(let k=0;k<K;k++){const g=k*spec.grid,o=(((v*2+s)*n1+d)*K+k)*3;let i=1;while(i<P.length-1&&L[i]<g)i++;const t=(g-L[i-1])/(L[i]-L[i-1]+1e-9),a=P[i-1],b=P[i];if(t<=1)for(let e=0;e<3;e++)G[o+e]=a[e]+(b[e]-a[e])*t;else{const x=g-L[L.length-1];G[o]=b[0];G[o+1]=b[1]-x;G[o+2]=b[2];}}
   const o=(((v*2+s)*n1+d)*K+7)*3;az[(v*2+s)*n1+d]=Math.atan2(G[o],G[o+2])/D;}
  for(let i=0;i<az.length;i++)if(i%n1){if(az[i]<az[i-1]+.5)az[i]=az[i-1]+.5;}
+ // Precompute constant per-k/per-d weights and exact 2-pass smoothed tail (k=10..K-1) + cumulative segment lengths
+ // for the arms-hanging fast path (go===0): mathematically identical to running the full 18-step smooth + sqrt loop.
+ const CQ=new Float64Array(K);for(let k=0;k<K;k++)CQ[k]=1-smooth(1,8,k);
+ const WD=new Float64Array(n1);for(let d=0;d<=h;d++)WD[d]=smooth(3,9,d)*(1-smooth(13,18,d));
+ const G2=new Float64Array(V*2*n1*K*3),G2_CUM=new Float64Array(V*2*n1*K);
+ {const tmp=new Float64Array(K*3);
+  for(let v=0;v<V;v++)for(let s=0;s<2;s++)for(let d=0;d<=h;d++){
+   const base0=((v*2+s)*n1+d)*K*3;tmp.set(G.subarray(base0,base0+K*3));
+   for(let pass=0;pass<2;pass++){let a=tmp[0],b_=tmp[1],c_=tmp[2];for(let k=1;k<K-1;k++){const o=k*3,x=tmp[o],y=tmp[o+1],z=tmp[o+2];tmp[o]=x*.5+(a+tmp[o+3])*.25;tmp[o+1]=y*.5+(b_+tmp[o+4])*.25;tmp[o+2]=z*.5+(c_+tmp[o+5])*.25;a=x;b_=y;c_=z;}}
+   G2.set(tmp,base0);
+   const cum0=((v*2+s)*n1+d)*K;G2_CUM[cum0+10]=0;
+   for(let k=11;k<K;k++){const o=k*3;G2_CUM[cum0+k]=G2_CUM[cum0+k-1]+sq((tmp[o]-tmp[o-3])**2+(tmp[o+1]-tmp[o-2])**2+(tmp[o+2]-tmp[o-1])**2);}
+  }
+ }
  const u=new Float64Array(3),l=new Float64Array(3),f=new Float64Array(3),o_=new Float64Array(3),pose={up:u,left:l,front:f,at:o_,upright:1,share:[null,null],high:new Float64Array(2),out:new Float64Array(2),/* where along each arm (0 shoulder, 1 elbow, 2 wrist, 3 knuckles) it comes out of the cape: 4 not at all */cut:new Float64Array([4,4]),follow:new Float64Array([1,1]),/* does this arm press against the cloth from within? */press:new Float64Array([1,1]),limb:new Float64Array(12),wrist:new Float64Array(6),arm:new Float64Array(24),chest:new Float64Array(9),shut:1,sheath:true,hilt:0};
  let known=false,step=0,speed=0,runs=0,leaps=0,wasX=0,wasY=0,wasZ=0;const swing=new Float64Array(6),stays=new Float64Array(2),pace=new Float64Array(2),on=new Uint8Array(2),low=new Float64Array(6);
  const tie=new Float64Array(C*R),sideU=new Float64Array(C*R),sideF=new Float64Array(C*R),Q=new Float64Array(9),B0=base.map(b=>Float64Array.from(b.chest)),A0=base.map(b=>Float64Array.from(b.arms));// (the last fall: her left hand on the hilt)
@@ -89,18 +103,38 @@ export function createHang(names,base,C,R,down,spec=HANG){
     let mx,my,mz;{const x=a0[g],y=a0[g+1],z=a0[g+2];mx=ax-(x*Q[0]+y*Q[3]+z*Q[6])*sg;my=ay-(x*Q[1]+y*Q[4]+z*Q[7]);mz=az_-(x*Q[2]+y*Q[5]+z*Q[8]);const m=sq(mx*mx+my*my+mz*mz)+1e-9,k=m/(1+m/spec.rise)/m;mx*=k;my*=k;mz*=k;}
     // the upper arm as the cloth meets it: never inwards, never backwards; one that hangs leans outwards a little
     let ux=ex/len,uy=ey/len,uz=ez/len;const elev=Math.asin(clamp(uy,-1,1))/D,rawUp=(A[g+4]-ay)/len,sag=uy<0?-uy:0;{const w=.05,m=.30*sag*sag,x=ux-m;ux=m+(x+sq(x*x+w*w))*.5;uz=(uz+sq(uz*uz+w*w))*.5;const q=1/sq(ux*ux+uy*uy+uz*uz);ux*=q;uy*=q;uz*=q;}
-    const up_=smooth(-45,0,elev),tx=mix(spec.cross[0],spec.cross[1],up_)-spec.bare[s]*smooth(.05,.35,-ex/len)*up_,hl=1/sq(ux*ux+uz*uz+1e-6),nx=uz*hl,nz=-ux*hl;let px=-ux*uy,py=1-uy*uy,pz=-uz*uy;{const q=1/sq(px*px+py*py+pz*pz+1e-6);px*=q;py*=q;pz*=q;}
-    const r0=spec.round,cx=ax+ux*tx,cy=ay+uy*tx,cz=az_+uz*tx;let edge=clamp(Math.atan2(cx+nx*(r0+spec.beyond),cz+nz*(r0+spec.beyond))/D,spec.edge[0],spec.edge[1]);
-    // an arm that hangs low beside her: the edge falls behind its elbow
-    {const k=runs,rx=(A[g+3]*sg-ax)*(1-k)+ex*k,ry=(A[g+4]-ay)*(1-k)+ey*k,rz=(A[g+5]-az_)*(1-k)+ez*k;for(let q=0;q<2;q++){const vx=q?rx:ex,vy=q?ry:ey,vz=q?rz:ez,X=ax+vx,Z=az_+vz,a=Math.min(spec.edge[1]+14,Math.atan2(X,Z)/D+spec.behind),w=(1-smooth(-.80,-.42,vy/len))*smooth(.15,.21,sq(X*X+Z*Z));if(a>edge)edge+=(a-edge)*w;}}
+    const up_=smooth(-45,0,elev),tx=mix(spec.cross[0],spec.cross[1],up_)-spec.bare[s]*smooth(.05,.35,-ex/len)*up_;
+    let hl=0,nx=0,nz=0,px=0,py=0,pz=0,r0=spec.round,cx=0,cy=0,cz=0,edge=0,leave=3;
     {const level=1-smooth(-.47,-.07,rawUp),back=smooth(100,118,Math.atan2(A[g+3]*sg,A[g+5])/D)*level;p.press[s]=Math.max((1-go)*level,back);/* (what of it presses from within has the cloth over it: it comes out on the forearm) */p.cut[s]=mix(4,mix(Math.max(.02,tx/len-.02),1.3,back),go);}/* (an arm held level or higher is above what hangs) */
-    // the ring on which the yoke's lower edge lies (row `first` of the fall), and the one nearer to her neck
-    for(let d=0;d<=h;d++){const o=((o0+d)*K)*3,oq=((oB+d)*K)*3,q=d*3,x=(G[o]+(G[oq]-G[o])*hb)*sg,y=G[o+1]+(G[oq+1]-G[o+1])*hb,z=G[o+2]+(G[oq+2]-G[o+2])*hb,w=smooth(3,9,d)*(1-smooth(13,18,d));ring[q]=(x*Q[0]+y*Q[3]+z*Q[6])*sg+mx*w;ring[q+1]=x*Q[1]+y*Q[4]+z*Q[7]+my*w;ring[q+2]=x*Q[2]+y*Q[5]+z*Q[8]+mz*w;ringA[d]=Math.atan2(ring[q],ring[q+2])/D;}
-    const c1x=cx+px*r0,c1y=cy+py*r0,c1z=cz+pz*r0;let leave=3;{const a=Math.atan2(c1x,c1z)/D;while(leave<10&&ringA[leave+1]<a)leave++;leave=leave>=10?10:leave+clamp((a-ringA[leave])/(ringA[leave+1]-ringA[leave]+1e-6),0,1);}
-    const last=s?h:h-1;for(let d=0;d<=last;d++){const c=s?C-1-d:d,dn=down[c],q3=d*3;
+    if(go>.001){
+     hl=1/sq(ux*ux+uz*uz+1e-6);nx=uz*hl;nz=-ux*hl;px=-ux*uy;py=1-uy*uy;pz=-uz*uy;{const q=1/sq(px*px+py*py+pz*pz+1e-6);px*=q;py*=q;pz*=q;}
+     cx=ax+ux*tx;cy=ay+uy*tx;cz=az_+uz*tx;edge=clamp(Math.atan2(cx+nx*(r0+spec.beyond),cz+nz*(r0+spec.beyond))/D,spec.edge[0],spec.edge[1]);
+     // an arm that hangs low beside her: the edge falls behind its elbow
+     {const k=runs,rx=(A[g+3]*sg-ax)*(1-k)+ex*k,ry=(A[g+4]-ay)*(1-k)+ey*k,rz=(A[g+5]-az_)*(1-k)+ez*k;for(let q=0;q<2;q++){const vx=q?rx:ex,vy=q?ry:ey,vz=q?rz:ez,X=ax+vx,Z=az_+vz,a=Math.min(spec.edge[1]+14,Math.atan2(X,Z)/D+spec.behind),w=(1-smooth(-.80,-.42,vy/len))*smooth(.15,.21,sq(X*X+Z*Z));if(a>edge)edge+=(a-edge)*w;}}
+     // the ring on which the yoke's lower edge lies (row `first` of the fall), and the one nearer to her neck
+     for(let d=0;d<=h;d++){const o=((o0+d)*K)*3,oq=((oB+d)*K)*3,q=d*3,x=(G[o]+(G[oq]-G[o])*hb)*sg,y=G[o+1]+(G[oq+1]-G[o+1])*hb,z=G[o+2]+(G[oq+2]-G[o+2])*hb,w=WD[d];ring[q]=(x*Q[0]+y*Q[3]+z*Q[6])*sg+mx*w;ring[q+1]=x*Q[1]+y*Q[4]+z*Q[7]+my*w;ring[q+2]=x*Q[2]+y*Q[5]+z*Q[8]+mz*w;ringA[d]=Math.atan2(ring[q],ring[q+2])/D;}
+     const c1x=cx+px*r0,c1y=cy+py*r0,c1z=cz+pz*r0;{const a=Math.atan2(c1x,c1z)/D;while(leave<10&&ringA[leave+1]<a)leave++;leave=leave>=10?10:leave+clamp((a-ringA[leave])/(ringA[leave+1]-ringA[leave]+1e-6),0,1);}
+    }
+    const last=s?h:h-1,exactStatic=go===0&&(hb===0||hb===1),Q0=Q[0],Q1=Q[1],Q2=Q[2],Q3=Q[3],Q4=Q[4],Q5=Q[5],Q6=Q[6],Q7=Q[7],Q8=Q[8],l0=l[0],l1=l[1],l2=l[2],u0=u[0],u1=u[1],u2=u[2],f0=f[0],f1=f[1],f2=f[2],ox=o_[0],oy=o_[1],oz=o_[2],sgScale=sg*scale;
+    for(let d=0;d<=last;d++){const c=s?C-1-d:d,dn=down[c],wd=WD[d],mxw=mx*wd,myw=my*wd,mzw=mz*wd;
+     if(exactStatic){
+      const oSrc=(hb===1?oB:o0)+d,base0=oSrc*K*3,cum0=oSrc*K;
+      for(let k=0;k<8;k++){const o=k*3,o1=base0+o,X0=G[o1],Y0=G[o1+1],Z0=G[o1+2],cq=CQ[k],x_=X0*sg;
+       Y[o]=X0+((x_*Q0+Y0*Q3+Z0*Q6)*sg+mxw-X0)*cq;Y[o+1]=Y0+(x_*Q1+Y0*Q4+Z0*Q7+myw-Y0)*cq;Y[o+2]=Z0+(x_*Q2+Y0*Q5+Z0*Q8+mzw-Z0)*cq;}
+      for(let k=8;k<12;k++){const o=k*3,o1=base0+o;Y[o]=G[o1];Y[o+1]=G[o1+1];Y[o+2]=G[o1+2];}
+      // Pass 0 on k=1..10, Pass 1 on k=1..9, exact precomputed G2 on k=10..17
+      {let a=Y[0],b_=Y[1],c_=Y[2];for(let k=1;k<=10;k++){const o=k*3,x=Y[o],y=Y[o+1],z=Y[o+2];Y[o]=x*.5+(a+Y[o+3])*.25;Y[o+1]=y*.5+(b_+Y[o+4])*.25;Y[o+2]=z*.5+(c_+Y[o+5])*.25;a=x;b_=y;c_=z;}}
+      {let a=Y[0],b_=Y[1],c_=Y[2];for(let k=1;k<=9;k++){const o=k*3,x=Y[o],y=Y[o+1],z=Y[o+2];Y[o]=x*.5+(a+Y[o+3])*.25;Y[o+1]=y*.5+(b_+Y[o+4])*.25;Y[o+2]=z*.5+(c_+Y[o+5])*.25;a=x;b_=y;c_=z;}}
+      for(let o=30;o<K*3;o++)Y[o]=G2[base0+o];
+      T[0]=0;for(let k=1;k<=10;k++){const o=k*3,dx=Y[o]-Y[o-3],dy=Y[o+1]-Y[o-2],dz=Y[o+2]-Y[o-1];T[k]=T[k-1]+sq(dx*dx+dy*dy+dz*dz);}
+      const t10=T[10];for(let k=11;k<K;k++)T[k]=t10+G2_CUM[cum0+k];
+      let i=1;for(let r=F;r<R;r++){const z=(r-F)*dn,e=r*C+c,j=e*3;while(i<K-1&&T[i]<z)i++;const m=(z-T[i-1])/(T[i]-T[i-1]+1e-9),a=(i-1)*3,x=(Y[a]+(Y[a+3]-Y[a])*m)*sgScale,y=(Y[a+1]+(Y[a+4]-Y[a+1])*m)*scale,q_=(Y[a+2]+(Y[a+5]-Y[a+2])*m)*scale;
+       H[j]=ox+l0*x+u0*y+f0*q_;H[j+1]=oy+l1*x+u1*y+f1*q_;H[j+2]=oz+l2*x+u2*y+f2*q_;tie[e]=1-smooth(.08,.18,z);own[e]=0;}
+      continue;
+     }
      // the fall as it is with her arm under it
      for(let k=0;k<K;k++){const o=k*3,o1=((o0+d)*K+k)*3,o2=((oB+d)*K+k)*3;let X=G[o1]+(G[o2]-G[o1])*hb,Y_=G[o1+1]+(G[o2+1]-G[o1+1])*hb,Z_=G[o1+2]+(G[o2+2]-G[o1+2])*hb;
-      const cq=1-smooth(1,8,k);if(cq>0){const x_=X*sg,a=x_*Q[0]+Y_*Q[3]+Z_*Q[6],b_=x_*Q[1]+Y_*Q[4]+Z_*Q[7],c_=x_*Q[2]+Y_*Q[5]+Z_*Q[8],w=smooth(3,9,d)*(1-smooth(13,18,d));X+=(a*sg+mx*w-X)*cq;Y_+=(b_+my*w-Y_)*cq;Z_+=(c_+mz*w-Z_)*cq;}Y[o]=X;Y[o+1]=Y_;Y[o+2]=Z_;}
+      const cq=CQ[k];if(cq>0){const x_=X*sg,a=x_*Q0+Y_*Q3+Z_*Q6,b_=x_*Q1+Y_*Q4+Z_*Q7,c_=x_*Q2+Y_*Q5+Z_*Q8;X+=(a*sg+mxw-X)*cq;Y_+=(b_+myw-Y_)*cq;Z_+=(c_+mzw-Z_)*cq;}Y[o]=X;Y[o+1]=Y_;Y[o+2]=Z_;}
      let free=.10,long=1,mine=0;
      if(go>.001){// where this column hangs when the arm is out: as before, but not before the edge
       const th0=az[o0+d]+(az[oB+d]-az[o0+d])*hb,e1=edge+spec.fan*d,x=th0-e1,th=e1+(x+sq(x*x+36))*.5,w=smooth(0,12,th-th0-1.2),co=Math.cos(th*D),si=Math.sin(th*D),wide=1/sq((si/spec.wide[0])**2+(co/spec.wide[1])**2);

@@ -176,3 +176,35 @@ test('c2-prologue morning transition updates chapter-stage sky cue so the wagon 
  film.update(0,'title');
  assert.equal(hours.at(-1),FILM.morning,'entering title guarantees morning immediately');
 });
+
+// 2027-01-01 S23 FIX4 (Scene 11): fallen-Elena curls hand_f1L/hand_f2L/hand_thL tightly around the dried flower stem,
+// softens closed-lid zOffset so eyelashes never punch through front bangs, and frames hand shot cleanly without cropping Vivian's face.
+test('c2-prologue hand shot curls Elena fingers tightly around the stem, softens lid zOffset, and keeps Vivian head uncropped out of hand frame',async t=>{
+ quiet(t);
+ const {scene}=bareStage(t),world={scene,mapId:'great-plains',terrain:{heightAt:()=>0},shadows:null,lighting:null};
+ const loaded=[];
+ const film=createSpringFilm({
+  api:{world},hours(){},loadFlower:moonwort,
+  makeBody:more=>{const b=createPartyBody({...more,makeWorld:(w,s)=>createDirectCastWorld(w,s,bareCast)});loaded.push(b);return b;},
+ });
+ t.after(()=>film.dispose());
+ assert.equal(await film.prepare(),true);
+ film.open({x:0,z:0,fx:0,fz:1});
+ const eye=new Vector3(),aim=new Vector3();
+ film.update(0,'hand');
+ for(let i=0;i<60;i++){film.update(1/30,'hand');film.look('hand',i/30,eye,aim);film.draw(1/30);}
+ const [elena,vivian]=loaded;
+ const em=elena.record.encounter.asset.meshes.find(m=>m.skeleton&&m.getTotalVertices()>5000);
+ em.skeleton.prepare(true);
+ const P=em.getPositionData(true,true),W=em.computeWorldMatrix(true).m,J=em.getVerticesData('matricesIndices'),G=em.getVerticesData('matricesWeights'),B=em.skeleton.bones;
+ const centerOf=name=>{const bi=B.findIndex(b=>b.name===name);let sx=0,sy=0,sz=0,n=0;for(let i=0;i<P.length/3;i++){let w=0;for(let k=0;k<4;k++)if(J[i*4+k]===bi)w+=G[i*4+k];if(w>.4){sx+=P[i*3]*W[0]+P[i*3+1]*W[4]+P[i*3+2]*W[8]+W[12];sy+=P[i*3]*W[1]+P[i*3+1]*W[5]+P[i*3+2]*W[9]+W[13];sz+=P[i*3]*W[2]+P[i*3+1]*W[6]+P[i*3+2]*W[10]+W[14];n++;}}return new Vector3(sx/n,sy/n,sz/n);};
+ const palm=centerOf('mixamorig:LeftHand'),tips=centerOf('hand_f2L');
+ assert.ok(Vector3.Distance(palm,tips)<.048,'curled fingers wrap into palm (<4.8 cm, flat open was 8.2 cm): '+(Vector3.Distance(palm,tips)*100).toFixed(1)+'cm');
+ const lidMat=elena.record?.living?.lids?.mesh?.material;
+ if(lidMat)assert.ok(Math.abs(lidMat.zOffset)<=.5,'closed-lid zOffset softened so bangs never z-fight eyelashes: '+lidMat.zOffset);
+ // Verify Vivian's head is cleanly outside the top of the hand shot frame (never awkwardly half-cropped).
+ const vHead=vivian.root.getDescendants(false).find(n=>n.name.endsWith(':Head'));vHead.computeWorldMatrix(true);
+ const fwd=aim.subtract(eye).normalize(),right=Vector3.Cross(fwd,Vector3.UpReadOnly).normalize(),up=Vector3.Cross(right,fwd).normalize();
+ const d=vHead.absolutePosition.subtract(eye),z=Vector3.Dot(d,fwd),yPct=50-50*Vector3.Dot(d,up)/(z*Math.tan(.4));
+ assert.ok(yPct<-15,'Vivian head stays cleanly outside top edge of hand close-up: yPct='+yPct.toFixed(1));
+});

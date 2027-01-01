@@ -52,12 +52,14 @@ export function withoutWaiting(engine,ask){const queue=queues.get(engine);if(!qu
 export const laterProgram=effect=>!!effect&&queues.get(effect.getEngine?.()??effect._engine)?.isLate(effect)===true;
 /** Where the player looks, one that nobody waits for comes after this many ms, and after one and a half times what the last one took. */
 export const LATER_PAUSE=Object.freeze({least:24,most:150});
+/** In play, remaining known-ahead programs (monsters, cutscenes) trickle one at a time on this calm cadence so they never trigger synchronous atOnce stalls. */
+export const AHEAD_PLAY_PAUSE=Object.freeze({initial:300,least:180,most:400});
 /** The text the driver is given for one half of a program (Babylon 9.31 thinEngine.functions.js CompileShader). */
 export const programText=(source,defines)=>VERSION+(defines?defines+'\n':'')+source;
 
 export function installProgramQueue(engine,{on=fastOn('programs'),covered=()=>false,timer=(f,ms)=>setTimeout(f,ms),now=()=>performance.now()}={}){
- const gl=engine?._gl,stats={mode:'off',asked:0,ahead:0,hits:0,waitedFor:0,built:0,batches:0,failed:0,buildMs:0,answerMs:0,dropped:0,atOnce:0,atOnceMs:0,atOnceMaxMs:0,later:0,laterBuilt:0};
- const off={stats,offer:()=>0,drop:()=>0,flush(){},prime:()=>0,rest:async()=>true,watch(){},release(){},isLate:()=>false,light:false,free:0,onAsk:null,isLater:null,get idle(){return true;},get waiting(){return 0;},get wanted(){return 0;}};
+ const gl=engine?._gl,stats={mode:'off',asked:0,ahead:0,hits:0,waitedFor:0,built:0,batches:0,failed:0,buildMs:0,answerMs:0,dropped:0,atOnce:0,atOnceMs:0,atOnceMaxMs:0,later:0,laterBuilt:0,aheadPlayBuilt:0};
+ const off={stats,offer:()=>0,drop:()=>0,flush(){},trickle(){},prime:()=>0,rest:async()=>true,watch(){},release(){},isLate:()=>false,light:false,free:0,onAsk:null,isLater:null,get idle(){return true;},get waiting(){return 0;},get wanted(){return 0;}};
  // That a depth only ever lies deeper than the surface (the wood of a crown near the lens, v03/look/trees-glsl.js woodFragment) can be told to the chip where the browser knows the word. It has to be turned on before the first program is built,
  // those that are built ahead too.
  gl?.getExtension?.('EXT_conservative_depth');
@@ -69,7 +71,7 @@ export function installProgramQueue(engine,{on=fastOn('programs'),covered=()=>fa
  const spare=new Map();              // vertex text -> fragment text -> rows nobody has asked for yet (the same pair may be wanted twice: a program holds its own uniforms)
  const shaders=new Map();            // text -> {shader,left}: one compiled half serves every program of the queue that has it
  const late=new WeakSet();          // pipeline contexts of the programs nobody stays for
- let slow=[],slowAt=0,released=false; // those of them that are still to be built (without the extension), and when the next may come
+ let slow=[],slowAt=0,released=false,trickling=false; // those of them that are still to be built (without the extension), and when the next may come
  let wanted=[],ahead=[],batch=null,fence=null,started=0,ticking=null,turn=0,quickest=Infinity,lost=false,held=false,scene=null,picture=false;
  const spares=(v,f)=>spare.get(v)?.get(f);
 
@@ -95,9 +97,10 @@ export function installProgramQueue(engine,{on=fastOn('programs'),covered=()=>fa
   const mean=stats.built>=6?stats.buildMs/stats.built:0,hidden=covered(),size=(ms,limit)=>mean>0?Math.max(BATCH.covered,Math.min(limit,Math.round(ms/mean))):BATCH.covered,next=[];
   let most=room||(native?Infinity:hidden?size(BATCH.coveredMs,BATCH.most):BATCH.play);
   while(next.length<most&&wanted.length){const item=wanted.shift();if(item.gone){spent(item);continue;}next.push(item);}
-  // Nothing the engine waits for: one known beforehand, and only where nobody is looking.
-  if(!room){if(native)most=hidden?BATCH.side-(batch?.length??0):0;else if(next.length)most=0;else if(hidden)most=queue.light?Math.max(BATCH.covered,Math.min(BATCH.startMost,Math.round(BATCH.startMs/Math.max(4,quickest<Infinity?quickest:60)))):size(BATCH.aheadMs,BATCH.aheadMost);}
-  while(next.length<most&&ahead.length&&hidden&&!held){const item=ahead.shift();if(item.gone||item.taken||item.state!==QUEUED)continue;next.push(item);}
+  // Nothing the engine waits for: one known beforehand behind a cover, or one calm trickle item in play after trickle() is enabled.
+  const canAheadPlay=trickling&&!hidden&&!held&&!picture&&!batch&&!next.length&&!slow.length&&ahead.length>0&&now()>=slowAt;
+  if(!room){if(native)most=hidden?BATCH.side-(batch?.length??0):canAheadPlay?1:0;else if(next.length)most=0;else if(hidden)most=queue.light?Math.max(BATCH.covered,Math.min(BATCH.startMost,Math.round(BATCH.startMs/Math.max(4,quickest<Infinity?quickest:60)))):size(BATCH.aheadMs,BATCH.aheadMost);else if(canAheadPlay)most=1;}
+  while(next.length<most&&ahead.length&&(hidden||canAheadPlay)&&!held){const item=ahead.shift();if(item.gone||item.taken||item.state!==QUEUED)continue;if(canAheadPlay)item.aheadPlay=true;next.push(item);}
   // One that nobody waits for, when there is nothing else.
   if(!room&&!batch&&!next.length&&mayLate(hidden))while(slow.length&&!next.length){const item=slow.shift();if(item.gone)spent(item);else if(item.state===QUEUED)next.push(item);}
   if(!next.length)return 0;
@@ -120,11 +123,12 @@ export function installProgramQueue(engine,{on=fastOn('programs'),covered=()=>fa
   if(gl.isContextLost()){lose();return;}
   if(native){
    const there=batch.filter(item=>item.gone||through(item));if(!there.length)return;
-   const at=now(),rest=batch.filter(item=>!there.includes(item));batch=rest.length?rest:null;stats.buildMs+=batch?0:at-started;for(const item of there)if(!item.gone&&item.state===BUILDING)answer(item);stats.answerMs+=now()-at;return;
+   const at=now(),rest=batch.filter(item=>!there.includes(item));batch=rest.length?rest:null;stats.buildMs+=batch?0:at-started;for(const item of there)if(!item.gone&&item.state===BUILDING){if(item.aheadPlay){stats.aheadPlayBuilt++;slowAt=Math.max(slowAt,at+AHEAD_PLAY_PAUSE.least);}answer(item);}stats.answerMs+=now()-at;return;
   }
   {if(gl.getSyncParameter(fence,gl.SYNC_STATUS)!==gl.SIGNALED)return;gl.deleteSync(fence);fence=null;}
   const rows=batch,at=now();batch=null;stats.buildMs+=at-started;if(rows.length>=BATCH.covered)quickest=Math.min(quickest,(at-started)/rows.length);
   if(rows[0]?.later){stats.laterBuilt++;slowAt=at+Math.max(LATER_PAUSE.least,Math.min(LATER_PAUSE.most,1.5*(at-started)));}
+  else if(rows[0]?.aheadPlay){stats.aheadPlayBuilt++;slowAt=at+Math.max(AHEAD_PLAY_PAUSE.least,Math.min(AHEAD_PLAY_PAUSE.most,2*(at-started)));}
   for(const item of rows)if(!item.gone&&item.state===BUILDING)answer(item);
   stats.answerMs+=now()-at;
  }
@@ -145,13 +149,15 @@ export function installProgramQueue(engine,{on=fastOn('programs'),covered=()=>fa
  function discard(item){unspare(item);if(!item.gone){item.gone=true;gl.deleteProgram(item.program);}spent(item);}
  // When the next look is due. Whoever needs it sooner (somebody waits, and the last one was a pause between two that nobody waits for) gets it sooner.
  function tick(){
-  if(lost)return;const busy=wanted.length>0||ahead.length>0&&covered()&&!held,wait=batch?POLL_MS:busy||!slow.length?0:covered()?POLL_MS:Math.max(POLL_MS,Math.min(LATER_PAUSE.most,slowAt-now())),due=now()+wait;
+  if(lost)return;
+  const hidden=covered(),busy=wanted.length>0||ahead.length>0&&hidden&&!held,aheadPlay=trickling&&!hidden&&!held&&ahead.length>0;
+  const wait=batch?POLL_MS:busy?0:slow.length?(hidden?POLL_MS:Math.max(POLL_MS,Math.min(LATER_PAUSE.most,slowAt-now()))):aheadPlay?Math.max(POLL_MS,Math.min(AHEAD_PLAY_PAUSE.most,slowAt-now())):0,due=now()+wait;
   if(ticking!==null&&ticking<=due)return;ticking=due;const mine=++turn;
-  timer(()=>{if(mine!==turn)return;ticking=null;if(lost||engine.isDisposed)return;look();if(!batch||native)give();if(batch||wanted.length||ahead.length&&covered()&&!held||slow.length)tick();},wait);
+  timer(()=>{if(mine!==turn)return;ticking=null;if(lost||engine.isDisposed)return;look();if(!batch||native)give();const h=covered();if(batch||wanted.length||ahead.length&&!held&&(h||trickling)||slow.length)tick();},wait);
  }
  // The context is gone and everything in it: from here on the engine's own way, which also rebuilds what was drawn with.
  function lose(){
-  if(lost)return;lost=true;stats.mode='lost';batch=fence=null;wanted=[];ahead=[];slow=[];spare.clear();shaders.clear();
+  if(lost)return;lost=true;trickling=false;stats.mode='lost';batch=fence=null;wanted=[];ahead=[];slow=[];spare.clear();shaders.clear();
   for(const key of ['createPipelineContext','createShaderProgram','_createShaderProgram','_isRenderingStateCompiled','_deletePipelineContext'])delete engine[key];
  }
 
@@ -223,11 +229,13 @@ export function installProgramQueue(engine,{on=fastOn('programs'),covered=()=>fa
   drop(keep=null){let n=0;for(const by of [...spare.values()])for(const rows of [...by.values()])for(const item of [...rows]){if(keep?.(item.sv,item.sf))continue;if(item.state===BUILDING)item.gone=true,unspare(item),gl.deleteProgram(item.program);else discard(item);n++;}ahead=ahead.filter(item=>!item.gone);stats.dropped+=n;return n;},
   /** A cover has come: on with what is known, and with what was left for later. */
   flush(){held=false;if(released&&slow.length){for(const item of slow)item.later=false;wanted.push(...slow);slow=[];}tick();},
+  /** The cover has lifted into live play: calmly trickle remaining known-ahead programs one at a time on idle GPU slots. */
+  trickle(){if(lost||!fastOn('trickle'))return;held=false;trickling=true;slowAt=Math.max(slowAt,now()+AHEAD_PLAY_PAUSE.initial);if(ahead.length)tick();},
   /**
    * The cover is about to go: nothing more is built ahead until the next one comes, and what is under way is waited for (`room` ms at most). A program
    * that the first seen picture asks for would otherwise wait for a whole batch. Resolves whether the graphics process is free.
    */
-  async rest(room=400){held=true;const end=now()+room;while(batch&&!lost&&now()<end)await new Promise(go=>timer(go,POLL_MS));return !batch;},
+  async rest(room=400){held=true;trickling=false;const end=now()+room;while(batch&&!lost&&now()<end)await new Promise(go=>timer(go,POLL_MS));return !batch;},
   /**
    * Before a long piece of the script's own work behind a cover, in which nobody can look after the queue: enough for about `ms` is handed over at once
    * (at most `most` programs). Whoever then asks the driver something waits for all of it, so only where nothing of the kind follows. With the extension nobody waits: all of it.

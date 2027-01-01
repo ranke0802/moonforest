@@ -6,21 +6,23 @@ export function setupAuthoredInteractions({root,world,getState,getLiveNpc=()=>[]
  button.dataset.ui='';button.className='authored-interaction-button';button.hidden=true;button.type='button';
  dialog.dataset.ui='';dialog.className='authored-interaction-dialog';dialog.setAttribute('aria-label','상호작용');dialog.innerHTML='<article><h2></h2><p></p><button type="button" data-interaction-close>닫기</button></article>';
  style.textContent='.authored-interaction-button{position:fixed;z-index:720;right:calc(env(safe-area-inset-right) + clamp(44px,8vw,96px) + clamp(76px,13vh,112px) + clamp(62px,10vh,85px) + 16px);bottom:calc(env(safe-area-inset-bottom) + clamp(92px,12vh,120px) + clamp(76px,13vh,112px) + 66px);max-width:150px;min-height:46px;padding:9px 18px;border:1px solid #d4bd84;border-radius:8px;background:#203a2fee;color:#f9ecd0;font:600 14px system-ui}.authored-interaction-button[hidden]{display:none!important}.authored-interaction-dialog{max-width:min(520px,calc(100vw - 40px));border:1px solid #bda87b;border-radius:12px;padding:20px;background:#182c22;color:#f4ead4;font:16px/1.65 system-ui}.authored-interaction-dialog::backdrop{background:#0009}.authored-interaction-dialog h2{margin:0 0 12px}.authored-interaction-dialog p{white-space:pre-wrap;overflow-wrap:anywhere;max-height:50vh;overflow:auto}.authored-interaction-dialog button{min-height:44px;padding:8px 18px;background:#3b5b41;color:#fff;border:1px solid #aebf9b;border-radius:6px;font:inherit}';root.append(style,button,dialog);
- function candidates(){
-  const rows=[];
-  for(const item of world.placementOverlay?.instances??[]){const chest=item.assetId==='chest-common'&&typeof world.openAuthoredChest==='function';if(chest&&world.isAuthoredChestOpened?.(item.instanceId))continue;if(!chest&&!item.interaction)continue;const record=world.authoredPlacements?.records?.get(item.instanceId);if(!record||!record.destructionHidden&&record.root.isEnabled?.()===false)continue;const p=record.root.position;rows.push({id:item.instanceId,kind:'object',name:chest?'보물 상자':record.entry?.catalog?.name??'오브젝트',interaction:chest?{label:'상자 열기',range:3}:item.interaction,chest,position:p,bounds:record.bounds});}
-  for(const row of world.npcWorld?.list?.()??[]){if(!row.interaction)continue;const record=world.npcWorld.get(row.id),actor=record?.encounter?.actor;if(!actor||actor.isEnabled?.()===false)continue;rows.push({id:row.id,kind:'npc',name:row.label??'NPC',interaction:row.interaction,position:actor.getAbsolutePosition?.()??actor.position});}
-  for(const encounter of getLiveNpc()){const actor=encounter?.actor;if(!encounter?.interaction||!actor||actor.isEnabled?.()===false)continue;rows.push({id:encounter.id??encounter.config?.id??'',kind:'npc', name:encounter.displayName??encounter.config?.name??'NPC',interaction:encounter.interaction,position:actor.getAbsolutePosition?.()??actor.position});}
-  return rows;
- }
- function targetPoint(row,position){const b=row.bounds;if(!b?.min||!b?.max)return {x:row.position.x,z:row.position.z};return {x:Math.max(b.min.x,Math.min(b.max.x,position.x)),z:Math.max(b.min.z,Math.min(b.max.z,position.z))};}
+ const probePoint={x:0,y:0,z:0},probeEnd={x:0,z:0};
  function findNearest(){const state=getState(),position=state.position;if(!position||!state.ready||state.dead||state.busy||state.combat||state.hidden||world.toolLease?.active||world.storyboardOpening?.blocksGame||doc.querySelector('dialog[open]'))return null;
-  return candidates().map(row=>{const point=targetPoint(row,position),distance=Math.hypot(point.x-position.x,point.z-position.z);return {...row,point,distance};}).filter(row=>{
-   if(row.distance>row.interaction.range)return false;
-   if(world.caveFog&&!world.caveFog.allowsPoint({x:row.position.x,y:row.position.y,z:row.position.z}))return false;
-   if(row.distance<.2||!world.navigation?.segmentClear)return true;
-   const amount=Math.max(0,1-.2/row.distance),end={x:position.x+(row.point.x-position.x)*amount,z:position.z+(row.point.z-position.z)*amount};return world.navigation.segmentClear(position,end,.05);
-  }).sort((a,b)=>a.distance-b.distance)[0]??null;
+  let best=null,bestDist=Infinity;const px=position.x,pz=position.z;
+  const test=(id,kind,name,interaction,pos,bounds,chest)=>{
+   const b=bounds,tx=b?.min&&b?.max?Math.max(b.min.x,Math.min(b.max.x,px)):pos.x,tz=b?.min&&b?.max?Math.max(b.min.z,Math.min(b.max.z,pz)):pos.z;
+   const dist=Math.hypot(tx-px,tz-pz);if(dist>interaction.range||dist>=bestDist)return;
+   if(world.caveFog){probePoint.x=pos.x;probePoint.y=pos.y;probePoint.z=pos.z;if(!world.caveFog.allowsPoint(probePoint))return;}
+   if(dist>=.2&&world.navigation?.segmentClear){const amount=Math.max(0,1-.2/dist);probeEnd.x=px+(tx-px)*amount;probeEnd.z=pz+(tz-pz)*amount;if(!world.navigation.segmentClear(position,probeEnd,.05))return;}
+   bestDist=dist;best={id,kind,name,interaction,chest,position:pos,bounds,distance:dist};
+  };
+  const instances=world.placementOverlay?.instances;
+  if(instances){for(let i=0;i<instances.length;i++){const item=instances[i],chest=item.assetId==='chest-common'&&typeof world.openAuthoredChest==='function';if(chest&&world.isAuthoredChestOpened?.(item.instanceId))continue;if(!chest&&!item.interaction)continue;const record=world.authoredPlacements?.records?.get(item.instanceId);if(!record||!record.destructionHidden&&record.root.isEnabled?.()===false)continue;test(item.instanceId,'object',chest?'보물 상자':record.entry?.catalog?.name??'오브젝트',chest?{label:'상자 열기',range:3}:item.interaction,record.root.position,record.bounds,chest);}}
+  const npcs=world.npcWorld?.list?.();
+  if(npcs){for(let i=0;i<npcs.length;i++){const row=npcs[i];if(!row.interaction)continue;const record=world.npcWorld.get(row.id),actor=record?.encounter?.actor;if(!actor||actor.isEnabled?.()===false)continue;test(row.id,'npc',row.label??'NPC',row.interaction,actor.getAbsolutePosition?.()??actor.position,null,false);}}
+  const live=getLiveNpc();
+  if(live){for(let i=0;i<live.length;i++){const encounter=live[i],actor=encounter?.actor;if(!encounter?.interaction||!actor||actor.isEnabled?.()===false)continue;test(encounter.id??encounter.config?.id??'','npc',encounter.displayName??encounter.config?.name??'NPC',encounter.interaction,actor.getAbsolutePosition?.()??actor.position,null,false);}}
+  return best;
  }
  function update(time=0,force=false){if(disposed||!force&&time-lastUpdate<.15)return;lastUpdate=time;nearest=findNearest();setHidden(button,!nearest);if(nearest)setText(button,nearest.interaction.label+' · E');}
  function open(){if(disposed||dialog.open)return;nearest=findNearest();if(!nearest)return;if(nearest.chest){if(world.openAuthoredChest?.(nearest.id)){button.hidden=true;onInteract({id:nearest.id,kind:nearest.kind,mapId:world.mapId});}return;}lastFocus=doc.activeElement;dialog.querySelector('h2').textContent=nearest.name;dialog.querySelector('p').textContent=nearest.interaction.text;resetInput();dialog.showModal();button.hidden=true;onPauseChange();onInteract({id:nearest.id,kind:nearest.kind,mapId:world.mapId});}

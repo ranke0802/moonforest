@@ -4,6 +4,19 @@
 주소: `moonforest-0.4.html`(0.3은 `moonforest-0.3.html`). 저장은 `moonforest-0.4` 공간을 쓰고, 0.3 기록은 처음 한 번만 복사한다(0.3 기록은 그대로).
 공용 `src`의 0.4 동작은 `src/v03/edition.js` 분기 뒤에 둔다.
 
+## 2027-01-02: FIX4 장면 결함 수정 및 실플레이 멈춤·CPU 병목 제거(B2 겨울밤 밝기는 검수 대기)
+
+- **11번 장면(2장 말라 버린 꽃, `v03/party/spring-film.js`, `tests/v04-spring-film.test.js`)**: 엘레나 앞머리 눈 관통·턱 가닥 관통을 머리카락 위치·고개 각도 조정으로 제거하고, 펴져 있던 손을 꽃줄기를 실제로 쥔 자세로 수정했으며, 비비앙 얼굴 상단 잘림·소매/띠 엉킴을 구도와 자세로 정리했다(승인 얼굴 모델 유지).
+- **B1 길잡이 빛 과노출 흰 공 제거(`v03/guide-wisp.js`, `tests/v03-guide-wisp.test.js`)**: 과노출·세로줄 무늬를 만들던 다중 가산 광원 스케일과 밴딩을 조정해 형태와 따뜻한 색이 살아 있는 은은한 빛으로 수정했다.
+- **01/02 검 길이 확인·09 오른쪽 어깨 소매 관통·06/07/10 팔꿈치 케이프 퍼짐(`v03/rika-new/page/src/fur-cape/{index,hang,body,cloth}.js`, `tests/v04-rika-cape-silhouette.test.js`)**: 01/02 칼날은 단검 절단이 아닌 공격 자세 원근임을 다각도 촬영으로 확인했고, 발도·공격 중 오른쪽 어깨 흰 소매 관통과 정면 직립 팔꿈치 높이 퍼짐을 줄였다.
+- **실플레이 멈춤 제거 및 CPU 최적화(`program-lists.js`, `program-queue.js`, `main.js`, `authored-interactions.js`, `v03/party/party-rig.js`, `v03/rika-new/page/src/motions/{kit,run}.js`, `v03/rika-new/page/src/fur-cape/{hang,cloth}.js`, 끄기 `?fast-trickle=0`)**:
+  - 릴리스 간 셰이더 캐시 목록(`from==='device'`, `known>=40`)의 초반 미스 허용치를 `3×STALE`로 보강하고, 로딩 해제 직후 남은 `ahead[]` 셰이더를 플레이 중 1개씩 비동기 `fenceSync` 컴파일(`trickle()`)해 대평원 `1,114ms`·마을 `1,092ms` 동기 `atOnce` 멈춤을 제거했다.
+  - 자동 해상도 100% 하한(`renderScaleMul` 하향 시에도 `nearPicture` 유지)을 확인·보존하고, `authored-interactions.js` `findNearest()`와 `run.js`/`kit.js`/`party-rig.js`/`hang.js`/`cloth.js`의 프레임당 임시 객체 할당과 65본 전체 재계산을 제거해 Major GC 멈춤(`468ms`) 및 걷기 리카 CPU(`2.890 → 1.551 ms`, `run 41×`·`hang 12×`·마을 `beforeRender` 리카 `8.9×`)를 절감했다(천 정점 4,680프레임 비트 동일 검증).
+- **B3 겨울밤 인물 보랏빛 피부 조명 보정(`character-air.js`, `tests/v04-character-air.test.js`)**: 피부 텍스처는 건드리지 않고 야간 인물 `characterAir`의 청색 1.0 초과 증폭과 녹색 저하(보라 편향) 및 `shade` 중점을 보정해 `moonlit`·`22:30` 모두 자연스러운 야간 피부 톤을 유지한다.
+- **C-12 병동 벽면 흐림·얼룩 제거 및 손/가방 겹침 확인(`village-lod.js`, `village-streamed-environment.js`, `village-toon.js`, `v03/party/stage-director.js`)**: 엘레나 가방(`40.2cm` 이격)·양손(`Left 0.0cm / Right 0.3cm` 접촉) 겹침 없음을 실측 확인했고, 모바일 터치에서 `병동` 근거리 2048 텍스처를 유지하며 컷씬 시작 전 `LOD 0` 승격을 기다리게 하고, 건물(`building`) 벽면에 야외 목재 풍화(`lkOld`) 얼룩이 찍히지 않도록 분리했다.
+- **미기재 결함(04번 겨울 화단 채소, `village-toon.js`)**: 눈 덮인 겨울에 야외 화단(`plant`) 잎의 생녹색을 서리 낀 겨울 톤으로 가라앉혔다.
+- **B2 겨울밤 밝기**: 전후 미리보기 사진과 패치만 준비했으며, 작가 승인 전까지 브랜치·배포에 넣지 않는다.
+
 ## 2027-01-01: 구조 개선 5·6·2(2단계), 리카 케이프 실루엣, 60fps 하한선 및 겨울·밤 무손실 최적화
 
 - **프레임 간격 평활화(`render-policy.js`, `main.js`, 끄기 `?fast-pacesmooth=0`)**: 노이즈가 섞인 주사율 추정치 스냅, 짧은 스킵 대기 지터 제거, LTPO 하향 안정화(8연속 가벼운 간격), `?bench` 활성 상한 반영.
