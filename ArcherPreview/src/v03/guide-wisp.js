@@ -12,8 +12,14 @@ function drawGlow(texture){
  const size=64,ctx=texture.getContext();
  if(!ctx)return;
  const gradient=ctx.createRadialGradient(size/2,size/2,0,size/2,size/2,size/2);
- // A small bright heart in a wide faint halo (0.4): added over lit grass, a broad bright disc burned out to a white blob.
- gradient.addColorStop(0,'rgba(255,250,232,1)');gradient.addColorStop(.11,'rgba(255,238,188,.86)');gradient.addColorStop(.26,'rgba(255,210,126,.34)');gradient.addColorStop(.58,'rgba(255,190,98,.10)');gradient.addColorStop(1,'rgba(255,180,84,0)');
+ // Warm golden-amber spirit orb with distinct form and colour even over bright snow or sunlit foliage
+ // (FIX4 B1: replaces broad additive disc that clipped to a blown-out white blob).
+ gradient.addColorStop(0,'rgba(255,244,200,.98)');
+ gradient.addColorStop(.16,'rgba(255,216,120,.92)');
+ gradient.addColorStop(.34,'rgba(246,178,66,.68)');
+ gradient.addColorStop(.58,'rgba(228,142,38,.26)');
+ gradient.addColorStop(.84,'rgba(210,124,28,.07)');
+ gradient.addColorStop(1,'rgba(200,116,24,0)');
  ctx.clearRect(0,0,size,size);ctx.fillStyle=gradient;ctx.fillRect(0,0,size,size);texture.update(false);
 }
 function glowTexture(scene){
@@ -25,38 +31,45 @@ export function createGuideWisp(scene){
  const engine=scene.getEngine?.();
  const restoreObserver=engine?.onContextRestoredObservable?.add(()=>{drawGlow(texture);})??null;
  const material=new StandardMaterial('v03-guide-core',scene);
- material.disableLighting=true;material.emissiveTexture=texture;material.opacityTexture=texture;material.emissiveColor=new Color3(1,.9,.66);material.diffuseColor=Color3.Black();material.specularColor=Color3.Black();
- material.alphaMode=Constants.ALPHA_ADD;material.backFaceCulling=false;material.fogEnabled=false;material.disableDepthWrite=true;
+ material.disableLighting=true;material.emissiveTexture=texture;material.opacityTexture=texture;material.emissiveColor=new Color3(1,.88,.58);material.diffuseColor=Color3.Black();material.specularColor=Color3.Black();
+ material.alphaMode=Constants.ALPHA_COMBINE;material.backFaceCulling=false;material.fogEnabled=false;material.disableDepthWrite=true;
  const core=MeshBuilder.CreatePlane('v03-guide-core',{size:1},scene);
  // Cave fog tests the moving core's world bounds even when it bypasses frustum culling.
  core.material=material;core.billboardMode=7;core.isPickable=false;core.alwaysSelectAsActiveMesh=true;core.setEnabled(false);core.metadata={moonforestGuide:true};
  const emitter=new Vector3(0,-1000,0);
- const dust=new ParticleSystem('v03-guide-dust',180,scene);
- dust.particleTexture=texture;dust.emitter=emitter;dust.blendMode=ParticleSystem.BLENDMODE_ADD;
- dust.minEmitBox=new Vector3(-.07,-.07,-.07);dust.maxEmitBox=new Vector3(.07,.07,.07);
- dust.color1=new Color4(1,.97,.84,1);dust.color2=new Color4(1,.86,.56,.95);dust.colorDead=new Color4(.96,.74,.36,0);
- dust.minSize=.065;dust.maxSize=.22;dust.minLifeTime=.6;dust.maxLifeTime=1.7;
- dust.direction1=new Vector3(-.4,.45,-.4);dust.direction2=new Vector3(.4,.1,.4);dust.minEmitPower=.12;dust.maxEmitPower=.55;
- dust.gravity=new Vector3(0,-.5,0);dust.minAngularSpeed=-2;dust.maxAngularSpeed=2;dust.emitRate=0;dust.updateSpeed=.016;
- let shown=false,dustRunning=false,stopTimer=null;
+ const dust=new ParticleSystem('v03-guide-dust',96,scene);
+ dust.particleTexture=texture;dust.emitter=emitter;dust.blendMode=ParticleSystem.BLENDMODE_STANDARD;
+ dust.minEmitBox=new Vector3(-.08,-.08,-.08);dust.maxEmitBox=new Vector3(.08,.08,.08);
+ dust.color1=new Color4(1,.91,.62,.76);dust.color2=new Color4(.95,.73,.34,.54);dust.colorDead=new Color4(.88,.58,.22,0);
+ dust.minSize=.026;dust.maxSize=.076;dust.minLifeTime=.45;dust.maxLifeTime=1.05;
+ dust.direction1=new Vector3(-.36,.38,-.36);dust.direction2=new Vector3(.36,.08,.36);dust.minEmitPower=.12;dust.maxEmitPower=.42;
+ dust.gravity=new Vector3(0,-.32,0);dust.minAngularSpeed=-2;dust.maxAngularSpeed=2;dust.emitRate=0;dust.updateSpeed=.016;
+ let shown=false,dustRunning=false,stopTimer=null,lastBox=1;
  return {
   // strength (0..1): the light coming or going (guide-light-mode.js).
   show(x,y,z,time=0,moving=false,strength=1){
    emitter.set(x,y,z);core.position.set(x,y,z);
-   // Soften and shrink near the camera (especially in 1st-person view) so the additive
-   // guide light never blows out into a screen-filling white glare orb.
+   // Scale proportionally when keepOnScreen() pulls the wisp close to the camera so its
+   // screen footprint stays a small, clear golden orb instead of ballooning across the view.
    const cam=scene.activeCamera?.globalPosition??scene.activeCamera?.position;
-   let nearFade=1;
+   let distScale=1,nearFade=1;
    if(cam&&Number.isFinite(cam.x)&&Number.isFinite(cam.y)&&Number.isFinite(cam.z)){
     const dist=Math.hypot(x-cam.x,y-cam.y,z-cam.z);
-    const t=Math.max(0,Math.min(1,(dist-0.9)/2.7));
-    nearFade=0.34+0.66*(t*t*(3-2*t));
+    distScale=Math.max(.26,Math.min(1,dist/6.2));
+    const t=Math.max(0,Math.min(1,(dist-0.8)/2.2));
+    nearFade=.68+.32*(t*t*(3-2*t));
    }
-   const nightBoost=1+Math.max(0,Math.min(1,scene.metadata?.v03Remaster?.skyNight??0))*.16;
-   const pulse=(moving?.56+Math.sin(time*7.2)*.065:.48+Math.sin(time*3.8)*.04)*nearFade*nightBoost;
-   core.scaling.setAll(pulse*(.55+.45*strength));
-   core.visibility=nearFade*strength;
-   const rate=Math.round((moving?78:42)*nearFade*strength);if(dust.emitRate!==rate)dust.emitRate=rate;
+   const nightBoost=1+Math.max(0,Math.min(1,scene.metadata?.v03Remaster?.skyNight??0))*.08;
+   const pulse=(moving?.37+Math.sin(time*7.2)*.032:.33+Math.sin(time*3.8)*.022)*distScale*nightBoost;
+   core.scaling.setAll(pulse*(.65+.35*strength));
+   core.visibility=.92*nearFade*strength;
+   if(Math.abs(distScale-lastBox)>.04){
+    lastBox=distScale;
+    const b=.085*distScale;
+    dust.minEmitBox.set(-b,-b,-b);dust.maxEmitBox.set(b,b,b);
+    dust.minSize=.026*distScale;dust.maxSize=.076*distScale;
+   }
+   const rate=Math.round((moving?22:12)*(.6+.4*distScale)*strength);if(dust.emitRate!==rate)dust.emitRate=rate;
    if(stopTimer){clearTimeout(stopTimer);stopTimer=null;}
    if(!dustRunning){dustRunning=true;dust.start();}
    if(!shown){shown=true;core.setEnabled(true);}
