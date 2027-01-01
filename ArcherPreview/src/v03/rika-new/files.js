@@ -5,6 +5,7 @@
 // Words (measures, motions, nets) and small packed numbers (how the cape hangs) are read once and kept; model and pictures are read by the game's own loaders (owned-model.js, KTX2 and meshopt decoders) and belong to whoever loads them.
 import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
 import {loadOwnedModel} from '../owned-model.js';
+import {PREFETCH_TTL_MS,prefetchedCast} from '../cast-buffers.js';
 import {initializeVillageMeshopt} from '../../village-meshopt.js';
 import {initializeVillageKtx2} from '../../village-ktx2.js';
 import LIST from './files-list.js';
@@ -27,7 +28,19 @@ export const weight=(names=Object.keys(LIST.files))=>names.reduce((sum,name)=>su
 export function openRikaFiles({signal,fetch:get=globalThis.fetch,ahead=true}={}){
  return opened??=(async()=>{
   try{
-   if(ahead)for(const name of ['rika.glb','faces.ktx2'])if(has(name))void Promise.resolve(get(url(name),{priority:'high'})).then(r=>r?.arrayBuffer?.()).catch(()=>{});
+   if(ahead){
+    if(has('rika.glb')){
+     const glbUrl=url('rika.glb'),key=glbUrl?.href;
+     if(key&&!prefetchedCast.has(key)){
+      const entry={promise:null,timer:null};
+      entry.promise=Promise.resolve(get(glbUrl,{priority:'high'})).then(r=>r?.ok?r.arrayBuffer():null).catch(()=>null).then(buf=>{if(!buf&&prefetchedCast.get(key)===entry){prefetchedCast.delete(key);if(entry.timer)clearTimeout(entry.timer);}return buf;});
+      entry.timer=setTimeout(()=>{if(prefetchedCast.get(key)===entry)prefetchedCast.delete(key);},PREFETCH_TTL_MS);
+      entry.timer.unref?.();
+      prefetchedCast.set(key,entry);
+     }
+    }
+    if(has('faces.ktx2'))void Promise.resolve(get(url('faces.ktx2'),{priority:'high'})).then(r=>r?.arrayBuffer?.()).catch(()=>{});
+   }
    await Promise.all(Object.entries(LIST.files).filter(([name,file])=>file.text&&!texts.has(name)||file.raw&&!raws.has(name)).map(async([name,file])=>{const r=await get(url(name),{signal});if(!r.ok)throw new Error('rika-new: '+name+' '+r.status);if(file.raw)raws.set(name,new Uint8Array(await r.arrayBuffer()));else texts.set(name,await r.text());}));
    texts.set('rika.json',JSON.stringify(LIST.meta));
   }catch(error){opened=null;throw error;}

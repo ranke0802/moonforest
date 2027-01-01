@@ -1388,7 +1388,7 @@ async function loadCharacter() {
   if(loadFast){world.coveredDraw??={held:0};}
   loadBegun=true;
   try {
-    await initializeResourceCache();loadMark('load:cache-ready');
+    await initializeResourceCache({waitForController:versionRoute.edition!=='moonforest-0.4'});loadMark('load:cache-ready');
     if(villageReview)await villageReview.startLoad();
     const caps=engine.getCaps();
     // Retain the exact gate inputs even if selection fails before downloads.
@@ -2292,7 +2292,7 @@ try {
   if(globalThis.__moonforestLoadMark)globalThis.__moonforestLoadSample=()=>[Object.keys(engine?._compiledEffects??{}).length,inspectKtxWorkerPool()?.counts?.completed??0,inspectMeshoptWorkerPool()?.counts?.completed??0,world?.scene?.meshes?.length??0,world?.scene?.textures?.length??0];
   loadMark('engine:created');
   // The lists the first load reads, and the resource worker, are asked for while the engine and the world are being made.
-  if(versionRoute.edition==='moonforest-0.4'&&fastOn('start')&&isVillage()&&!villageReviewEnabled){void initializeResourceCache();const map=mapForCharacter(character);void warmStartupLists(playerManifestUrl(playerProfile()),{village:map,ground:groundManifestOf(map)});
+  if(versionRoute.edition==='moonforest-0.4'&&fastOn('start')&&isVillage()&&!villageReviewEnabled){void initializeResourceCache({waitForController:false});const map=mapForCharacter(character);void warmStartupLists(playerManifestUrl(playerProfile()),{village:map,ground:groundManifestOf(map)});
     if(overlapStart())playerFiles=beginPlayerFiles(playerManifestUrl(playerProfile()),{edition:versionRoute.edition,...unseenAway()});
     // her own files, while the title is still up; when others stand on it, behind the menu (heroAhead)
     if(unseenAway()&&!two)void openHerFiles();}

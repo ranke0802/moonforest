@@ -47,12 +47,21 @@ export function registerResourceGraph(index, graph = releaseGraph) {
   publishGraph(worker);
   shareWithShell();
 }
-export function initializeResourceCache() {
-  return initialized ||= (async () => {
+let registered;
+export function initializeResourceCache({waitForController = true} = {}) {
+  registered ||= (async () => {
     if (!('serviceWorker' in navigator) || !window.isSecureContext) return false;
     try {
       const workerFile=new URL(location.href).pathname.endsWith('/moonforest-0.4.html')?'resource-cache-0.4-r1.js':'resource-cache.js';
       await navigator.serviceWorker.register(new URL(`${import.meta.env.BASE_URL}${workerFile}`, location.href), { updateViaCache:'none' });
+      return true;
+    } catch { return false; }
+  })();
+  if (!waitForController) return registered.then(ok => ok && Boolean(navigator.serviceWorker?.controller));
+  return initialized ||= (async () => {
+    const ok = await registered;
+    if (!ok) return false;
+    try {
       if (!navigator.serviceWorker.controller) await new Promise(resolve => {
         const done = () => { clearTimeout(timer); navigator.serviceWorker.removeEventListener('controllerchange', done); resolve(); };
         const timer = setTimeout(done, 4000);
