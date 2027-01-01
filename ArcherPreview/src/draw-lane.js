@@ -16,6 +16,7 @@ import {Geometry} from '@babylonjs/core/Meshes/geometry.js';
 import {RenderingGroup} from '@babylonjs/core/Rendering/renderingGroup.js';
 import '@babylonjs/core/Engines/Extensions/engine.renderTargetTexture.js';
 import {fastSwitch} from './fast-switch.js';
+import {staticBatchOn,staticBatchStats} from './v03/static-batch-fast.js';
 import {drawMergeCounts,drawMergeOn} from './v03/draw-merge-fast.js';
 import {QUIET} from './quiet.js';
 import {MOVERS,SHADE_STEP,SIGHT,shadowSightOn} from './shadow-sight.js';
@@ -61,7 +62,7 @@ later('part',LANE,LOST,DEEP);
 // By lane, Babylon's way, notes made, notes looked through after something rare; lists of instances kept and packed anew; why no note was made.
 export const laneCounts={lane:0,native:0,made:0,looked:0,kept:0,packed:0,why:Object.create(null),rose:Object.create(null),shade:0,plainShade:0,lookedShade:0,target:0,begun:0,around:0,unseen:0,litStill:0,litNew:0,listed:0,told:0,whyShade:Object.create(null)};
 export function setDrawLane(value){on=!!value;}
-let on=fastSwitch('lane',setDrawLane);
+let on=fastSwitch('lane',setDrawLane,laneCounts);
 export const drawLaneOn=()=>on;
 
 const ownerOf=(prototype,name)=>{while(prototype&&!Object.hasOwn(prototype,name))prototype=Object.getPrototypeOf(prototype);return prototype??null;};
@@ -350,6 +351,16 @@ const stirPart=part=>{
 const stirMesh=mesh=>{const parts=mesh.subMeshes;if(parts)for(let i=0;i<parts.length;i++)stirPart(parts[i]);};
 const stirShape=(shape,first)=>{const all=shape._meshes;if(all)for(let i=0;i<all.length;i++)stirMesh(all[i]);if(first instanceof AbstractMesh)stirMesh(first);};
 const stirAll=()=>{epoch++;},forget=defines=>{const lane=defines[OWNER];if(lane!==undefined){lane.epoch=0;const deep=lane.part[DEEP];if(deep!==undefined)deep.epoch=0;}};
+const stirMaterial=mat=>{
+ if(!staticBatchOn()){stirAll();return;}
+ const sc=mat?._scene;if(!sc?.meshes){stirAll();return;}
+ const all=sc.meshes;for(let i=0;i<all.length;i++){const m=all[i];if(m._internalAbstractMeshDataInfo?._material===mat)stirMesh(m);}
+ staticBatchStats.materialEpochSkips++;
+};
+const stirEffectPrepare=eff=>{
+ if(staticBatchOn()&&!eff?._pipelineContext){staticBatchStats.effectEpochSkips++;return;}
+ stirAll();
+};
 // Somebody may put a function of his own over one of these later (a part of the engine that is loaded late, a part of the game). So the place itself is ours: what is laid
 // there is heard at once and called through ours. (Asked in every picture, thirty-one times by name, that was a hundredth of the script on the plains.) What is put there
 // past that (Object.defineProperty) is found within 64 pictures.
@@ -380,8 +391,9 @@ function listen(frame=-1){
  before(AbstractMesh.prototype,['setMaterialForRenderPass'],stirMesh);
  before(Mesh.prototype,['_freeze','_unFreeze','_rebuild','_invalidateInstanceVertexArrayObject','convertToUnIndexedMesh','registerInstancedBuffer','thinInstanceSetBuffer','thinInstanceAdd','thinInstanceAddSelf'],stirMesh);
  before(SubMesh.prototype,['_removeDrawWrapper','_setMainDrawWrapperOverride','resetDrawCache','_rebuild'],stirPart);
- before(Effect.prototype,['_prepareEffect','_rebuildProgram','dispose'],stirAll);
- before(PBRMaterial.prototype,['markDirty'],stirAll);
+ before(Effect.prototype,['_prepareEffect'],stirEffectPrepare);
+ before(Effect.prototype,['_rebuildProgram','dispose'],stirAll);
+ before(PBRMaterial.prototype,['markDirty'],stirMaterial);
  beforeSet(AbstractMesh.prototype,['occlusionType']);beforeSet(Mesh.prototype,['renderOutline','renderOverlay','overridenInstanceCount','isUnIndexed']);
  // The switches of one part: only that part's note. A light that comes or goes marks them, too (AbstractMesh._markSubMeshesAsLightDirty).
  before(MaterialDefines.prototype,['markAsUnprocessed','markAllAsDirty','markAsImageProcessingDirty','markAsLightDirty','markAsAttributesDirty','markAsTexturesDirty','markAsFresnelDirty','markAsMiscDirty','markAsPrePassDirty'],forget,true);
