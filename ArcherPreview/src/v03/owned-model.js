@@ -31,16 +31,15 @@ export async function loadOwnedModel(scene,url,{signal}={}){
   }
  }
  if(bytes){source=new Uint8Array(bytes);extension='.glb';}
- else if(!isGltf&&/\.glb$/i.test(url.pathname)&&typeof globalThis.fetch==='function'){
-  const fetched=await fetchCastBytes(url,{signal});
-  source=new Uint8Array(fetched);extension='.glb';
- }
  else if(signal){
-  const response=await fetch(url,{signal});if(!response.ok)throw Error('Model fetch failed: '+response.status);
-  // A .gltf is text with its buffers beside it (the Fallen Saint, public/assets/elena.json): read as the binary form
-  // it only says "Unexpected magic", and whoever wears that body is never there (chapter 2 from E32, 2026-12-22).
-  if(isGltf){source='data:'+await response.text();extension='.gltf';}
-  else{source=new Uint8Array(await response.arrayBuffer());extension='.glb';}
+  if(isGltf){
+   const response=await fetch(url,{signal});if(!response.ok)throw Error('Model fetch failed: '+response.status);
+   // A .gltf is text with its buffers beside it (the Fallen Saint, public/assets/elena.json): read as the binary form
+   // it only says "Unexpected magic", and whoever wears that body is never there (chapter 2 from E32, 2026-12-22).
+   source='data:'+await response.text();extension='.gltf';
+  }else{
+   source=new Uint8Array(await fetchCastBytes(url,{signal}));extension='.glb';
+  }
  }
  if(signal?.aborted)throw new DOMException('Model load cancelled','AbortError');
  const result=await SceneLoader.ImportMeshAsync(null,base,source,scene,null,extension);
