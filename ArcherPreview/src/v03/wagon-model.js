@@ -10,6 +10,8 @@ import {createBossPreparation} from '../boss-preparation.js';
 import {prepareModelShaders} from '../boss-shader-warmup.js';
 import {initializeVillageMeshopt} from '../village-meshopt.js';
 import {initializeVillageKtx2} from '../village-ktx2.js';
+import {figureHeight,lightenCast} from './cast-lighter.js';
+import {fastOn} from '../fast-switch.js';
 
 // 2026-12-23 (user: the inside of the wagon and its joints looked crude, and it is the game's first picture): a wagon of
 // our own in place of the generated one (covered-wagon-seat-v2.glb and before it stay in the folder). Built and painted by
@@ -77,8 +79,8 @@ function findWheels(meshes){
 }
 
 const initialize=()=>Promise.all([initializeVillageMeshopt(),initializeVillageKtx2()]);
-export function createWagonModel({scene,wagon,heightAt=()=>0,shadows=null,signal,initializeDecoders=initialize}){
- let disposed=false,container=null,root=null,contact=null,hinge=null,dropped=0,wheels=[],spin=1;const casters=[];
+export function createWagonModel({scene,world=null,wagon,heightAt=()=>0,shadows=null,signal,initializeDecoders=initialize}){
+ let disposed=false,container=null,root=null,lighter=null,contact=null,hinge=null,dropped=0,wheels=[],spin=1;const casters=[];
  const ready=(async()=>{
   // The map before it has started them already; if they cannot start, the load below says so.
   await initializeDecoders().catch(()=>{});if(disposed)return null;
@@ -103,6 +105,11 @@ export function createWagonModel({scene,wagon,heightAt=()=>0,shadows=null,signal
   if(shafts){hinge=new TransformNode('v03-story-wagon-shafts',scene);hinge.parent=root;hinge.position.set(WAGON_SHAFTS.hinge[0],WAGON_SHAFTS.hinge[1],WAGON_SHAFTS.hinge[2]);hinge.rotationQuaternion=Quaternion.Identity();hinge.computeWorldMatrix(true);shafts.setParent(hinge);}
   root.position.set(wagon.x,heightAt(wagon.x,wagon.z),wagon.z);
   root.rotationQuaternion=Quaternion.RotationYawPitchRoll(wagon.yaw??0,0,0);
+  if(world?.gameplayV03&&fastOn('foelod')){
+   const bodies=container.meshes.filter(m=>m.getTotalVertices?.()&&!m.metadata?.moonforestOutline);
+   const h=bodies.length?figureHeight(root,bodies):0;
+   if(h>.3)lighter=lightenCast(world,{encounter:{asset:container,actor:root}},h,{key:'story-wagon',cull:false});
+  }
   // Which way a wheel turns to roll forward (the wagon's heading is the root's +Z): the bottom of
   // the wheel must move back. Checked once on the posed nodes, handedness-proof.
   // Each wheel's radius in metres (the model's own scale included) turns metres rolled into radians.
@@ -122,7 +129,7 @@ export function createWagonModel({scene,wagon,heightAt=()=>0,shadows=null,signal
    try{await prepareModelShaders(container,{preparation:job,shadows,includeInstanceVariants:false,keepPrograms:true});}catch(error){if(disposed||signal?.aborted)return null;console.warn('[MoonForest 0.4] wagon shader warm skipped',error);}
    finally{if(!disposed&&root&&!root.isDisposed?.())root.setEnabled(true);}
   }
-  if(disposed){container.dispose();container=null;root?.dispose();root=null;return null;}
+  if(disposed){lighter?.dispose();lighter=null;container.dispose();container=null;root?.dispose();root=null;return null;}
   return root;
  })().catch(error=>{if(!disposed)console.warn('[MoonForest 0.4] story wagon unavailable',error);return null;});
  return {
@@ -154,7 +161,7 @@ export function createWagonModel({scene,wagon,heightAt=()=>0,shadows=null,signal
    root.rotationQuaternion.conjugateToRef(unroll);unroll.multiplyToRef(blended,hinge.rotationQuaternion);
   },
   dispose(){
-   disposed=true;contact=null;hinge=null;wheels=[];for(const mesh of casters.splice(0))try{shadows?.removeShadowCaster(mesh,false);}catch{}
+   disposed=true;contact=null;hinge=null;wheels=[];lighter?.dispose();lighter=null;for(const mesh of casters.splice(0))try{shadows?.removeShadowCaster(mesh,false);}catch{}
    // Meshes, outline shells, loader materials and the toon copies all go with the model.
    if(container){container.dispose();container=null;}
    root?.dispose();root=null;

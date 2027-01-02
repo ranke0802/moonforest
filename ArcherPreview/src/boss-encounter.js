@@ -10,6 +10,8 @@ import { attachCharacterOutlines, attachCharacterOutlinesAsync, isRuntimeOutline
 import { applyMonsterToon } from './monster-toon.js';
 import { applyElenaStyle } from './elena-style.js';
 import { skelCleanOn, skelCleanStats } from './v03/skel-clean-fast.js';
+import { figureHeight, lightenCast } from './v03/cast-lighter.js';
+import { fastOn } from './fast-switch.js';
 import {applyMourningElenaLook} from './mourning-elena-look.js';
 import {bendAtTheJoint} from './mourning-elbows.js';
 import {installMourningHairGuides} from './mourning-hair-guides.js';
@@ -235,6 +237,15 @@ export class BossEncounter {
     }
     await this.prepareAuxiliary(preparation);if(this.kind==='elena'&&this.phase===2)await prepareNpcInteriorInk(this.asset,preparation);preparation.check();
     this.assetPrepared=true;this.preparationStats=preparation.stats;this.preparationPhase('model');
+    if(!this.lighter&&this.world?.gameplayV03&&this.kind!=='elena'&&fastOn('foelod')){
+      const bodies=(this.asset?.meshes??[]).filter(m=>m.getTotalVertices?.()&&!isRuntimeOutline(m));
+      const h=bodies.length?figureHeight(this.actor,bodies):0;
+      if(h>.15){
+        const tag=bodies.map(m=>`${m.name}:${m.getTotalIndices()}`).join(',');
+        const key=`foe:${this.config?.model??this.variant??this.kind}:${this.phase??0}:${Math.round(h*100)}:${tag}`;
+        this.lighter=lightenCast(this.world,{encounter:{asset:this.asset,actor:this.actor}},h,{key,cull:false});
+      }
+    }
     if(!this.active)this.setSkeletonSceneActive(false);
     return this.asset;
   }
@@ -271,6 +282,7 @@ export class BossEncounter {
         if(activate)this.setShadowCasting(true);
       if(this.ownsCombat)this.combat.reset();
       this._flashTint=null;this.bossReaction.reset();applyHitFlash(this.asset.meshes,0);
+      this.lighter?.entire(false);this._lighterNear=false;this.lighter?.near(false);
         this.actor.setEnabled(activate);this.setSkeletonSceneActive(activate);this.actor.position.copyFrom(position??player.position.add(new Vector3(Math.sin(player.rotation.y)*2.8,0,Math.cos(player.rotation.y)*2.8)));
         this.ring.setEnabled(activate);
       capPosition(this.actor.position);this.actor.rotation.y=rotationY??player.rotation.y+Math.PI;
@@ -350,6 +362,7 @@ export class BossEncounter {
       // modifies the fade nor delays the animation when diagnostics are off.
       try{this.world.requestDeathDiagnostic?.('enemy-fade');}catch{/* Diagnostics never alter death timing. */}
       for(const [mesh] of this.deathVisibility){this.world.shadows.removeShadowCaster?.(mesh,false);wearEnemyFadeInk(mesh,true);}
+      this.lighter?.entire(true);
       this.deathShadowsRemoved=true;
     }
     if(this.corpseGone){
@@ -574,7 +587,12 @@ export class BossEncounter {
     }
     if(!(this.brain.flash>0))this._flashTint=null;
     applyHitFlash(this.asset.meshes,this.brain.flash,this.brain.flashDuration,this._flashTint);
+    this.syncLighterFlash();
     this.onChange(this);
+  }
+  syncLighterFlash(){
+    const flashing=!!(this.brain&&this.brain.flash>0);
+    if(flashing!==this._lighterNear){this._lighterNear=flashing;this.lighter?.near(flashing);}
   }
   triggerFlash(duration=.45,{parry=false}={}){
     if(!this.brain)return;
@@ -582,12 +600,14 @@ export class BossEncounter {
     if(duration>0)this.brain.flashDuration=duration;
     this._flashTint=duration>0&&parry&&this.world?.gameplayV03?PARRY_FLASH_TINT:null;
     applyHitFlash(this.asset?.meshes,this.brain.flash,this.brain.flashDuration||.45,this._flashTint);
+    this.syncLighterFlash();
   }
   tickFlash(dt){
     if(!this.brain||!(this.brain.flash>0))return;
     this.brain.flash=Math.max(0,this.brain.flash-dt);
     if(this.brain.flash<=0)this._flashTint=null;
     applyHitFlash(this.asset?.meshes,this.brain.flash,this.brain.flashDuration||.45,this._flashTint);
+    this.syncLighterFlash();
   }
   alignPose(){
     // Keep source skeletal animation untouched. Separate planar root travel from the
@@ -756,6 +776,7 @@ export class BossEncounter {
         }else{
           this._flashTint=parryRiposte&&this.world?.gameplayV03?PARRY_FLASH_TINT:null;
           applyHitFlash(this.asset?.meshes,this.brain.flash,this.brain.flashDuration,this._flashTint);
+          this.syncLighterFlash();
         }
         const mourningPoise=!v03Heavy&&this.kind==='elena'&&this.phase===2&&this.brain.chapterMagic&&!this.brain.stagger&&this.brain.mode!=='down';
         if(blade){
@@ -899,6 +920,7 @@ export class BossEncounter {
       if(this.actor&&!guarded)this.bossReaction.start(this.actor.position.subtract(this.player.position),{flashDuration:.45,recoil:false});
       this._flashTint=(isJust||wasMourningArmored)&&this.world?.gameplayV03?PARRY_FLASH_TINT:null;
       applyHitFlash(this.asset?.meshes,this.brain.flash,this.brain.flashDuration,this._flashTint);
+      this.syncLighterFlash();
       this.onDamage(this.player.position.add(new Vector3(0,playerDimensions(this.player).feedbackHeight,0)),'BLOCK',false,'block',0,false,null,this);this.onChange(this);
     }else{
       const swordParry=this.combat.trySwordParry?.(this,{source,grab,ignoresGuard,damage,heavy,push,line:this.attackLine?.line??null});
@@ -916,6 +938,7 @@ export class BossEncounter {
         }
         this._flashTint=this.world?.gameplayV03?PARRY_FLASH_TINT:null;
         applyHitFlash(this.asset?.meshes,this.brain.flash,this.brain.flashDuration,this._flashTint);
+        this.syncLighterFlash();
         const label=posture?.broken?'BREAK!':(isClash?'CLASH!':'PARRY');
         this.onDamage(this.player.position.add(new Vector3(0,playerDimensions(this.player).feedbackHeight+.18,0)),label,true,'block',0,false,null,this);
         this.onChange(this);

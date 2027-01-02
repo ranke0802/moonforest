@@ -254,7 +254,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
   function unstand(){const one=still;still=null;one?.horse.dispose();}
   function stand(at){
     unstand();if(!owned||disposed||!at)return;if(phase!=='on-foot')leave();
-    const one=still={horse:makeHorse({scene:world.scene,shadows:world.shadows,wagon:{x:at.x,z:at.z,yaw:at.yaw,exact:true},heightAt:(x,z)=>world.terrain.heightAt(x,z),mounted:true,initialOpacity:1})};
+    const one=still={horse:makeHorse({scene:world.scene,world,shadows:world.shadows,wagon:{x:at.x,z:at.z,yaw:at.yaw,exact:true},heightAt:(x,z)=>world.terrain.heightAt(x,z),mounted:true,initialOpacity:1})};
     void Promise.resolve(one.horse.ready).then(ready=>{
       if(!ready||still!==one)return;one.horse.setCoat?.(wetCoat(wardrobe.coat,world.scene.metadata?.v03Remaster?.rainIntensity??0));if(!one.horse.root)return;
       // (Until 2026-12-30 it took all of the hour like a tree, because the orange coat of those days glowed under a dark sky: a white one was sky blue at night, and it changed its colour when they got on.)
@@ -454,7 +454,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
       const spawn=!onArrival&&route
         ?{x:route.start.x,z:route.start.z,yaw:startHeading,exact:true}
         :{x:actor.position.x,z:actor.position.z,yaw:startHeading,exact:true};
-      const instance = makeHorse({scene:world.scene,shadows:world.shadows,wagon:spawn,heightAt:(x,z)=>world.terrain.heightAt(x,z),mounted:true,initialOpacity:onArrival?1:0});
+      const instance = makeHorse({scene:world.scene,world,shadows:world.shadows,wagon:spawn,heightAt:(x,z)=>world.terrain.heightAt(x,z),mounted:true,initialOpacity:onArrival?1:0});
       horse=instance;display();
       // If a cave return cannot load the horse, release the travel curtain on foot.
       const model=onArrival?await Promise.race([instance.ready,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),4000);})]):await instance.ready;

@@ -13,6 +13,8 @@ import {createBossPreparation} from '../boss-preparation.js';
 import {prepareModelShaders} from '../boss-shader-warmup.js';
 import {createWagonReins} from './wagon-reins.js';
 import {prepareShadowFade,shadowFadeAttribute} from '../village-shadow-fade.js';
+import {lightenCast} from './cast-lighter.js';
+import {fastOn} from '../fast-switch.js';
 
 const MODEL=new URL('./models/wagon-horse-rig.glb',import.meta.url);
 // Model units: 87 tall (ear tips), 98 long, feet at y=0, head toward +z.
@@ -74,8 +76,8 @@ function forgetMountNodes(list,owned){
   else list.data[i]=null;
  }
 }
-export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounted=false,initialOpacity=1,signal}){
- let disposed=false,container=null,root=null,observer=null,reins=null,chest=null,stirTime=0,breathing=false;const casters=[],stirBones=[],blocks=[];
+export function createWagonHorse({scene,world=null,heightAt=()=>0,wagon,shadows=null,mounted=false,initialOpacity=1,signal}){
+ let disposed=false,container=null,root=null,observer=null,reins=null,lighter=null,chest=null,stirTime=0,breathing=false;const casters=[],stirBones=[],blocks=[];
  let lameWant=false,mended=false,lame=0,lameTime=0,since=-1,leg=null,nape=null,grazes=false,bowed=0,fed=0;const aura={strength:0,phase:0};
  const groups=new Map();let current=null,previous=null,fade=0,wanted='Horse_Idle';
  const loadController=mounted?new AbortController():null,saddle=[];
@@ -89,6 +91,7 @@ export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounte
   const visible=value>0;
   for(const mesh of fadingMeshes){mesh.visibility=value;mesh.isVisible=visible;}
   for(const mesh of fadingCasters)mesh.instancedBuffers[shadowFadeAttribute]=value;
+  lighter?.entire(value<1);
  }
  function start(name,{loop=true}={}){
   const group=groups.get(name);wanted=name;if(!group||group===current)return;
@@ -151,6 +154,10 @@ export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounte
   const x=wagon.x+fx*ahead,z=wagon.z+fz*ahead;
   root.position=new Vector3(x,heightAt(x,z),z);root.rotation.y=yaw;
   root.computeWorldMatrix(true);
+  if(world?.gameplayV03&&fastOn('foelod')){
+   lighter=lightenCast(world,{encounter:{asset:container,actor:root}},WAGON_HORSE.height,{key:mounted?'riding-horse':'wagon-horse',cull:false});
+   if(mounted&&opacity<1)lighter.entire(true);
+  }
   start(wanted,{loop:!ONCE.has(wanted)});
   // The bridle and the driver's reins (wagon-reins.js); the ridden horse has its own (riding-reins.js).
   if(!mounted)try{reins=createWagonReins({scene,root,nodes:container.transformNodes,like:container.meshes.find(mesh=>mesh.name==='harness'),heightAt});}catch(error){console.warn('[MoonForest 0.4] wagon reins skipped',error);}
@@ -162,7 +169,7 @@ export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounte
    try{await prepareModelShaders({meshes:warmMeshes},{preparation:job,shadows,includeInstanceVariants:false,keepPrograms:true});}catch(error){if(disposed||warmSignal?.aborted)return null;console.warn('[MoonForest 0.4] horse shader warm skipped',error);}
    finally{if(!disposed&&mounted)for(const mesh of fadingMeshes)mesh.isVisible=opacity>0;}
   }
-  if(disposed){reins?.dispose();reins=null;container.dispose();container=null;root?.dispose();root=null;return null;}
+  if(disposed){lighter?.dispose();lighter=null;reins?.dispose();reins=null;container.dispose();container=null;root?.dispose();root=null;return null;}
   observer=scene.onBeforeRenderObservable.add(()=>{
    const dt=Math.min(.1,scene.getEngine().getDeltaTime()/1000);
    if(current&&fade<1){
@@ -256,7 +263,7 @@ export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounte
   dispose(){
    disposed=true;coatPaint=null;loadController?.abort();saddle.length=fadingMeshes.length=fadingCasters.length=0;
    for(const mesh of casters)try{shadows?.removeShadowCaster(mesh,false);}catch{}
-   casters.length=0;reins?.dispose();reins=null;
+   casters.length=0;lighter?.dispose();lighter=null;reins?.dispose();reins=null;
    if(observer){scene.onBeforeRenderObservable.remove(observer);observer=null;}
    for(const group of groups.values())group.stop();groups.clear();current=previous=null;chest=null;leg=nape=null;stirBones.length=blocks.length=0;
    // Meshes, outline shells, clips, loader materials and the toon copies all go with the model.

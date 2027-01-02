@@ -1186,7 +1186,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   if(wagon&&scene&&!scene.isDisposed&&typeof scene.addPendingData==='function'){
    if(wagonMap!==id||wagonScene!==scene)clearWagon();
    wagonMap=id;wagonScene=scene;
-   const options={scene,wagon,signal,shadows:api.world.shadows??null,heightAt:(x,z)=>api.world.terrain?.heightAt?.(x,z)??0};
+   const options={scene,world:api.world,wagon,signal,shadows:api.world.shadows??null,heightAt:(x,z)=>api.world.terrain?.heightAt?.(x,z)??0};
    if(!wagonModel&&part!=='horse'){
     const model=wagonModel=createWagonModel(options);
     void model.ready.then(root=>{if(!root&&wagonModel===model){model.dispose();wagonModel=null;}});
