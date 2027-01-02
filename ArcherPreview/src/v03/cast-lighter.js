@@ -13,7 +13,7 @@ import {VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
 import {followInteriorInk,interiorInkOn} from '../character-interior-ink.js';
 import {isRuntimeOutline} from '../character-outlines.js';
 import {fewerTriangles,lighterMesh} from '../mesh-simplify.js';
-import {fastSwitch} from '../fast-switch.js';
+import {fastOn,fastSwitch} from '../fast-switch.js';
 import {inTurn} from './in-turn.js';
 import {joiningShades} from './one-shade.js';
 import {joiningInks} from './one-ink.js';
@@ -80,8 +80,13 @@ export function lightenCast(world,record,height,{key=null,cull=true,drawn:pictur
   const rim=bodies.some(mesh=>/-face|^(chief|valtan|driver|innkeeper|herbalist|elder|chief-son|rika)-head/.test(mesh.material?.name??''));
   for(const [index,mesh] of bodies.entries()){
    const triangles=mesh.getTotalIndices()/3;if(triangles<CAST_LIGHTER.smallest)continue;
-   const name=key&&`${key}#${index}#${triangles}`;let lists=known.get(name);
-   if(!lists){lists=await fewerTriangles(places.get(mesh),mesh.getVerticesData(VertexBuffer.NormalKind),mesh.getVerticesData(VertexBuffer.UVKind),mesh.getIndices(),[{error:CAST_LIGHTER.paint*metre,painted:true,rim},{error:CAST_LIGHTER.coarse*metre,painted:true,rim},{error:CAST_LIGHTER.shadow*metre}]);if(name)known.set(name,lists);}
+   const weldShadow=fastOn('weldshadow');
+   const name=key&&`${key}#${index}#${triangles}${weldShadow?'#ws':''}`;let lists=known.get(name);
+   if(!lists){
+    const skin=weldShadow&&mesh.skeleton?{joints:mesh.getVerticesData(VertexBuffer.MatricesIndicesKind),weights:mesh.getVerticesData(VertexBuffer.MatricesWeightsKind),extraJoints:mesh.getVerticesData(VertexBuffer.MatricesIndicesExtraKind),extraWeights:mesh.getVerticesData(VertexBuffer.MatricesWeightsExtraKind)}:null;
+    lists=await fewerTriangles(places.get(mesh),mesh.getVerticesData(VertexBuffer.NormalKind),mesh.getVerticesData(VertexBuffer.UVKind),mesh.getIndices(),[{error:CAST_LIGHTER.paint*metre,painted:true,rim},{error:CAST_LIGHTER.coarse*metre,painted:true,rim},{error:CAST_LIGHTER.shadow*metre,weld:weldShadow}],skin);
+    if(name)known.set(name,lists);
+   }
    if(gone||mesh.isDisposed())return;
    const [far,distant,shadow]=lists;
    // A head of its own (Elena, Joachim, Jeffrey, the coachman; the Fallen Saint is one piece with hers) stays whole until it is a few pixels tall: seven metres is where the player stands behind them, and a

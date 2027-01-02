@@ -51,19 +51,19 @@ function kept({skeleton},{positions:places,joints,weights},low,metre,eyes){
 // fine: face and hands, 0: whole, or that share of the error; care: HERO_NET.hull or .shell.
 // after: so many seconds of play (plays(dt)) before anything is read of her; 0: at once, all of it.
 // steady(mesh): the corners of this one may be written anew and still it keeps its shape (a chin that goes down with the mouth, by millimetres, beside a face that is whole). Else a mesh whose corners are written is whole.
-export function createHeroNet({scene,root,meshes,height,key=null,closed=()=>false,eyes=null,fine=asked()==='2'?1/3:0,care=HERO_NET.hull,steady=()=>false,after=0}){
- const engine=scene.getEngine(),sets=[],errors=HERO_NET.errors;let level=0,gone=false,held=null,played=0,turn=null;
+export function createHeroNet({scene,root,meshes,height,key=null,closed=()=>false,eyes=null,fine=asked()==='2'?1/3:0,care=HERO_NET.hull,steady=()=>false,after=0,errors=HERO_NET.errors,pause=HERO_NET.pause}){
+ const engine=scene.getEngine(),sets=[];let level=0,gone=false,held=null,played=0,turn=null;
  // The next small thing: when she has been played long enough, and some pictures after the one before it.
  const next=()=>after>0&&!gone?new Promise(done=>{turn=done;}):null;
- function plays(dt){if(!turn||!(dt>0))return;played+=dt;if(played<after)return;played=after-HERO_NET.pause;const go=turn;turn=null;go();}
+ function plays(dt){if(!turn||!(dt>0))return;played+=dt;if(played<after)return;played=after-pause;const go=turn;turn=null;go();}
  // How many points of the picture a metre of her is; half a metre of her may be nearer than her middle.
  function points(){
   const camera=scene.activeCamera;if(!camera)return Infinity;const a=camera.globalPosition,b=root.getAbsolutePosition(),x=a.x-b.x,y=a.y-b.y-height*.5,z=a.z-b.z;
   return engine.getRenderHeight()/(2*Math.tan(camera.fov*.5)*Math.max(.1,Math.sqrt(x*x+y*y+z*z)-.4));
  }
  function wants(){
-  if(held!==null)return held;if(closed())return 0;const metre=points();let to=0;
-  for(let i=0;i<errors.length;i++)if(metre*errors[i]<HERO_NET.most*(level>i?HERO_NET.back:1))to=i+1;
+  if(held!==null)return held;if(closed())return 0;const metre=points(),curErr=level>0?errors[level-1]:0;let to=0,best=0;
+  for(let i=0;i<errors.length;i++){const e=errors[i];if(e>best&&metre*e<HERO_NET.most*(curErr>=e?HERO_NET.back:1)){best=e;to=i+1;}}
   return to;
  }
  // Every mesh that wears one of these shapes, also one that came to it since the last picture (another sword and back, the glow round her). Somebody else in her shape (a skeleton
@@ -99,7 +99,7 @@ export function createHeroNet({scene,root,meshes,height,key=null,closed=()=>fals
   for(const mesh of meshes){if(!usable(mesh)||mesh.getTotalIndices()/3<HERO_NET.smallest)continue;const first=shapes.get(mesh.geometry);if(!first||isInk(first)&&!isInk(mesh))shapes.set(mesh.geometry,mesh);}
   const jobs=[];for(const [geometry,mesh] of shapes){
    // A hull of the model is ink and nothing else; the ink over a skin (character-outlines.js) is drawn from the skin's own corners, under lists of its own.
-   const hull=geometry.meshes.every(isInk),shell=!hull&&geometry.meshes.some(isRuntimeOutline),name=key&&[key,jobs.length,mesh.getTotalIndices(),hull,shell,fine,...Object.values(care)].join('#');jobs.push({geometry,mesh,hull,shell,name,lists:known.get(name)});
+   const hull=geometry.meshes.every(isInk),shell=!hull&&geometry.meshes.some(isRuntimeOutline),name=key&&[key,jobs.length,mesh.getTotalIndices(),hull,shell,fine,errors.join(','),...Object.values(care)].join('#');jobs.push({geometry,mesh,hull,shell,name,lists:known.get(name)});
   }
   const use=({geometry,mesh,hull,shell,lists})=>{if(!geometry.isDisposed()&&geometry.meshes.length)join(geometry,mesh,hull?null:lists.slice(0,errors.length),hull||shell?lists.slice(-errors.length):null);};
   if(jobs.every(job=>job.lists)){jobs.forEach(use);return;}

@@ -81,7 +81,7 @@ export function readerOf(vertices){
  * The corners the triangles of these parts use, each once, and the triangles over them. parts: [{mesh, indices}]; carried: every corner says whose it is.
  * It rests after every SLICE corners (yield), for those who do it between two pictures. The answer is null if one of them needs more bones a corner than it says, or has gone.
  */
-const SLICE=500;
+const SLICE=300;
 export function* packing(parts,carried=false){
  const layout=[],kinds=carried?CARRIED:KINDS,bones=carried?4:Math.max(...parts.map(({mesh})=>mesh.numBoneInfluencers));let stride=0;
  for(const kind of kinds){
