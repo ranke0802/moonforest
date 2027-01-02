@@ -17,6 +17,7 @@ import {fastSwitch} from '../../fast-switch.js';
 export const AGE=Object.freeze({most:12,least:2,sun:.012,way:.25});   // of the small picture of the rays: frames it may live, frames it has to; how far the sun may move in the picture, how far the eye in metres
 const HANDS=['share','pixel','turn','going','hero','rays','slip'];
 let straightFix=fastSwitch('straightfix',value=>{straightFix=value;});
+let rayWay=fastSwitch('rayway',value=>{rayWay=value;});
 export function createStraight({scene,engine,camera,options,done,n0,samples=4,own=false,curve}){
  const gl=engine._gl,DEEP=[gl?.DEPTH??0x1801,gl?.STENCIL??0x1802],quads=new EffectRenderer(engine),make=(name,text,uniforms,samplers=[])=>new EffectWrapper({engine,name,vertexShader:QUAD,fragmentShader:text,uniformNames:uniforms,samplerNames:['textureSampler',...samplers]});
  const letDeep=()=>{if(straightFix&&typeof gl?.invalidateFramebuffer==='function')gl.invalidateFramebuffer(gl.FRAMEBUFFER,DEEP);};
@@ -36,7 +37,8 @@ export function createStraight({scene,engine,camera,options,done,n0,samples=4,ow
  function ask(){
   due=false;if(!(n0.share[1]>0)){was.good=false;return;}
   const s=n0.sunAt,e=camera.globalPosition,dx=s[0]-was.x,dy=s[1]-was.y;slip[0]=dx;slip[1]=dy;was.age++;
-  due=!was.good||was.age>=AGE.least&&(was.age>=AGE.most||dx*dx+dy*dy>AGE.sun*AGE.sun||Math.abs(e.x-was.ex)+Math.abs(e.y-was.ey)+Math.abs(e.z-was.ez)>AGE.way);
+  const wayLimit=rayWay?1.8:AGE.way;
+  due=!was.good||was.age>=AGE.least&&(was.age>=AGE.most||dx*dx+dy*dy>AGE.sun*AGE.sun||Math.abs(e.x-was.ex)+Math.abs(e.y-was.ey)+Math.abs(e.z-was.ez)>wayLimit);
  }
  function shine(source){
   if(!rays.isReady())return;const s=n0.sunAt,e=camera.globalPosition;small=fit(small,Math.max(1,engine.getRenderWidth()/6|0),Math.max(1,engine.getRenderHeight()/6|0),Constants.TEXTUREFORMAT_RGBA);
