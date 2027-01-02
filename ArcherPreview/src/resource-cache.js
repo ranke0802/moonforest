@@ -57,7 +57,7 @@ export function initializeResourceCache({waitForController = true} = {}) {
       return true;
     } catch { return false; }
   })();
-  if (!waitForController) return registered.then(ok => ok && Boolean(navigator.serviceWorker?.controller));
+  if (!waitForController) return Promise.resolve(Boolean(globalThis.navigator?.serviceWorker?.controller));
   return initialized ||= (async () => {
     const ok = await registered;
     if (!ok) return false;

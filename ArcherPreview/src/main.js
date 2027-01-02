@@ -233,7 +233,7 @@ async function fetchLater(path){
   laterLine??=new ResourceDownloads((await readMapManifest(new URL('resource-index.json',base))).files,base,{adaptiveCacheKeys:true,verifiedTtlMs:seenFor({gameplayV03:true,edition:versionRoute.edition})});
   await laterLine.prepare([path]);
 }
-function noteFirstFiles(){if(firstFilesIn)return;firstFilesIn=true;audio.holdEffects(false);delete document.documentElement.dataset.laterArt;}
+function noteFirstFiles(){if(firstFilesIn)return;firstFilesIn=true;if(!(versionRoute.edition==='moonforest-0.4'&&fastOn('load')&&world?.firstPicture))audio.holdEffects(false);delete document.documentElement.dataset.laterArt;}
 // What stands behind the lens at the title (first-picture.js; ?fast-behind=0): its files come as soon as nothing else on the line is waited for, it is built when the menu stands. Not for a visit that goes straight into play or shows a map for a look.
 const titleAhead=()=>{
   if(versionRoute.edition!=='moonforest-0.4'||!fastOn('behind')||character!=='warrior-plains'||uiTestEnabled||cinematicAuthoringPreview||cavePreviewOpts.enabled)return false;
@@ -1442,6 +1442,7 @@ async function loadCharacter() {
       world.preloadAuthoredMap?.();
       await loadVillage(world,modelBytes||files?{...(modelBytes?{onInitialModelReady:modelReady}:{}),...(files?{files}:{})}:undefined);loadMark('load:map-ready');card(()=>loadingView.stage('world',.2,.4,loadingGeneration));
       await world.loadAuthoredMap?.();loadMark('load:authored-map');
+      if(world.firstPicture&&world.authoredPlacements?.flushDeferred)void menuStands().then(()=>world.authoredPlacements?.flushDeferred?.());
       // 0.4: the new land is made from here on, while the figure is still loading; the first picture waits for it below (v03/look).
       world.look?.arrive();
       world.destruction?.enter({after:world.firstPicture?menuStands():null});loadMark('load:world-entered');
@@ -1593,7 +1594,7 @@ async function loadCharacter() {
     // without a new body her old skin's pictures, without a sheath of hers the paint of the game's own; her cape, and the sword and shield of the record: nobody sees her put them on
     townServices?.putOn?.();
     const finish=()=>Promise.all([world.newRika?.rika?.cloak?.hung,equipment?.whole?.(),bare&&!world.newRika?oldSkin.clothe({scene:world.scene,container:body,source:bare}):null,bare&&!world.newRika?.rika?.sheath?warriorScabbard?.paint?.():null]);
-    const paintHer=own=>{const generation=world.toolGeneration;return prepareModelShaders(world.newRika?{meshes:world.newRika.drawn}:body,{...own,preparation:createBossPreparation({label:'player',scene:world.scene,isCurrent:()=>container===body&&world.toolGeneration===generation&&!world.scene.isDisposed}),shadows:world.shadows});};
+    const paintHer=own=>{const generation=world.toolGeneration;return prepareModelShaders(world.newRika?{meshes:world.newRika.drawn}:body,{...own,includeInstanceVariants:!(versionRoute.edition==='moonforest-0.4'&&fastOn('load')),preparation:createBossPreparation({label:'player',scene:world.scene,isCurrent:()=>container===body&&world.toolGeneration===generation&&!world.scene.isDisposed}),shadows:world.shadows});};
     // Others are seen first (boot.js heroAway): she is put on when somebody needs her (v03/rika-new/later.js; boot.js needHero, boot-attract.js). A trip to another map keeps her as she is: only the land changes.
     if(wears&&world.v03?.heroAway===true)world.dressHero=dressLater({world,body,isCurrent:()=>container===body&&!world.scene.isDisposed,wear,finish,paint:()=>paintHer()});
     else{if(wears)await wear();await Promise.race([finish(),new Promise(resolve=>setTimeout(resolve,8000))]);}
@@ -1671,7 +1672,7 @@ async function loadCharacter() {
     heroShade?.dispose();heroShade=null;heroNet?.dispose(true);heroNet=null;if (container) container.dispose(); container = null;
     bodyAhead?.then(late=>late?.dispose(),()=>{}); // read in for a load that has failed since
     updateButtons();
-  } finally { world.firstPicture=false;noteFirstFiles();releaseLoadCover?.();if(preparationCovered())programQueueFor(engine)?.flush();loadingAsset = false; $('#character-select').disabled = false;if(ready){world.storyboardEvents?.emit('map-enter',{mapId:world.mapId});if(!world.storyboardOpening&&!world.storyboardGameStarted){world.storyboardGameStarted=true;world.storyboardEvents?.emit('game-start',{mapId:world.mapId});}mapTransition?.recover();reconcilePlayback();world.developmentCinema?.notifyReady();world.developmentEditor?.notifyReady?.();world.authoringNavigation?.notifyReady();} }
+  } finally { world.firstPicture=false;noteFirstFiles();if(!ready||!versionRoute.edition)audio.holdEffects(false);releaseLoadCover?.();if(preparationCovered())programQueueFor(engine)?.flush();loadingAsset = false; $('#character-select').disabled = false;if(ready){world.storyboardEvents?.emit('map-enter',{mapId:world.mapId});if(!world.storyboardOpening&&!world.storyboardGameStarted){world.storyboardGameStarted=true;world.storyboardEvents?.emit('game-start',{mapId:world.mapId});}mapTransition?.recover();reconcilePlayback();world.developmentCinema?.notifyReady();world.developmentEditor?.notifyReady?.();world.authoringNavigation?.notifyReady();} }
 }
 
 async function retryLoading(){
@@ -2342,7 +2343,7 @@ try {
   loadMark('start:asked');await startupLayouts;loadMark('start:layouts');
   // While the script makes the world (about a second on the phone) the graphics process would have nothing to do: of the programs known from the last
   // time as many as fit are handed over first. The list is a small file of the device's own store; a tenth of a second is all it is waited for.
-  if(programsBegun){let late;await Promise.race([programsBegun,new Promise(go=>{late=setTimeout(go,PRIME_WAIT_MS);})]);clearTimeout(late);programQueueFor(engine)?.prime(PRIME_MS);loadMark('start:programs');}
+  if(programsBegun){let late;await Promise.race([programsBegun,new Promise(go=>{late=setTimeout(go,PRIME_WAIT_MS);})]);clearTimeout(late);const pq=programQueueFor(engine);if(pq){const fenceLoad=fastOn('load')&&pq.stats.mode==='fence';pq.prime(fenceLoad?200:PRIME_MS,fenceLoad?5:24);}loadMark('start:programs');}
   world = createWorld(engine,{village:isVillage(),forest:isForest(),cave:isCave(),plains:isPlains(),warrior:isWarrior(),touchDevice,lowShadow:!!versionRoute.edition&&isConstrainedDesktopGpu(gpuTier,touchDevice),gameplayV03:!!versionRoute.edition,deferNavigationWarm:!!versionRoute.edition&&isVillage()});
   if(versionRoute.edition&&isVillage())world.pendingNavigationWarm=world.warmNavigation?.().catch(()=>null);
   loadMark('start:world');programQueueFor(engine)?.watch(world.scene);
@@ -3372,7 +3373,7 @@ try {
         else{world.loadProbe?.stop();world.loadProbe=null;loadPhaseProbe?.stop('left');loadPhaseProbe=null;}
       },
       // The menu stands, or play has begun: what was needed until here is the list of the start, the rest is this map's.
-      startEnded:()=>{tellMenu?.();laterFiles?.open();buildBehind();if(programs?.stats.place?.startsWith('start'))programs.menu();if(!restAsked){restAsked=true;void restOfWays();void askRestOfMap();}if(programs?.stats.place?.startsWith('start'))setTimeout(()=>{if(!programs.stats.place?.startsWith('start'))return;void programs.settle();void programs.begin('map:'+world.mapId);},3000);},
+      startEnded:()=>{audio.holdEffects(false);tellMenu?.();laterFiles?.open();buildBehind();if(programs?.stats.place?.startsWith('start'))programs.menu();if(!restAsked){restAsked=true;void restOfWays();void askRestOfMap();}if(programs?.stats.place?.startsWith('start'))setTimeout(()=>{if(!programs.stats.place?.startsWith('start'))return;void programs.settle();void programs.begin('map:'+world.mapId);},3000);},
       loadTraceContext:()=>({...programReport(),titleProbe:world.loadProbe?.report()??null,loadProbe:loadPhaseProbe?.report()??null,scenery:sceneryLoadStats(),load:loadDiagnostics.snapshot(),downloads:recentResourceDownloadStats(),ahead:{...aheadStats},manifestReads:{...manifestReadStats},graphics:engine?readRendererInfo(engine):null,gpuTier,
         webgl:engine?.webGLVersion??null,parallelShaderCompile:!!engine?.getCaps?.().parallelShaderCompile,antialias:engine?.getCreationOptions?.().antialias??null,
         playerTextures:playerTextureSelection,renderResolution:renderResolution(),longTasks:longTaskLog?.snapshot()??null,preparedShaders:engine?inspectPreparedEffects(engine):null,

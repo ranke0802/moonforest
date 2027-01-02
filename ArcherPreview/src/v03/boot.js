@@ -844,6 +844,8 @@ export function setupV03(api){
   stage2.sync();let covered=true;const area=gameState().mapId,here=resume&&!state.arriving,place=here?[story.arrive?.(area),api.world?.chapterResidents?.enter?.(area),warmFoes(area,()=>covered)].filter(Boolean):[],release=place.length?coverPreparation():null;
   try{
    if(party.on&&!state.arriving)await Promise.race([party.prepare(),wait(20000)]);
+   // Flush any non-colliding authored props deferred behind the title screen (e.g. story wagon) before play/cutscene begins.
+   if(api.world?.authoredPlacements?.flushDeferred)await Promise.race([api.world.authoredPlacements.flushDeferred(),wait(PLACE_WAIT)]);
    // She, or whoever else is played: not before they can be seen. (A trip to the record's own map keeps her as she is, so she is dressed before it.)
    if(!party.on)await needHero(true);
    // (the record's own sword and shield were put on with the screen above: neither is seen to come)

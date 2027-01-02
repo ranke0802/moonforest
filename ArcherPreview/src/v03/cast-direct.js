@@ -24,7 +24,7 @@ import {createCinematicPoseSampler} from '../cinematic-pose-sampler.js';
 import {initializeVillageMeshopt} from '../village-meshopt.js';
 import {initializeVillageKtx2} from '../village-ktx2.js';
 import {mapLoadAbortError} from '../map-load-lifetime.js';
-import {PREFETCH_TTL_MS,prefetchedCast} from './cast-buffers.js';
+import {PREFETCH_TTL_MS,fetchCastBytes,prefetchedCast} from './cast-buffers.js';
 export {takeCastBuffer} from './cast-buffers.js';
 import {loadOwnedModel} from './owned-model.js';
 import {FALLEN_ELENA,newFallen} from './fallen-elena.js';
@@ -118,7 +118,7 @@ export function fetchCast(ids,{get=globalThis.fetch}={}){
    if(key&&!prefetchedCast.has(key)){
     try{
      const entry={promise:null,timer:null};
-     entry.promise=Promise.resolve(get(bodyUrl,{priority:'low'})).then(response=>response?.ok?response.arrayBuffer():null).catch(()=>null).then(buf=>{if(!buf&&prefetchedCast.get(key)===entry){prefetchedCast.delete(key);if(entry.timer)clearTimeout(entry.timer);}return buf;});
+     entry.promise=Promise.resolve(fetchCastBytes(bodyUrl,{get,priority:'low'})).catch(()=>null).then(buf=>{if(!buf&&prefetchedCast.get(key)===entry){prefetchedCast.delete(key);if(entry.timer)clearTimeout(entry.timer);}return buf;});
      entry.timer=setTimeout(()=>{if(prefetchedCast.get(key)===entry)prefetchedCast.delete(key);},PREFETCH_TTL_MS);
      entry.timer.unref?.();
      prefetchedCast.set(key,entry);

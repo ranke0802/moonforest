@@ -54,14 +54,41 @@ export function measureSkirt(model,name='cloth_sk'){
  const mesh=skinned(model)[0],skeleton=mesh?.skeleton;if(!skeleton)return null;const {unit}=bound(model),at=new Map(),S=new Vector3(),Q=new Quaternion();
  for(const bone of skeleton.bones){const p=new Vector3();Matrix.Invert(bone.getAbsoluteInverseBindMatrix()).decompose(S,Q,p);at.set(bone.name.replace(/^.*mixamorig:/,''),p.scale(unit));}
  const hips=at.get('Hips');if(!hips||!at.has(name+'0A')||!at.has(name+'7B'))return null;
- // the drawn skin, corner by corner, with the joint that holds it most
- const rows=[];bound(model,(m,u)=>{const p=m.getVerticesData('position'),j=m.getVerticesData('matricesIndices'),w=m.getVerticesData('matricesWeights'),b=m.skeleton.bones;for(let i=0;i<p.length/3;i++){let best=0,k0=0;for(let k=0;k<4;k++)if(w[i*4+k]>best){best=w[i*4+k];k0=j[i*4+k];}rows.push([b[k0].name.replace(/^.*mixamorig:/,''),p[i*3]*u,p[i*3+1]*u,p[i*3+2]*u]);}});
+ // the drawn skin, corner by corner, with the joint that holds it most (grouped by bone name without per-vertex array/Vector3 allocations)
+ const byBone=new Map();
+ bound(model,(m,u)=>{
+  const p=m.getVerticesData('position'),j=m.getVerticesData('matricesIndices'),w=m.getVerticesData('matricesWeights'),b=m.skeleton.bones;
+  const bNames=b.map(bone=>bone.name.replace(/^.*mixamorig:/,''));
+  for(let i=0,n=p.length/3;i<n;i++){
+   let best=0,k0=0;const wi=i*4;
+   for(let k=0;k<4;k++)if(w[wi+k]>best){best=w[wi+k];k0=j[wi+k];}
+   const bn=bNames[k0];let arr=byBone.get(bn);if(!arr){arr=[];byBone.set(bn,arr);}
+   arr.push(p[i*3]*u,p[i*3+1]*u,p[i*3+2]*u);
+  }
+ });
  const N=8,A=[...Array(N)].map((_,i)=>at.get(name+i+'A')),B=[...Array(N)].map((_,i)=>at.get(name+i+'B')),mean=(list,k)=>list.reduce((s,p)=>s+p[k],0)/N,mx=mean(A,'x'),mz=mean(A,'z'),out=p=>Math.hypot(p.x-mx,p.z-mz);
  const lows=[],hem=[];
- for(let i=0;i<N;i++){const own=rows.filter(r=>r[0]===name+i+'B');if(!own.length){hem.push(out(B[i])+.03);continue;}let y=Infinity;for(const r of own)y=Math.min(y,r[2]);lows.push(y);const f=i*2*Math.PI/N,edge=own.filter(r=>r[2]<y+.03).map(r=>(r[1]-mx)*Math.sin(f)+(r[3]-mz)*Math.cos(f));hem.push(edge.reduce((s,v)=>s+v,0)/edge.length);}
+ for(let i=0;i<N;i++){
+  const own=byBone.get(name+i+'B');if(!own?.length){hem.push(out(B[i])+.03);continue;}
+  let y=Infinity;for(let k=1;k<own.length;k+=3)if(own[k]<y)y=own[k];
+  lows.push(y);const f=i*2*Math.PI/N,sf=Math.sin(f),cf=Math.cos(f);
+  let sum=0,cnt=0;for(let k=0;k<own.length;k+=3)if(own[k+1]<y+.03){sum+=(own[k]-mx)*sf+(own[k+2]-mz)*cf;cnt++;}
+  hem.push(sum/cnt);
+ }
  const y2=lows.length?lows.reduce((s,v)=>s+v,0)/lows.length:mean(B,'y')-.12;
  // a leg's thickness at a share of the way from one joint to the next: what nine of ten corners there have, and a finger's breadth of air
- const thick=(from,to,share,bone,air)=>{const list=[];for(const s of ['Left','Right']){const p=at.get(s+from),q=at.get(s+to);if(!p||!q)continue;const d=q.subtract(p),l2=d.lengthSquared();for(const r of rows){if(r[0]!==s+bone)continue;const v=new Vector3(r[1],r[2],r[3]).subtractInPlace(p),t=Vector3.Dot(v,d)/l2;if(Math.abs(t-share)<.06)list.push(v.subtractInPlace(d.scale(t)).length());}}list.sort((a,b)=>a-b);return (list[Math.floor(list.length*.9)]??.075)+air;};
+ const thick=(from,to,share,bone,air)=>{
+  const list=[];
+  for(const s of ['Left','Right']){
+   const p=at.get(s+from),q=at.get(s+to),arr=byBone.get(s+bone);if(!p||!q||!arr)continue;
+   const dx=q.x-p.x,dy=q.y-p.y,dz=q.z-p.z,l2=dx*dx+dy*dy+dz*dz;
+   for(let k=0;k<arr.length;k+=3){
+    const vx=arr[k]-p.x,vy=arr[k+1]-p.y,vz=arr[k+2]-p.z,t=(vx*dx+vy*dy+vz*dz)/l2;
+    if(Math.abs(t-share)<.06){const rx=vx-dx*t,ry=vy-dy*t,rz=vz-dz*t;list.push(Math.hypot(rx,ry,rz));}
+   }
+  }
+  list.sort((a,b)=>a-b);return (list[Math.floor(list.length*.9)]??.075)+air;
+ };
  const thigh=[.15,.28,.42,.56,.72,.88].map(t=>[t,thick('UpLeg','Leg',t,'UpLeg',.008)]),shin=[[.02,thick('Leg','Foot',.05,'Leg',.008)]];
  return Object.freeze({...TASSET,name,bumps:Object.freeze([]),heights:Object.freeze([mean(A,'y'),mean(B,'y'),y2]),middle:Object.freeze([mx-hips.x,mz-hips.z]),hips:hips.y,at:A.map(out),knee:B.map(out),hem,thigh,shin,boot:Object.freeze([]),sole:Object.freeze([]),
   // cloth of pleats: lighter than leather, it gives sooner and falls back softer
@@ -71,8 +98,23 @@ export function measureSkirt(model,name='cloth_sk'){
 // Corners that the legs hold, as they are bound: where, whose, how far down the thigh (t), which way round it.
 function legCorners(model){
  const mesh=skinned(model)[0],{unit}=bound(model),at=new Map(),S=new Vector3(),Q=new Quaternion();for(const b of mesh.skeleton.bones){const p=new Vector3();Matrix.Invert(b.getAbsoluteInverseBindMatrix()).decompose(S,Q,p);at.set(b.name.replace(/^.*mixamorig:/,''),p.scale(unit));}
+ const sides=['Left','Right'].map(s=>{const a=at.get(s+'UpLeg'),b=at.get(s+'Leg');if(!a||!b)return null;const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;return {s,ax:a.x,ay:a.y,az:a.z,dx,dy,dz,invL2:1/(dx*dx+dy*dy+dz*dz)};}).filter(Boolean);
  const out=[];bound(model,(m,u)=>{const p=m.getVerticesData('position'),j=m.getVerticesData('matricesIndices'),w=m.getVerticesData('matricesWeights'),names=m.skeleton.bones.map(b=>b.name.replace(/^.*mixamorig:/,''));
-  for(let i=0;i<p.length/3;i++)for(const s of ['Left','Right']){let h=0;for(let k=0;k<4;k++)if(names[j[i*4+k]]===s+'UpLeg')h+=w[i*4+k];if(h<.5)continue;const a=at.get(s+'UpLeg'),b=at.get(s+'Leg'),d=b.subtract(a),x=p[i*3]*u,y=p[i*3+1]*u,z=p[i*3+2]*u,v=new Vector3(x,y,z).subtractInPlace(a),t=Vector3.Dot(v,d)/d.lengthSquared();if(t>.95)continue;v.subtractInPlace(d.scale(t));out.push({x,y,z,leg:s,t,round:Math.atan2(v.x,v.z),far:v.length()});}});
+  const sideIdx=names.map(n=>n==='LeftUpLeg'?0:n==='RightUpLeg'?1:-1);
+  for(let i=0,n=p.length/3;i<n;i++){
+   let h0=0,h1=0;const wi=i*4;
+   for(let k=0;k<4;k++){const si=sideIdx[j[wi+k]];if(si===0)h0+=w[wi+k];else if(si===1)h1+=w[wi+k];}
+   if(h0<.5&&h1<.5)continue;
+   const x=p[i*3]*u,y=p[i*3+1]*u,z=p[i*3+2]*u;
+   for(let si=0;si<sides.length;si++){
+    if((si===0?h0:h1)<.5)continue;
+    const S_=sides[si],vx=x-S_.ax,vy=y-S_.ay,vz=z-S_.az,t=(vx*S_.dx+vy*S_.dy+vz*S_.dz)*S_.invL2;
+    if(t>.95)continue;
+    const rx=vx-S_.dx*t,ry=vy-S_.dy*t,rz=vz-S_.dz*t;
+    out.push({x,y,z,leg:S_.s,t,round:Math.atan2(rx,rz),far:Math.hypot(rx,ry,rz)});
+   }
+  }
+ });
  return {corners:out,unit};
 }
 export async function addElena(world){
