@@ -2,6 +2,8 @@
 // Owns alpha-wolf soft fade-in, orbit camera crown avoidance, and attract AI pilot loop.
 import {TITLE_TURN, crownBoxes, clearView} from './title-camera.js';
 import {STORY_WAGONS} from './wagon-model.js';
+import {coverPreparation} from '../boss-preparation.js';
+import {fastOn} from '../fast-switch.js';
 
 // Free of the jaws at the title: the wolf is thrown back (metres a second, which fall off: about a sixth of it in metres) and he gets up. longest:
 // seconds he is ever held there.
@@ -155,6 +157,7 @@ export function createTitleAttractController({
   state.summoning = true;
   if (behindVeil) state.stagingTitle = true;
   else if (party && pair()) drawCurtain();
+  const releaseVeilCover = behindVeil && fastOn('earlytitle') ? coverPreparation() : null;
   putWagonsAway();
   try {
    input.setSuspended(true);
@@ -212,7 +215,7 @@ export function createTitleAttractController({
     state.pair = two; showHero(true); state.attract = true;
    }
   } catch (error) { console.warn('[MoonForest 0.4] title battle unavailable', error); }
-  finally { state.summoning = false; if (!behindVeil && !state.pair) openCurtain(); }
+  finally { releaseVeilCover?.(); state.summoning = false; if (!behindVeil && !state.pair) openCurtain(); }
  }
 
  function shoveOff(player, foe) {
