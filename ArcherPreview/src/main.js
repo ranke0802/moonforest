@@ -370,7 +370,7 @@ const drawable=mesh=>mesh.isVisible&&mesh.getTotalVertices()>0&&mesh.isEnabled()
 // Check mesh, submesh materials, shadows and LODs with the exact hardware-instancing flag.
 // Babylon 9.31's Mesh.prototype.isReady calls lod.mesh.isReady(hardwareInstancedRendering) (dropping the 2nd arg forceInstanceSupport),
 // which compiles non-instanced shaders onto instanced LODs and swaps live drawn effects during loading and post-reveal askRestOfMap().
-function drawnReady(mesh,forceInstances=null){
+function drawnReady(mesh,forceInstances=null,seen=null){
  if(!mesh.isReady(false))return false;
  const source=mesh._masterMesh??mesh,sc=source.getScene?.();if(!sc||source.isDisposed?.())return true;
  const subs=source.subMeshes;if(!subs?.length)return true;
@@ -402,8 +402,13 @@ function drawnReady(mesh,forceInstances=null){
    }
   }
   if(camPass!==undefined)eng.currentRenderPassId=camPass;
-  for(const lod of source._internalMeshDataInfo?._LODLevels??[]){
-   if(lod?.mesh&&!alreadyDrawn(lod.mesh)&&!drawnReady(lod.mesh,useInst||meshUsesInstances(lod.mesh,lod.mesh.subMeshes?.[0])))return false;
+  const lods=source._internalMeshDataInfo?._LODLevels;
+  if(lods?.length){
+   const nextSeen=seen??new Set();nextSeen.add(source);
+   for(const lod of lods){
+    const lm=lod?.mesh;
+    if(lm&&lm!==source&&!nextSeen.has(lm)&&!alreadyDrawn(lm)&&!drawnReady(lm,useInst||meshUsesInstances(lm,lm.subMeshes?.[0]),nextSeen))return false;
+   }
   }
   return true;
  }finally{eng.currentRenderPassId=savedPass;}

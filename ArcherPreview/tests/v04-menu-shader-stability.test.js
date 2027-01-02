@@ -53,7 +53,8 @@ test('main.js suppresses player white flash on titleFight and drawnReady/askRest
   const main = src('main.js');
   assert.match(main, /if\s*\(\s*world\.v03\?\.titleFight\s*\)\s*\{\s*boss\.playerReaction\.flashRemaining\s*=\s*0;[^}]*applyHitFlash\(container\.meshes,\s*0\)/);
   assert.match(main, /alreadyDrawn\s*=\s*mesh\s*=>/);
-  assert.match(main, /function\s+drawnReady\(mesh,\s*forceInstances\s*=\s*null\)/);
+  assert.match(main, /function\s+drawnReady\(mesh,\s*forceInstances\s*=\s*null,\s*seen\s*=\s*null\)/);
+  assert.match(main, /nextSeen\.has\(lm\)/);
   assert.match(main, /instancedLods\.has\(mesh\)\s*\?\s*true\s*:\s*null/);
   assert.match(main, /drawable\(mesh\)\s*&&\s*!alreadyDrawn\(mesh\)\s*&&\s*!drawnReady\(mesh,/);
 });
