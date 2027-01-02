@@ -121,33 +121,51 @@ const ease=value=>value*value*(3-2*value);
 // headfront marker; applied after each idle sample, so nothing accumulates.
 function createGaze(asset){
  const find=name=>asset.transformNodes.find(node=>node.name===name||node.name.endsWith(' '+name)||node.name.endsWith('.'+name));
- const neck=find('mixamorig:Neck'),head=find('mixamorig:Head'),front=find('headfront');
+ const spine1=find('mixamorig:Spine1'),spine2=find('mixamorig:Spine2'),neck=find('mixamorig:Neck'),head=find('mixamorig:Head'),front=find('headfront');
  if(!neck||!head||!front)return null;
  const origin=new Vector3(),forward=new Vector3(),right=new Vector3(),delta=new Quaternion(),desired=new Quaternion(),parent=new Quaternion();
  // The sampler has just built every matrix of the body, parents first; what is turned after it is marked. So a plain
- // computeWorldMatrix() is right here and builds only what hangs from the neck (pose-matrices.js createJointLine): forced, each call
+ // computeWorldMatrix() is right here and builds only what hangs from the turned joint (pose-matrices.js createJointLine): forced, each call
  // built the whole way up to the root again, a fifth of what the villagers cost a frame (2026-12-24).
- const below=neck.getDescendants(false);
+ const belowNeck=neck.getDescendants(false),belowSpine=(spine1??spine2??neck).getDescendants(false);
  const direction=()=>{head.computeWorldMatrix();front.computeWorldMatrix();origin.copyFrom(head.getAbsolutePosition());forward.copyFrom(front.getAbsolutePosition()).subtractInPlace(origin);return forward.lengthSquared()>1e-10;};
  const rotate=(node,axis,radians)=>{
-  if(Math.abs(radians)<1e-6||!node.rotationQuaternion||!node.parent)return;
+  if(Math.abs(radians)<1e-6||!node?.rotationQuaternion||!node.parent)return;
   node.computeWorldMatrix();Quaternion.RotationAxisToRef(axis,radians,delta);delta.multiplyToRef(node.absoluteRotationQuaternion,desired);
   node.parent.computeWorldMatrix();parent.copyFrom(node.parent.absoluteRotationQuaternion).conjugateInPlace();parent.multiplyToRef(desired,node.rotationQuaternion);node.rotationQuaternion.normalize();
   node.markAsDirty();
  };
- const aim=(node,target,weight,yawLimit,pitchLimit)=>{
+ const aim=(node,target,weight,yawLimit,pitchLimit,downLimit=pitchLimit)=>{
   if(!direction())return;
   const yaw=Math.atan2(forward.x,forward.z),want=Math.atan2(target.x-origin.x,target.z-origin.z);
   rotate(node,UP,clamp(wrap(want-yaw),yawLimit)*weight);
   if(!direction())return;
   const now=Math.atan2(forward.x,forward.z);right.set(Math.cos(now),0,-Math.sin(now));
   const pitch=Math.atan2(forward.y,Math.hypot(forward.x,forward.z)),wantPitch=Math.atan2(target.y-origin.y,Math.hypot(target.x-origin.x,target.z-origin.z));
-  rotate(node,right,-clamp(wantPitch-pitch,pitchLimit)*weight);
+  const dp=wantPitch-pitch;
+  rotate(node,right,-Math.max(-downLimit,Math.min(pitchLimit,dp))*weight);
  };
- // The turn sits mostly on the neck: on these rigs the chin is skinned to the
- // neck, so a head-only turn pulled the jaw long (user, 2026-11-19). The body
- // turns for anything wider (see tick), so the limits stay small.
- return {apply(target,weight){if(weight<=0)return;aim(neck,target,weight*.85,.42,.14);aim(head,target,weight*.25,.12,.08);for(let i=0;i<below.length;i++)below[i].computeWorldMatrix?.();}};
+ // Horizontal yaw stays mostly on the neck (chin skinning), while downward pitch is shared across Spine1/Spine2, a strictly capped neck (<=0.08 rad), and head.
+ return {apply(target,weight){
+  if(weight<=0)return;
+  let leanedSpine=false;
+  if((spine1||spine2)&&direction()){
+   const now=Math.atan2(forward.x,forward.z);
+   const pitch=Math.atan2(forward.y,Math.hypot(forward.x,forward.z)),wantPitch=Math.atan2(target.y-origin.y,Math.hypot(target.x-origin.x,target.z-origin.z));
+   const down=pitch-wantPitch;
+   if(down>.04){
+    right.set(Math.cos(now),0,-Math.sin(now));
+    const s1=spine1?Math.min(down*.22,.16)*weight:0,s2=spine2?Math.min(down*.24,.18)*weight:0;
+    if(s1){rotate(spine1,right,s1);spine2?.markAsDirty();leanedSpine=true;}
+    if(s2){rotate(spine2,right,s2);leanedSpine=true;}
+    if(leanedSpine){neck.markAsDirty();head.markAsDirty();}
+   }
+  }
+  aim(neck,target,weight*.85,.42,.12,.08);
+  aim(head,target,weight*.45,.12,.08,.16);
+  const below=leanedSpine?belowSpine:belowNeck;
+  for(let i=0;i<below.length;i++)below[i].computeWorldMatrix?.();
+ }};
 }
 
 // The head stays on the shoulders (2026-12-22, user: "제나 목 왜저래 무섭다"). Measured on her model: Listening_Gesture
