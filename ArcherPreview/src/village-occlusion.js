@@ -10,6 +10,13 @@ import {fastSwitch} from './fast-switch.js';
 // before, two boxes were drawn and all groups looked at in every single picture. 2026-12-30. Off: ?fast-askless=0.
 const ASK_MS=300,ASK_SEEN_MS=1500;
 let askLess=typeof fastSwitch==='function'?fastSwitch('askless',value=>{askLess=value;}):true;
+// On iOS WebKit Metal, WebGL2 hardware occlusion queries stall command-buffer submission (22-134 ms hitches in Village).
+// Off: ?fast-iosocc=0.
+let iosOccSkip=typeof fastSwitch==='function'?fastSwitch('iosocc',value=>{iosOccSkip=value;}):true;
+export function isIosWebKit(nav=globalThis.navigator){
+  const ua=nav?.userAgent??'';
+  return /iPhone|iPad|iPod/i.test(ua)||(/Macintosh/i.test(ua)&&(nav?.maxTouchPoints??0)>1);
+}
 export function stableOcclusion(hiddenSamples,visibleResult){return visibleResult?0:hiddenSamples+1;}
 // afterRender's group test, a module function rather than a closure per frame.
 const queryCandidate=r=>r.cellActive!==false&&r.fogVisible!==false;
@@ -57,6 +64,7 @@ export class VillageOcclusion {
     this.view=null;this.epoch=0;this.stableFrames=0;this.cursor=0;this.disabled=false;this.contextLost=false;this.sharpenSuspended=false;this.near=new Plane(0,0,0,0);this.quietUntil=0;this.quietEpoch=-1;
     stats.occludedProps=0;stats.occlusionQueries=0;
     if(!this.engine.getCaps().supportOcclusionQuery)return;
+    if(world.gameplayV03&&iosOccSkip&&isIosWebKit())return;
     if(world.gameplayV03)installQueryIndexRecovery(world.scene,this.engine);
     const cells=new Map();
     for(const r of records){

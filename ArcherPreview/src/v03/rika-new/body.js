@@ -34,6 +34,7 @@ import {attachRikaStockings} from './stockings.js';
 import {attachRikaShirtClean} from './bust-shape.js';
 import {createCollars} from './collars.js';
 import {nativeRikaCounts,nativeRikaOn} from '../native-rika-fast.js';
+import {skelCleanOn,skelCleanStats} from '../skel-clean-fast.js';
 
 export const RIKA_HEIGHT=HEIGHT.rika;
 // seconds in which a pose of her own goes over into one that a scene gives, and back
@@ -58,9 +59,24 @@ export async function createNewRika({world,scene=world.scene,container,actor,car
  quickMatrices([root,...asset.rootNodes??[],...asset.transformNodes]);rig.body=asset.transformNodes.body=puppet.body;const release=createRelease({nodes:puppet.nodes,sword:sword??{rotationQuaternion:new Quaternion(),position:new Vector3(),markAsDirty(){},computeWorldMatrix(){}}});
  const lining=rika.fit?.lining??null,veil=rika.bust?.veil??null,lighter=lightenCast(world,record,RIKA_HEIGHT,{key:'rika-new'}),extra=[lining?.mesh,lining?.panel,wrap?.mesh,wrap?.ink,rika.line?.mesh,record.living?.lids?.mesh,...veil?.meshes??[]].filter(Boolean),meshes=[...asset.meshes.filter(m=>m.getTotalVertices?.()>0),...extra.filter(m=>!asset.meshes.includes(m))],skins=asset.meshes.filter(m=>m.skeleton&&!isInk(m)&&m.getTotalVertices?.()>0);
  // ---- the old skin is not drawn, the old skeleton is not brought to the graphics card for it
- const old=container.meshes.filter(m=>m.skeleton&&m.getTotalVertices?.()>0),was=new Map();let worn=true,shown=null,laid=false;
- function hideOld(){for(let i=0;i<old.length;i++){const m=old[i];if(m.isVisible&&!m.isDisposed()){was.set(m,true);m.isVisible=false;(m.metadata??={}).wornUnder=true;/* its feet leave no prints and no rings on the water: hers do (look/trace-steps.js, water-wade.js) */}}}
- function showOld(){for(const m of was.keys())if(!m.isDisposed()){m.isVisible=true;delete m.metadata.wornUnder;}was.clear();}
+ const old=container.meshes.filter(m=>m.skeleton&&m.getTotalVertices?.()>0),was=new Map(),hiddenSkels=new Set();let worn=true,shown=null,laid=false;
+ function hideOld(){
+  for(let i=0;i<old.length;i++){const m=old[i];if(m.isVisible&&!m.isDisposed()){was.set(m,true);m.isVisible=false;(m.metadata??={}).wornUnder=true;/* its feet leave no prints and no rings on the water: hers do (look/trace-steps.js, water-wade.js) */}}
+  if(skelCleanOn()&&container.skeletons?.length&&!scene.isDisposed){
+   for(const sk of container.skeletons){
+    if(hiddenSkels.has(sk)||sk.isDisposed?.())continue;
+    const idx=scene.skeletons.indexOf(sk);
+    if(idx>=0){scene.skeletons.splice(idx,1);hiddenSkels.add(sk);skelCleanStats.detachedHeroSkels++;}
+   }
+  }
+ }
+ function showOld(){
+  for(const m of was.keys())if(!m.isDisposed()){m.isVisible=true;delete m.metadata.wornUnder;}was.clear();
+  if(hiddenSkels.size&&!scene.isDisposed){
+   for(const sk of hiddenSkels){if(!sk.isDisposed?.()&&!scene.skeletons.includes(sk))scene.skeletons.push(sk);skelCleanStats.detachedHeroSkels=Math.max(0,skelCleanStats.detachedHeroSkels-1);}
+   hiddenSkels.clear();
+  }
+ }
  // her shield is a board and what holds it to the arm (shield-seat.js), each a node of its own on that hand
  const shields=shield?[shield,...container.meshes.filter(m=>m!==shield&&/^Shield_/.test(m.name)&&!m.metadata?.moonforestOutline&&/mixamorig:/.test(m.parent?.name??''))]:[];
  // ---- the game lights up the old skin (a blow, no breath left): this one shows it
