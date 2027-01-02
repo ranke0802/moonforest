@@ -5,6 +5,7 @@
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {createStill} from '../party/party-rig.js';
 import {HERO_NET,createHeroNet,heroNetOff} from '../hero-net.js';
+import {fastOn} from '../../fast-switch.js';
 import {createScenes} from './scenes.js';
 import {FOLDS} from './pose.js';
 import {mountWardrobe} from './wardrobe.js';
@@ -68,7 +69,8 @@ export function attachScenes({world,actor,container,played}){
   const body=rika.record.encounter.asset.meshes.filter(m=>m.skeleton&&m.getTotalVertices?.()>0&&m.metadata?.moonforestOutline!==true),bone=body[0]?.skeleton.bones.find(b=>/(^|[: .])Head$/.test(b.name));if(!bone)return null;
   const eyes=()=>{let low=Infinity,high=-Infinity;for(const m of body){const p=m.getVerticesData('position');for(let i=1;i<p.length;i+=3){if(p[i]<low)low=p[i];if(p[i]>high)high=p[i];}}
    const metre=(high-low)/rika.height,eye=rika.record.living?.eyePoint,at=eye?Vector3.TransformCoordinates(Vector3.FromArray(eye),Matrix.Invert(bone.getAbsoluteInverseBindMatrix())):new Vector3(0,low+(FACE-.17)*metre,.08*metre);/* (no sheet of her face: about where they are) */return [at.x/metre,(at.y-low)/metre,at.z/metre];};
-  return createHeroNet({scene:world.scene,root:rika.root,meshes:rika.record.encounter.asset.meshes,height:rika.height,key:'rika-new',closed:()=>world.heroNear?.()??false,eyes,care:HERO_NET.shell,steady:m=>!!m.skeleton/* (her head: page/src/battle-face.js moves her chin) */,after});
+  const fineTier=fastOn('heronet1mm');
+  return createHeroNet({scene:world.scene,root:rika.root,meshes:rika.record.encounter.asset.meshes,height:rika.height,key:'rika-new',closed:()=>world.heroNear?.()??false,eyes,care:HERO_NET.shell,steady:m=>!!m.skeleton/* (her head: page/src/battle-face.js moves her chin) */,after,errors:fineTier?[...HERO_NET.errors,.001]:HERO_NET.errors,pause:fineTier?.05:HERO_NET.pause});
  }
  // (seconds of play: no told scene, no talk, no window that stops the game)
  const plays=()=>{const v=world.v03;return !!v?.playing&&!v.blocksGame&&!v.story?.sceneActive&&!v.story?.dialogueOpen;};

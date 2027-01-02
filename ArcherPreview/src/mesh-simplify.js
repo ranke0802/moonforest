@@ -35,7 +35,7 @@ export function simplifyOwnMesh(mesh,options){
 // Without workers (tests) it is worked out here. The worker lives as long as something is asked of it.
 let worker=null,asked=0;const waiting=new Map();
 function endWorker(error){const rest=[...waiting.values()];waiting.clear();worker?.terminate();worker=null;for(const one of rest)one.reject(error);}
-export const fewerTriangles=(positions,normals,uvs,indices,wants)=>askSimplifier({positions:Float32Array.from(positions),normals:normals?Float32Array.from(normals):null,uvs:uvs?Float32Array.from(uvs):null,indices:Uint32Array.from(indices)},wants);
+export const fewerTriangles=(positions,normals,uvs,indices,wants,skin=null)=>askSimplifier({positions:Float32Array.from(positions),normals:normals?Float32Array.from(normals):null,uvs:uvs?Float32Array.from(uvs):null,joints:skin?.joints?Float32Array.from(skin.joints):null,weights:skin?.weights?Float32Array.from(skin.weights):null,extraJoints:skin?.extraJoints?Float32Array.from(skin.extraJoints):null,extraWeights:skin?.extraWeights?Float32Array.from(skin.extraWeights):null,indices:Uint32Array.from(indices)},wants);
 // The nets of the heroine (v03/hero-net.js): shape also with joints, weights and keep; wants: [{error, ink}]. Its arrays are given away.
 export const lighterNets=(shape,wants)=>askSimplifier(shape,wants.map(want=>({...want,net:true})));
 async function askSimplifier(shape,wants){
