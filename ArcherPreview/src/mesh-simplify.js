@@ -1,6 +1,7 @@
 import {Geometry,Mesh,SubMesh,VertexBuffer} from '@babylonjs/core';
 import {MeshoptSimplifier} from 'meshoptimizer/simplifier';
 import {simplifierCoreReady,simplifyAsked} from './mesh-simplify-core.js';
+import {fastSwitch} from './fast-switch.js';
 
 // Index-only simplification (meshoptimizer). Vertices, skin weights, UVs and
 // normals stay exactly as authored; only fewer triangles reference them, so
@@ -32,18 +33,44 @@ export function simplifyOwnMesh(mesh,options){
 }
 // Fewer triangles for a drawn mesh, worked out beside the game (mesh-simplify-worker.js): one body of 50,000 triangles takes a
 // phone some tenths of a second, and nothing has to wait for it. wants: [{error, painted}] → [Uint32Array | null].
-// Without workers (tests) it is worked out here. The worker lives as long as something is asked of it.
-let worker=null,asked=0;const waiting=new Map();
-function endWorker(error){const rest=[...waiting.values()];waiting.clear();worker?.terminate();worker=null;for(const one of rest)one.reject(error);}
+// Without workers (tests) it is worked out here. Speed 8A (?fast-simppool=0): bounded parallel pool (up to 3 workers) with
+// 8 s idle shutdown so map entry simplifies Rika, NPCs and field monsters concurrently without re-initializing WASM per mesh.
+let poolOn=fastSwitch('simppool',v=>{poolOn=v;});
+const IDLE_TERMINATE_MS=8000;
+let asked=0;const pool=[];
+const maxWorkers=()=>{if(!poolOn)return 1;const c=Number(globalThis.navigator?.hardwareConcurrency)||2;return Math.min(3,Math.max(1,c>>1));};
+function dropSlot(slot,error){
+ clearTimeout(slot.idle);slot.idle=null;
+ const rest=[...slot.waiting.values()];slot.waiting.clear();
+ const idx=pool.indexOf(slot);if(idx>=0)pool.splice(idx,1);
+ try{slot.worker.terminate();}catch{}
+ if(error)for(const one of rest)one.reject(error);
+}
+function pickSlot(){
+ const cap=maxWorkers();
+ let best=null;
+ for(const s of pool)if(!best||s.waiting.size<best.waiting.size)best=s;
+ if(best&&(best.waiting.size===0||pool.length>=cap)){clearTimeout(best.idle);best.idle=null;return best;}
+ const w=new Worker(new URL('./mesh-simplify-worker.js',import.meta.url),{type:'module'});
+ const slot={worker:w,waiting:new Map(),idle:null};
+ w.onmessage=({data})=>{
+  const one=slot.waiting.get(data.id);slot.waiting.delete(data.id);
+  if(!slot.waiting.size){
+   if(!poolOn)dropSlot(slot,null);
+   else{clearTimeout(slot.idle);slot.idle=setTimeout(()=>{if(!slot.waiting.size)dropSlot(slot,null);},IDLE_TERMINATE_MS);}
+  }
+  if(data.error)one?.reject(new Error(data.error));else one?.resolve(data.lists);
+ };
+ w.onerror=event=>{event.preventDefault?.();dropSlot(slot,new Error(event.message||'mesh simplify worker'));};
+ pool.push(slot);return slot;
+}
 export const fewerTriangles=(positions,normals,uvs,indices,wants,skin=null)=>askSimplifier({positions:Float32Array.from(positions),normals:normals?Float32Array.from(normals):null,uvs:uvs?Float32Array.from(uvs):null,joints:skin?.joints?Float32Array.from(skin.joints):null,weights:skin?.weights?Float32Array.from(skin.weights):null,extraJoints:skin?.extraJoints?Float32Array.from(skin.extraJoints):null,extraWeights:skin?.extraWeights?Float32Array.from(skin.extraWeights):null,indices:Uint32Array.from(indices)},wants);
 // The nets of the heroine (v03/hero-net.js): shape also with joints, weights and keep; wants: [{error, ink}]. Its arrays are given away.
 export const lighterNets=(shape,wants)=>askSimplifier(shape,wants.map(want=>({...want,net:true})));
 async function askSimplifier(shape,wants){
  if(typeof Worker!=='function'){await simplifierCoreReady();return wants.map(want=>simplifyAsked(shape,want));}
- if(!worker){worker=new Worker(new URL('./mesh-simplify-worker.js',import.meta.url),{type:'module'});
-  worker.onmessage=({data})=>{const one=waiting.get(data.id);waiting.delete(data.id);if(!waiting.size){worker?.terminate();worker=null;}if(data.error)one?.reject(new Error(data.error));else one?.resolve(data.lists);};
-  worker.onerror=event=>{event.preventDefault?.();endWorker(new Error(event.message||'mesh simplify worker'));};}
- const id=++asked;return new Promise((resolve,reject)=>{waiting.set(id,{resolve,reject});worker.postMessage({id,shape,wants},[...new Set(Object.values(shape).filter(Boolean).map(part=>part.buffer))]);});
+ const slot=pickSlot(),id=++asked;
+ return new Promise((resolve,reject)=>{slot.waiting.set(id,{resolve,reject});slot.worker.postMessage({id,shape,wants},[...new Set(Object.values(shape).filter(Boolean).map(part=>part.buffer))]);});
 }
 // The same (non-owned) vertex buffers under another index list: no vertex data is copied.
 function indexGeometry(name,geometry,indices){

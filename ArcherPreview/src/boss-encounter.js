@@ -239,10 +239,23 @@ export class BossEncounter {
     this.assetPrepared=true;this.preparationStats=preparation.stats;this.preparationPhase('model');
     if(!this.lighter&&this.world?.gameplayV03&&this.kind!=='elena'&&fastOn('foelod')){
       const bodies=(this.asset?.meshes??[]).filter(m=>m.getTotalVertices?.()&&!isRuntimeOutline(m));
-      const h=bodies.length?figureHeight(this.actor,bodies):0;
+      // Speed 8A (?fast-foescale=0): bind-pose local Y span * world matrix scale avoids posed-bounds jump/attack
+      // inflation (which caused wolves to miss far 7m LOD and cache-miss across every individual monster!).
+      let h=0;
+      if(bodies.length){
+        if(fastOn('foescale')){
+          this.actor.computeWorldMatrix(true);
+          let low=Infinity,high=-Infinity;
+          for(const m of bodies){const p=m.getVerticesData?.(VertexBuffer.PositionKind);if(!p)continue;for(let i=1;i<p.length;i+=3){if(p[i]<low)low=p[i];if(p[i]>high)high=p[i];}}
+          const ws=Math.cbrt(Math.abs(bodies[0].computeWorldMatrix(true).determinant()));
+          if(high>low&&ws>0)h=(high-low)*ws;
+        }
+        if(!(h>.15))h=figureHeight(this.actor,bodies);
+      }
       if(h>.15){
         const tag=bodies.map(m=>`${m.name}:${m.getTotalIndices()}`).join(',');
-        const key=`foe:${this.config?.model??this.variant??this.kind}:${this.phase??0}:${Math.round(h*100)}:${tag}`;
+        const bucket=fastOn('foescale')?Math.round(h*10)*10:Math.round(h*100);
+        const key=`foe:${this.config?.model??this.variant??this.kind}:${this.phase??0}:${bucket}:${tag}`;
         this.lighter=lightenCast(this.world,{encounter:{asset:this.asset,actor:this.actor}},h,{key,cull:false});
       }
     }
