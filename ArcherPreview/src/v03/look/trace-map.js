@@ -27,7 +27,7 @@ const ON=.05;
 const byte=v=>v<=0?0:v>=1?255:Math.round(v*255),short=v=>Math.round(Math.max(-1,Math.min(1,v))*32767)&65535;
 
 export function createTraceMap({scene=null}={}){
- const words=new Uint32Array(WIDE*TALL*4),floats=new Float32Array(words.buffer),piece=new Uint32Array(WIDE*WIDE*4),bounds=new Float64Array(SLOTS*6),waning=new Uint8Array(SLOTS),list=new Int16Array(SLOTS),engine=scene?.getEngine?.()??null;
+ const words=new Uint32Array(WIDE*TALL*4),floats=new Float32Array(words.buffer),piece=new Uint32Array(WIDE*WIDE*4),handBuf=new Uint32Array(8),bounds=new Float64Array(SLOTS*6),waning=new Uint8Array(SLOTS),list=new Int16Array(SLOTS),engine=scene?.getEngine?.()??null;
  let texture=null,next=1,made=0,sent=0,word=0,round=1,going=0;   // word: goes up with every step that comes, goes or is moved
  if(scene){texture=new RawTexture(words,WIDE,TALL,Constants.TEXTUREFORMAT_RGBA_INTEGER,scene,false,false,Texture.NEAREST_SAMPLINGMODE,Constants.TEXTURETYPE_UNSIGNED_INTEGER);texture.name='look-traces';texture.wrapU=texture.wrapV=Texture.CLAMP_ADDRESSMODE;}
  const inner=()=>texture?._texture;
@@ -60,11 +60,11 @@ export function createTraceMap({scene=null}={}){
   for(let z=z0;z<=z1;){const row=z&(WIDE-1),deep=Math.min(z1-z+1,WIDE-row);
    for(let x=x0;x<=x1;){const col=x&(WIDE-1),wide=Math.min(x1-x+1,WIDE-col);let o=0;
     for(let r=0;r<deep;r++)for(let from=((row+down+r)*WIDE+col)*4,k=0;k<wide*4;k++)piece[o++]=words[from+k];
-    engine.updateTextureData(inner(),piece,col,row+down,wide,deep);sent++;x+=wide;}
+    engine.updateTextureData(inner(),piece.subarray(0,o),col,row+down,wide,deep);sent++;x+=wide;}
    z+=deep;}
  }
  const spot=slot=>(WIDE*WIDE+slot*2)*4;
- function hand(slot){if(!inner())return;const o=spot(slot);for(let i=0;i<8;i++)piece[i]=words[o+i];const at=slot*2;engine.updateTextureData(inner(),piece,at&(WIDE-1),WIDE+(at>>7),2,1);sent++;}
+ function hand(slot){if(!inner())return;const o=spot(slot);for(let i=0;i<8;i++)handBuf[i]=words[o+i];const at=slot*2;engine.updateTextureData(inner(),handBuf,at&(WIDE-1),WIDE+(at>>7),2,1);sent++;}
  function place(slot,x,z,fx,fz){
   const o=spot(slot),b=slot*6;floats[o]=x;floats[o+1]=z;words[o+2]=(short(fx)|(short(fz)<<16))>>>0;bounds[b]=x;bounds[b+1]=z;bounds[b+2]=fx;bounds[b+3]=fz;
  }

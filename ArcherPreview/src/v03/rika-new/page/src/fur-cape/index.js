@@ -110,21 +110,24 @@ export function createFurCape({scene,rika,shadows=null,sheath=()=>null,sword=()=
     // Skip full cloth sim + sheet + trim + fine + 148KB GPU uploads on settled micro-motion idle frames (< 1.8mm joint change, max 75ms cadence).
     let freshed=false;
     if(rikaClothOn()&&stepCount>=2&&lastW[0]===lastW[0]){
-     line.freshen();freshed=true;
      let diff=Math.max(Math.abs(root.position.x-lastW[nj*12]),Math.abs(root.position.y-lastW[nj*12+1]),Math.abs(root.position.z-lastW[nj*12+2]));
-     for(let i=0;i<nj;i++){const o=i*12,m=nodes[i].getWorldMatrix().m;put(W,o,m);
-      for(let k=0;k<9;k++){const d=Math.abs(W[o+k]-lastW[o+k])*.2;if(d>diff)diff=d;}
-      for(let k=9;k<12;k++){const d=Math.abs(W[o+k]-lastW[o+k]);if(d>diff)diff=d;}
-     }
-     const s=rika.mode==='clip'?null:sheath(),w=rika.mode==='clip'?null:sword();
-     const sp=s?.getAbsolutePosition?.(),wp=w?.getAbsolutePosition?.();
-     const sx=sp?sp.x:0,sy=sp?sp.y:0,sz=sp?sp.z:0,wx=wp?wp.x:0,wy=wp?wp.y:0,wz=wp?wp.z:0;
-     const ds=Math.max(Math.abs(sx-lastW[nj*12+3]),Math.abs(sy-lastW[nj*12+4]),Math.abs(sz-lastW[nj*12+5]),Math.abs(wx-lastW[nj*12+6]),Math.abs(wy-lastW[nj*12+7]),Math.abs(wz-lastW[nj*12+8]));
-     if(ds>diff)diff=ds;
-     const p=env.pose,armsSettled=!p||((p.out[0]<=.001||p.out[0]>=.999)&&(p.out[1]<=.001||p.out[1]>=.999));
-     // Only skip when truly frozen (<0.3mm, e.g. hitstop/static preview); live idle breathing (>0.3mm) runs at full frame rate with zero cloth stepping.
-     if(diff<.0003&&armsSettled&&cloth.isQuiet()&&trim.isQuiet()&&capeAcc+dt<.05){
-      capeAcc+=dt;rikaClothStats.capeSkips++;return;
+     if(diff<.0003&&cloth.isQuiet()&&trim.isQuiet()&&capeAcc+dt<.05){
+      const p=env.pose,armsSettled=!p||((p.out[0]<=.001||p.out[0]>=.999)&&(p.out[1]<=.001||p.out[1]>=.999));
+      if(armsSettled){
+       line.freshen();freshed=true;
+       for(let i=0;i<nj;i++){const o=i*12,m=nodes[i].getWorldMatrix().m;put(W,o,m);
+        for(let k=0;k<9;k++){const d=Math.abs(W[o+k]-lastW[o+k])*.2;if(d>diff)diff=d;}
+        for(let k=9;k<12;k++){const d=Math.abs(W[o+k]-lastW[o+k]);if(d>diff)diff=d;}
+       }
+       const s=rika.mode==='clip'?null:sheath(),w=rika.mode==='clip'?null:sword();
+       const sp=s?.getAbsolutePosition?.(),wp=w?.getAbsolutePosition?.();
+       const sx=sp?sp.x:0,sy=sp?sp.y:0,sz=sp?sp.z:0,wx=wp?wp.x:0,wy=wp?wp.y:0,wz=wp?wp.z:0;
+       const ds=Math.max(Math.abs(sx-lastW[nj*12+3]),Math.abs(sy-lastW[nj*12+4]),Math.abs(sz-lastW[nj*12+5]),Math.abs(wx-lastW[nj*12+6]),Math.abs(wy-lastW[nj*12+7]),Math.abs(wz-lastW[nj*12+8]));
+       if(ds>diff)diff=ds;
+       if(diff<.0003){
+        capeAcc+=dt;rikaClothStats.capeSkips++;return;
+       }
+      }
      }
     }
     const useDt=Math.min(.1,dt+capeAcc);capeAcc=0;stepCount++;rikaClothStats.capeSteps++;
