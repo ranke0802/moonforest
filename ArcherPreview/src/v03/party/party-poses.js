@@ -120,7 +120,7 @@ const CHAIN_JOINTS=[...new Set(Object.values(POSES).flatMap(pose=>(pose.chains??
 // over her shoulder and the roots of her plait stretched across her throat like a board).
 // aside, back: how far neck and head turn and lean back on the chest they are on, whatever they look at.
 // further, from: what lies beyond `from` the chest takes a larger share of (somebody right beside them); busy: how far a look goes while the hands are at something, whose shoulders are to stay.
-const HEAD=Object.freeze({yaw:1.30,further:.35,from:1.0,busy:1.15,up:.80,down:.90,neck:.42,chest:.34,aside:.78,back:.80,nod:.80});
+const HEAD=Object.freeze({yaw:1.30,further:.35,from:1.0,busy:1.15,up:.80,down:.90,neck:.42,chest:.34,aside:.78,back:.80,nod:.80,spine1Down:.20,spine2Down:.24,neckDownMax:.14});
 const CONTACT=[['mixamorig:Hips',.105],['mixamorig:LeftLeg',.055],['mixamorig:RightLeg',.055],['mixamorig:LeftFoot',-1],['mixamorig:RightFoot',-1],['mixamorig:LeftToeBase',.02],['mixamorig:RightToeBase',.02],['mixamorig:LeftHand',.03],['mixamorig:RightHand',.03]];
 const chestOf=(yaw,busy)=>yaw*HEAD.chest+(busy?0:Math.sign(yaw)*Math.max(0,Math.abs(yaw)-HEAD.from)*HEAD.further);
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
@@ -185,9 +185,22 @@ export function createActorPose(root,{nodes=null,height=1.7,sole=.095,kept=true,
  function square(v){const d=v.x*along.x+v.y*along.y+v.z*along.z;v.x-=along.x*d;v.y-=along.y*d;v.z-=along.z*d;if(v.lengthSquared()<1e-8)return false;v.normalize();return true;}
  // Every joint any pose, the head's turn, the hands or the ground ask for.
  const line=kept?createJointLine(root,[neck,head,...arms.flatMap(arm=>[arm.shoulder,arm.elbow,arm.hand]),...waist,...contact.joints(),...CHAIN_JOINTS.map(find),...settle?.joints()??[]]):null;
- function turnHead(aside,nod,heading){
+ function turnHead(aside,nod,heading,canSpine=false,busy=false){
+  let nPitch=nod*Math.min(HEAD.neck,.28),hPitch=nod-nPitch;
+  if(nod>0&&canSpine&&(waist[0]||waist[1])){
+   const fwdAlign=Math.max(.25,Math.cos(yaw)),busyScale=busy?.55:1;
+   const s1=waist[0]?nod*HEAD.spine1Down*fwdAlign*busyScale:0,s2=waist[1]?nod*HEAD.spine2Down*fwdAlign*busyScale:0;
+   side.set(Math.cos(facingNow),0,-Math.sin(facingNow));
+   if(s1){Quaternion.RotationAxisToRef(side,s1,turn);rotate(waist[0],turn);if(kept)waist[1]?.markAsDirty();}
+   if(s2){Quaternion.RotationAxisToRef(side,s2,turn);}
+   if(s2){rotate(waist[1],turn);}
+   if((s1||s2)&&kept){neck?.markAsDirty();head?.markAsDirty();for(const arm of arms){arm.shoulder?.markAsDirty();arm.elbow?.markAsDirty();arm.hand?.markAsDirty();}}
+   const rem=Math.max(0,nod-s1-s2);
+   nPitch=Math.min(rem*.26,HEAD.neckDownMax);
+   hPitch=rem-nPitch;
+  }
   Quaternion.RotationAxisToRef(axis,aside*HEAD.neck,turn);rotate(neck,turn);if(kept)head?.markAsDirty();Quaternion.RotationAxisToRef(axis,aside*(1-HEAD.neck),turn);rotate(head,turn);
-  side.set(Math.cos(heading),0,-Math.sin(heading));Quaternion.RotationAxisToRef(side,nod*HEAD.neck,turn);rotate(neck,turn);if(kept)head?.markAsDirty();Quaternion.RotationAxisToRef(side,nod*(1-HEAD.neck),turn);rotate(head,turn);
+  side.set(Math.cos(heading),0,-Math.sin(heading));Quaternion.RotationAxisToRef(side,nPitch,turn);rotate(neck,turn);if(kept)head?.markAsDirty();Quaternion.RotationAxisToRef(side,hPitch,turn);rotate(head,turn);
  }
  // To look somebody in the eyes: how the face stands in this pose, chest and all, and how it has to stand. met 0..1: how much of the turn is measured so; the rest (nobody to look
  // at, a head let down over what the hands do) comes on top of the pose, as it always did.
@@ -243,7 +256,7 @@ export function createActorPose(root,{nodes=null,height=1.7,sole=.095,kept=true,
    }
    if(now?.asleep){wantYaw=0;wantPitch=0;}
    const rate=1-Math.exp(-dt*5.2);yaw+=(wantYaw-yaw)*rate;pitch+=(wantPitch-pitch)*rate;trunk+=((wantTrunk??wantYaw)-trunk)*rate;met+=((seeing?1:0)-met)*rate;if(!seeing&&met<.004)met=0;
-   {const aside=(yaw-chestOf(trunk,busy))*(1-met)+clamp(yaw-hasYaw,-HEAD.aside,HEAD.aside)*met,nod=pitch*(1-met)+clamp(pitch-hasNod,-(now?.back??HEAD.back),HEAD.nod)*met;if(neck&&head&&(Math.abs(aside)>.0007||Math.abs(nod)>.0007))turnHead(aside,nod,facing+yaw);}
+   {const aside=(yaw-chestOf(trunk,busy))*(1-met)+clamp(yaw-hasYaw,-HEAD.aside,HEAD.aside)*met,nod=pitch*(1-met)+clamp(pitch-hasNod,-(now?.back??HEAD.back),HEAD.nod)*met;const canSpine=!now?.lay&&!now?.asleep&&now?.trunk!==false;if(neck&&head&&(Math.abs(aside)>.0007||Math.abs(nod)>.0007))turnHead(aside,nod,facing+yaw,canSpine,busy);}
    // A face taken from near by is bowed no more than `bow` (stage-lens.js): the head comes up again by what is too much, the eyes stay down.
    {const now2=bow===null?null:bowed(),want=now2===null?0:Math.max(0,now2-bow);held=cut||dt===0?want:held+(want-held)*(1-Math.exp(-dt*7));if(held>.004&&now2!==null)turnHead(0,-held,facing+yaw);}
    // The hands to their places, the collar bones with the arms that are raised for it, and the hands once more from there.
