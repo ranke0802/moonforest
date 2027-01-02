@@ -366,7 +366,7 @@ const PROGRAM_COVER_MS=9000;
 // How the shader programs came (program-queue.js: atOnce is what a seen frame had to wait for), for the records.
 const programReport=()=>programs?{programs:{queue:{...programQueueFor(engine)?.stats},list:{...programs.stats}},laterFiles:laterFiles?{...laterFiles.stats}:null}:{};
 // (Whoever carries a number for each of his copies is drawn the instanced way though he has none, like the ground: the engine is told, else it asks for a program here that nobody draws with. Seen on a cold graphics chip, 2026-12-30.)
-const drawable=mesh=>mesh.isVisible&&mesh.getTotalVertices()>0&&mesh.isEnabled(),drawnReady=mesh=>mesh.isReady(true,!!mesh._userInstancedBuffersStorage&&mesh._internalAbstractMeshDataInfo?._actAsRegularMesh!==true);
+const drawable=mesh=>mesh.isVisible&&mesh.getTotalVertices()>0&&mesh.isEnabled()&&(!mesh._masterMesh||location.search.includes('fast-coverready=0')),drawnReady=mesh=>mesh.isReady(true,!!mesh._userInstancedBuffersStorage&&mesh._internalAbstractMeshDataInfo?._actAsRegularMesh!==true);
 // Not ready only because of programs nobody sees before the menu (program-queue.js), in whatever pass, the picture's or a shadow map's: no reason to stay.
 const onlyLater=mesh=>{let late=false;for(const sub of (mesh.sourceMesh??mesh).subMeshes??[])for(const wrapper of sub._drawWrappers??[]){const effect=wrapper?.effect;if(!effect||effect.isReady?.())continue;if(!laterProgram(effect))return false;late=true;}return late;};
 // What stands behind the title's camera. Until 2026-12-30 the first load asked for its programs one after the other and stayed for each, at the very end (12 of them, and none was drawn with before the menu). Now they are asked for when the menu

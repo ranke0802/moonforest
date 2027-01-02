@@ -105,9 +105,10 @@ export function installProgramQueue(engine,{on=fastOn('programs'),covered=()=>fa
   if(!room&&!batch&&!next.length&&mayLate(hidden))while(slow.length&&!next.length){const item=slow.shift();if(item.gone)spent(item);else if(item.state===QUEUED)next.push(item);}
   if(!next.length)return 0;
   if(!batch)started=now();
+  const fenceHand=!native&&fastOn('fencehand');
   for(let k=0,from=now();k<next.length;k++){
    const item=next[k];link(item);if(!native){gl.validateProgram(item.program);if(item!==next.at(-1))gl.flush();}
-   else if(k+1<next.length&&now()-from>BATCH.handMs){const rest=next.splice(k+1);wanted.unshift(...rest.filter(one=>one.taken));ahead.unshift(...rest.filter(one=>!one.taken));}
+   if((native||fenceHand)&&k+1<next.length&&now()-from>BATCH.handMs){const rest=next.splice(k+1);wanted.unshift(...rest.filter(one=>one.taken));ahead.unshift(...rest.filter(one=>!one.taken));break;}
   }
   if(!native){if(fence)gl.deleteSync(fence);fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);}
   gl.flush();
