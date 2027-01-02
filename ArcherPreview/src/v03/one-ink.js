@@ -35,6 +35,7 @@ import {readerOf} from './one-shade.js';
 export const oneInkCounts={groups:0,mergedShells:0,drawsSaved:0,vertsBefore:0,vertsAfter:0,tiers:0};
 let on=fastSwitch('oneink',value=>{on=value;},oneInkCounts);
 let yieldHeroNet=fastSwitch('heronetink',value=>{yieldHeroNet=value;});
+let heroNetOneInk=fastSwitch('heronetoneink',value=>{heroNetOneInk=value;});
 export const oneInkOn=()=>on;
 export function setOneInk(value){on=!!value;}
 
@@ -130,9 +131,25 @@ function sameCorners(own){
  return true;
 }
 
-// Discover distinct distance tiers present across the parts' LOD levels (e.g. LOD0, far 7m, distant 26m).
+// Discover distinct distance tiers present across the parts' LOD levels (e.g. LOD0, far 7m, distant 26m)
+// and any hero-net subMesh index range tiers attached to the parts (Speed 7, ?fast-heronetoneink=0).
 function discoverTiers(parts){
- const tiers=[{tag:'lod0',lods:parts.map(p=>p.mesh)}];
+ const hnOk=heroNetOneInk&&parts.every(p=>p.mesh.metadata?.heroNetInk?.starts?.length>1);
+ const hnLen=hnOk?parts[0].mesh.metadata.heroNetInk.starts.length:0;
+ const useHn=hnOk&&parts.every(p=>p.mesh.metadata.heroNetInk.starts.length===hnLen);
+ const lod0Ranges=useHn?parts.map(p=>({start:0,count:p.indices.length,all:p.mesh.metadata.heroNetInk.all})):null;
+ const tiers=[{tag:'lod0',lods:parts.map(p=>p.mesh),ranges:lod0Ranges}];
+ if(useHn){
+  const seenR=new Set([lod0Ranges.map(r=>`${r.start}:${r.count}`).join(',')]);
+  for(let lvl=1;lvl<hnLen;lvl++){
+   const ranges=parts.map(p=>{const h=p.mesh.metadata.heroNetInk;return {start:h.starts[lvl],count:h.counts[lvl],all:h.all};});
+   if(ranges.some(r=>!(r.count>0)||r.start+r.count>r.all.length))continue;
+   const sig=ranges.map(r=>`${r.start}:${r.count}`).join(',');
+   if(seenR.has(sig))continue;
+   seenR.add(sig);
+   tiers.push({tag:`hn${lvl}`,lods:parts.map(p=>p.mesh),ranges});
+  }
+ }
  const distances=new Set();
  for(const {mesh} of parts){
   for(const level of mesh._internalMeshDataInfo?._LODLevels??[]){
@@ -162,7 +179,7 @@ function discoverTiers(parts){
   const sig=lods.map(m=>m.uniqueId).join(',');
   if(seen.has(sig))continue;
   seen.add(sig);
-  tiers.push({tag:`lod${d}`,lods});
+  tiers.push({tag:`lod${d}`,lods,ranges:null});
  }
  return tiers;
 }
@@ -224,7 +241,8 @@ export function* packingInk(parts,{hasArm=false}={}){
   for(let p=0;p<parts.length;p++){
    const lodMesh=tier.lods[p];
    if(!parts[p].mesh.geometry||!lodMesh.geometry||lodMesh.isDisposed())return null;
-   const list=lodMesh.geometry.getIndices();
+   const rng=tier.ranges?.[p]??null;
+   const list=rng?rng.all.subarray(rng.start,rng.start+rng.count):lodMesh.geometry.getIndices();
    if(!list?.length)return null;
    idxLists.push(list);totalIdx+=list.length;
   }
@@ -252,7 +270,7 @@ export function* packingInk(parts,{hasArm=false}={}){
     triangles[n++]=own;
    }
   }
-  packedTiers.push({tag:tier.tag,expectedLods:tier.lods,triangles});
+  packedTiers.push({tag:tier.tag,expectedLods:tier.lods,expectedRanges:tier.ranges?tier.ranges.map(r=>({start:r.start,count:r.count})):null,triangles});
  }
 
  const use16=corners<65536;
@@ -266,7 +284,10 @@ class OneInk{
  constructor(parts,packed,primaryMaterial,armOver,scene){
   this.parts=parts;this.scene=scene;this.gone=false;this.asked=-1;this.camera=null;this.activeTier=null;this.first=null;
   this.hasMouthRest=parts.some(p=>p.mouthRest!==null);
+  this.hasRangeTiers=packed.tiers.some(t=>t.expectedRanges!==null);
   this.chosenLods=new Array(parts.length);
+  this.chosenStarts=new Int32Array(parts.length);
+  this.chosenCounts=new Int32Array(parts.length);
   this.vertsBefore=packed.vertsBefore;this.vertsAfter=packed.corners;
   const engine=scene.getEngine(),source=parts[0].mesh;
   // One shared GPU vertex buffer across all LOD tiers of this figure's outline.
@@ -294,7 +315,7 @@ class OneInk{
    new SubMesh(0,0,packed.corners,0,t.triangles.length,mesh);
    // From its master it inherits its world matrix and isBlocked === true (never drawn on its own).
    mesh._masterMesh=source;
-   return {expectedLods:t.expectedLods,mesh};
+   return {expectedLods:t.expectedLods,expectedRanges:t.expectedRanges??null,mesh};
   });
   for(const part of parts)(part.mesh.metadata??={}).oneInk=this;
   oneInkCounts.groups++;
@@ -314,12 +335,15 @@ class OneInk{
   const {parts,tiers}=this,ref=parts[0].mesh;
   if(ref.isDisposed()||!ref.isEnabled()||!ref.isVisible||!(ref.visibility>0))return null;
   const refVis=ref.visibility,refGroup=ref.renderingGroupId,refAlpha=ref.alphaIndex,refLayer=ref.layerMask,refFlash=hitFlashOf(ref);
-  const chosenLods=this.chosenLods;
+  const chosenLods=this.chosenLods,chosenStarts=this.chosenStarts,chosenCounts=this.chosenCounts;
+  const allowRanges=this.hasRangeTiers&&heroNetOneInk;
   for(let i=0;i<parts.length;i++){
    const own=parts[i],{mesh}=own;
    if(own.mouthRest&&!own.mouthRest())return null;
    if(mesh.isDisposed()||!mesh.isEnabled()||!mesh.isVisible||mesh.visibility!==refVis||mesh.renderingGroupId!==refGroup||mesh.alphaIndex!==refAlpha||mesh.layerMask!==refLayer)return null;
-   if(yieldHeroNet){const sm=mesh.subMeshes?.[0];if(sm&&(sm.indexStart!==0||sm.indexCount!==own.indices.length))return null;}
+   const sm=mesh.subMeshes?.[0];
+   chosenStarts[i]=sm?sm.indexStart:0;chosenCounts[i]=sm?sm.indexCount:own.indices.length;
+   if(yieldHeroNet&&!allowRanges&&sm&&(sm.indexStart!==0||sm.indexCount!==own.indices.length))return null;
    if(mesh.skeleton!==own.skeleton||mesh.numBoneInfluencers!==own.bones||mesh.material!==own.material||!mesh.computeBonesUsingShaders||mesh.morphTargetManager||!sameCorners(own))return null;
    if(i!==0&&(!together(mesh,ref)||hitFlashOf(mesh)!==refFlash||!sameStyle(mesh,ref)))return null;
    if(firstPersonCoverage(mesh)>0)return null;
@@ -329,8 +353,12 @@ class OneInk{
   }
   let matched=null;
   for(let t=0;t<tiers.length;t++){
-   const exp=tiers[t].expectedLods;let same=true;
-   for(let i=0;i<parts.length;i++)if(exp[i]!==chosenLods[i]){same=false;break;}
+   const exp=tiers[t].expectedLods,expR=tiers[t].expectedRanges;let same=true;
+   for(let i=0;i<parts.length;i++){
+    if(exp[i]!==chosenLods[i]){same=false;break;}
+    if(expR){if(expR[i].start!==chosenStarts[i]||expR[i].count!==chosenCounts[i]){same=false;break;}}
+    else if(allowRanges&&(chosenStarts[i]!==0||chosenCounts[i]!==parts[i].indices.length)){same=false;break;}
+   }
    if(same){matched=tiers[t].mesh;break;}
   }
   if(!matched)return null;

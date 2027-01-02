@@ -70,7 +70,9 @@ export function attachScenes({world,actor,container,played}){
   const eyes=()=>{let low=Infinity,high=-Infinity;for(const m of body){const p=m.getVerticesData('position');for(let i=1;i<p.length;i+=3){if(p[i]<low)low=p[i];if(p[i]>high)high=p[i];}}
    const metre=(high-low)/rika.height,eye=rika.record.living?.eyePoint,at=eye?Vector3.TransformCoordinates(Vector3.FromArray(eye),Matrix.Invert(bone.getAbsoluteInverseBindMatrix())):new Vector3(0,low+(FACE-.17)*metre,.08*metre);/* (no sheet of her face: about where they are) */return [at.x/metre,(at.y-low)/metre,at.z/metre];};
   const fineTier=fastOn('heronet1mm'),gearInk=fineTier&&fastOn('gearlod');
-  return createHeroNet({scene:world.scene,root:rika.root,meshes:rika.record.encounter.asset.meshes,height:rika.height,key:'rika-new',closed:()=>world.heroNear?.()??false,eyes,care:HERO_NET.shell,steady:m=>!!m.skeleton/* (her head: page/src/battle-face.js moves her chin) */,after,errors:fineTier?[...HERO_NET.errors,.001]:HERO_NET.errors,inkErrors:gearInk?[...HERO_NET.errors.map(e=>e*HERO_NET.shell.ink),.001]:null,pause:fineTier?.05:HERO_NET.pause});
+  const net_=createHeroNet({scene:world.scene,root:rika.root,meshes:rika.record.encounter.asset.meshes,height:rika.height,key:'rika-new',closed:()=>world.heroNear?.()??false,eyes,care:HERO_NET.shell,steady:m=>!!m.skeleton/* (her head: page/src/battle-face.js moves her chin) */,after,errors:fineTier?[...HERO_NET.errors,.001]:HERO_NET.errors,inkErrors:gearInk?[...HERO_NET.errors.map(e=>e*HERO_NET.shell.ink),.001]:null,pause:fineTier?.05:HERO_NET.pause});
+  void net_.settled.then(()=>{if(!world.scene?.isDisposed&&fastOn('heronetoneink'))rika.rejoinInk?.();});
+  return net_;
  }
  // (seconds of play: no told scene, no talk, no window that stops the game)
  const plays=()=>{const v=world.v03;return !!v?.playing&&!v.blocksGame&&!v.story?.sceneActive&&!v.story?.dialogueOpen;};

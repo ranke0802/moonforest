@@ -91,9 +91,10 @@ export function createHeroNet({scene,root,meshes,height,key=null,closed=()=>fals
   const all=new (total<=65535?Uint16Array:Uint32Array)(n);all.set(full);for(const [list,at] of parts)all.set(list,at);
   geometry.setIndices(all,total,false,true);geometry._disposeVertexArrayObjects?.();
   geometry.getIndices=(shared,force)=>force||shared&&geometry.meshes.length!==1?full.slice():full;geometry.getTotalIndices=()=>full.length;
+  for(const m of geometry.meshes)if(isRuntimeOutline(m))(m.metadata??={}).heroNetInk={starts:other.starts,counts:other.counts,all};
   sets.push({geometry,source,skin:one,ink:other,ours,full});
  }
- function whole(){put(0);for(const {geometry,full} of sets.splice(0)){delete geometry.getIndices;delete geometry.getTotalIndices;if(geometry.isDisposed()||!geometry.meshes.length)continue;geometry.setIndices(full,geometry.getTotalVertices(),false,true);geometry._disposeVertexArrayObjects?.();}}
+ function whole(){put(0);for(const {geometry,full} of sets.splice(0)){for(const m of geometry.meshes)if(m.metadata?.heroNetInk)delete m.metadata.heroNetInk;delete geometry.getIndices;delete geometry.getTotalIndices;if(geometry.isDisposed()||!geometry.meshes.length)continue;geometry.setIndices(full,geometry.getTotalVertices(),false,true);geometry._disposeVertexArrayObjects?.();}}
  async function make(){
   const shapes=new Map();let low=Infinity,high=-Infinity;const usable=mesh=>mesh.geometry&&!mesh.isDisposed()&&mesh.subMeshes?.length===1&&!mesh.isUnIndexed&&(!mesh.getVertexBuffer(VertexBuffer.PositionKind)?.isUpdatable()||steady(mesh));
   for(const mesh of meshes){if(!usable(mesh)||mesh.getTotalIndices()/3<HERO_NET.smallest)continue;const first=shapes.get(mesh.geometry);if(!first||isInk(first)&&!isInk(mesh))shapes.set(mesh.geometry,mesh);}
