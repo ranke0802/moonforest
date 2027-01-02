@@ -15,7 +15,7 @@ export const PLUGIN_NAMES=Object.freeze([
  // the game's
  'MoonforestTreeCoverage','MoonforestNpcToonBands','MoonforestPaintedModelShade','MoonforestElenaPaint','MoonforestCaveFogShade','MoonforestPlayerDetail','MoonforestCavePaintLightShade','MoonforestCharacterSurfaceStyle',
  'MoonforestAuthoredCharacterInk','MoonforestOutskirtsGroundColorInput','MoonforestCaveSurfaceShade','MoonforestFarTreeLight','MoonforestEquipmentPalette','MoonforestVillageGroundDetail','MoonforestVillageToonShade',
- 'MoonforestVillageGroundShade','MoonforestHorseCoat','MoonforestInkShadowPaint','MoonforestCaveFloorPaint','MoonforestArmOver','LookWaterPaint','LookWaterShine','MoonforestWetFigure','MoonforestLookGround','MoonforestRikaStockings',
+ 'MoonforestVillageGroundShade','MoonforestHorseCoat','MoonforestInkShadowPaint','MoonforestCaveFloorPaint','MoonforestArmOver','LookWaterPaint','LookWaterShine','MoonforestWetFigure','MoonforestLookGround','MoonforestRikaStockings','MoonforestRikaShirtClean',
 ]);
 /** Gives each name its number, unless it has one. No number is ever given twice. */
 export function namePlugins(manager=MaterialPluginManager,names=PLUGIN_NAMES){
