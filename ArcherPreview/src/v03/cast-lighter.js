@@ -29,6 +29,7 @@ export function ballSeen(planes,x,y,z,r){for(let i=0;i<planes.length;i++){const 
 // (quest-markers.js) stood on the list of every picture, behind the camera too, until 2026-12-30: in the two villages 8 of 83 and 7 of 68 draws of which
 // no corner was in the picture. Their shadows are drawn from a list of their own and stay. Off: ?fast-people=0.
 let people=fastSwitch('people',value=>{people=value;});
+let weldInkSwitch=fastSwitch('weldink',value=>{weldInkSwitch=value;});
 export const peopleLeftOut=()=>people;
 // How often one who has just come is drawn wherever he stands, as before: what the graphics chip makes of him at his first draw is made then, not when he walks into view.
 const GREET=24,FIGURE=Symbol('is this figure in the picture');
@@ -65,7 +66,7 @@ const known=new Map();
 // model; cull: whether its culling is ours ('villager': only while ?fast-people is on). Nothing waits for the copies: they take their places when they are there
 // (settled, for tests). dispose(): before the model itself goes.
 // drawn: false makes the shadow's copy only (the hero, who is always near).
-export function lightenCast(world,record,height,{key=null,cull=true,drawn:pictured=true}={}){
+export function lightenCast(world,record,height,{key=null,cull=true,drawn:pictured=true,smallest=CAST_LIGHTER.smallest}={}){
  const model=record.encounter.asset,made=[],inked=[],levels=[],shades=[];let gone=false,entire=false,ones=null,oneInks=null;
  // The interior lines are found in a pass of its own from the model itself: a copy in the picture would not lie on it. While
  // that switch is on (it is off unless the player turns it on) such a model stays whole at every distance.
@@ -79,21 +80,35 @@ export function lightenCast(world,record,height,{key=null,cull=true,drawn:pictur
   // A face on a sheet of its own (…-face), and a head sewn to its shoulders (the coachman's, Milona's), is a hole in the body round it: the edge of that hole stays, or it would open in the lighter copies.
   const rim=bodies.some(mesh=>/-face|^(chief|valtan|driver|innkeeper|herbalist|elder|chief-son|rika)-head/.test(mesh.material?.name??''));
   for(const [index,mesh] of bodies.entries()){
-   const triangles=mesh.getTotalIndices()/3;if(triangles<CAST_LIGHTER.smallest)continue;
+   const triangles=mesh.getTotalIndices()/3;if(triangles<smallest)continue;
+   const hulls=pictured?mesh.getChildMeshes(true).filter(isRuntimeOutline):[];
    const weldShadow=fastOn('weldshadow');
-   const name=key&&`${key}#${index}#${triangles}${weldShadow?'#ws':''}`;let lists=known.get(name);
+   const weldInk=pictured&&hulls.length>0&&weldInkSwitch;
+   const name=key&&`${key}#${index}#${triangles}${pictured?'':'#s'}${weldShadow?'#ws':''}${weldInk?'#wi':''}`;let lists=known.get(name);
    if(!lists){
-    const skin=weldShadow&&mesh.skeleton?{joints:mesh.getVerticesData(VertexBuffer.MatricesIndicesKind),weights:mesh.getVerticesData(VertexBuffer.MatricesWeightsKind),extraJoints:mesh.getVerticesData(VertexBuffer.MatricesIndicesExtraKind),extraWeights:mesh.getVerticesData(VertexBuffer.MatricesWeightsExtraKind)}:null;
-    lists=await fewerTriangles(places.get(mesh),mesh.getVerticesData(VertexBuffer.NormalKind),mesh.getVerticesData(VertexBuffer.UVKind),mesh.getIndices(),[{error:CAST_LIGHTER.paint*metre,painted:true,rim},{error:CAST_LIGHTER.coarse*metre,painted:true,rim},{error:CAST_LIGHTER.shadow*metre,weld:weldShadow}],skin);
+    const skin=(weldShadow||weldInk)&&mesh.skeleton?{joints:mesh.getVerticesData(VertexBuffer.MatricesIndicesKind),weights:mesh.getVerticesData(VertexBuffer.MatricesWeightsKind),extraJoints:mesh.getVerticesData(VertexBuffer.MatricesIndicesExtraKind),extraWeights:mesh.getVerticesData(VertexBuffer.MatricesWeightsExtraKind)}:null;
+    const wants=pictured?[
+     {error:CAST_LIGHTER.paint*metre,painted:true,rim},
+     {error:CAST_LIGHTER.coarse*metre,painted:true,rim},
+     {error:CAST_LIGHTER.shadow*metre,weld:weldShadow},
+     ...(weldInk?[{error:CAST_LIGHTER.paint*metre,net:true,ink:true,shade:.1},{error:CAST_LIGHTER.coarse*metre,net:true,ink:true,shade:.1}]:[]),
+    ]:[{error:CAST_LIGHTER.shadow*metre,weld:weldShadow}];
+    lists=await fewerTriangles(places.get(mesh),mesh.getVerticesData(VertexBuffer.NormalKind),mesh.getVerticesData(VertexBuffer.UVKind),mesh.getIndices(),wants,skin);
     if(name)known.set(name,lists);
    }
    if(gone||mesh.isDisposed())return;
-   const [far,distant,shadow]=lists;
+   const far=pictured?lists[0]:null,distant=pictured?lists[1]:null,shadow=pictured?lists[2]:lists[0],farInkRaw=weldInk?lists[3]:null,distantInkRaw=weldInk?lists[4]:null;
    // A head of its own (Elena, Joachim, Jeffrey, the coachman; the Fallen Saint is one piece with hers) stays whole until it is a few pixels tall: seven metres is where the player stands behind them, and a
    // told scene looks at a face from there through a long lens (user 2026-12-23: with a fifth of its triangles it was not her face any more).
    const face=/^((elena|joachim|youth|driver|rika)-head|fallen-elena)/.test(mesh.material?.name??'');
-   for(const [list,from,word] of pictured?[[face?null:far,CAST_LIGHTER.far,'far'],[distant,CAST_LIGHTER.distant,'distant']]:[])if(list)for(const drawn of [mesh,...mesh.getChildMeshes(true).filter(isRuntimeOutline)]){
-    const copy=lighterMesh(drawn,drawn.name+' / '+word,list);if(!copy)continue;drawn.addLODLevel(entire?1e9:from,copy);made.push(copy);levels.push([drawn,drawn.getLODLevels().find(level=>level.mesh===copy),from]);if(mesh.metadata?.npcLook?.interior)inked.push([drawn,drawn.getLODLevels().find(level=>level.mesh===copy),from]);}
+   const farBody=face?null:far;
+   const farHull=farBody?(farInkRaw&&farInkRaw.length<farBody.length?farInkRaw:farBody):null;
+   const distantHull=distant?(distantInkRaw&&distantInkRaw.length<distant.length&&(!farHull||distantInkRaw.length<=farHull.length)?distantInkRaw:distant):null;
+   const addLod=(drawn,list,from,word)=>{if(!list)return;const copy=lighterMesh(drawn,drawn.name+' / '+word,list);if(!copy)return;drawn.addLODLevel(entire?1e9:from,copy);made.push(copy);const lvl=drawn.getLODLevels().find(level=>level.mesh===copy);levels.push([drawn,lvl,from]);if(mesh.metadata?.npcLook?.interior)inked.push([drawn,lvl,from]);};
+   if(pictured){
+    addLod(mesh,farBody,CAST_LIGHTER.far,'far');addLod(mesh,distant,CAST_LIGHTER.distant,'distant');
+    for(const hull of hulls){addLod(hull,farHull,CAST_LIGHTER.far,'far');addLod(hull,distantHull,CAST_LIGHTER.distant,'distant');}
+   }
    if(inked.length&&interiorInkOn())whole(true);
    const copy=shadow&&lighterMesh(mesh,mesh.name+' / shadow',shadow);if(copy){copy._masterMesh=mesh;(mesh.metadata??={}).shadowStandIn=entire?null:copy;made.push(copy);shades.push([mesh,copy]);}
   }

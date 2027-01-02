@@ -1525,7 +1525,7 @@ async function loadCharacter() {
     // 0.4: her body and hair are 58,000 triangles in the sun's map too, more than a third of all in it. There the copy the villagers have is enough: a
     // sixth of one point of a phone's map (v03/cast-lighter.js). Made beside the game; nothing waits for it. ?fast-heroshade=0
     // Even with new Rika (oldSkin=true), her carried sword (Golden_Oathblade, 9,818 tris) still comes from container and casts a full-poly shadow unless included here.
-    if(versionRoute.edition==='moonforest-0.4'&&fastOn('heroshade')){const cast=container.meshes.filter(m=>(!oldSkin||!m.skeleton)&&castsPlayerShadow(m));const h=cast.length?figureHeight(actor,cast):0;if(h>0)heroShade=lightenCast(world,{encounter:{asset:{meshes:cast},actor}},h,{key:'hero-'+(oldSkin?'gear-':'')+config.model,cull:false,drawn:false});}
+    if(versionRoute.edition==='moonforest-0.4'&&fastOn('heroshade')){const cast=container.meshes.filter(m=>(!oldSkin||!m.skeleton)&&castsPlayerShadow(m));const h=cast.length?figureHeight(actor,cast):0;if(h>0)heroShade=lightenCast(world,{encounter:{asset:{meshes:cast},actor}},h,{key:'hero-'+(oldSkin?'gear-':'')+config.model,cull:false,drawn:false,smallest:fastOn('weldink')?3000:undefined});}
     applyCharacterSurfaceStyle(container,'player');
     if (isWarrior()) attachCharacterOutlines(container, 'warrior');
     equipment?.veil?.();
