@@ -30,13 +30,10 @@ float lgLuck(vec2 mid,vec2 own){
 // i: which blade of the square (lgTile: three rows, and a fourth that ground-pick.js reads), corner: 0,1 foot, 2,3 knee, 4,5 neck, 6 tip, tile: middle of the square and its turn
 void lgBlade(int i,int corner,vec3 tile){
  gl_Position=vec4(2.,2.,2.,1.);vCol=vec3(0.);
-${foliageVs?` vec4 A=texelFetch(lgTile,ivec2(i,0),0);
+${foliageVs?` vec4 A=texelFetch(lgTile,ivec2(i,0),0),C=texelFetch(lgTile,ivec2(i,2),0);
  vec2 at=tile.xy+lgTurn(A.xy,tile.z);
- float d=length(vec3(at.x,lkEye.y-1.4,at.y)-lkEye.xyz);
- if(d>lgThin.z)return;
- vec4 C=texelFetch(lgTile,ivec2(i,2),0);
- float many=lgMany(d),rank=C.w,kind=C.z,seed=C.y;
- if(rank>=many)return;
+ float d=length(vec3(at.x,lkEye.y-1.4,at.y)-lkEye.xyz),many=lgMany(d),rank=C.w,kind=C.z,seed=C.y;
+ if(rank>=many||d>lgThin.z)return;
  // --- what lies here
  vec2 tuft=tile.xy+lgTurn(A.zw,tile.z),uv=lgAt(tuft);if(max(abs(uv.x-.5),abs(uv.y-.5))>.5)return;
  vec4 plc=texture(lgPlace,uv);if(plc.w<=.12)return;
