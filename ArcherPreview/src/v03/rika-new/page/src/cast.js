@@ -255,7 +255,7 @@ function actor({id,record,scale,height,bust=null,puff=null,fit=null,limits=null}
   hangSheath(){if(api.sheathOn!==false)sheath?.before();},
   // after take(): the fingers on the hilt; on: [left, right]
   grasp(dt,sword,on){const N=api.now,what=N?onWay(N):null,led=!!motions?.list.find(m=>m.name==='draw')?.leads?.();if(api.bladeOn!==false&&N)blade?.update(dt,sword,on[1]&&!on[0]&&!N.inSheath&&!N.drawing&&!led&&N.rollT==null,on[1]&&!on[0]&&!N.inSheath,!!on[0],what);if(api.graspOn!==false)grasp?.update(dt,sword,on,scale,what);if(api.sheathOn!==false&&api.now)sheath?.update(dt,N,led);if(api.graspOn!==false)grasp?.last?.(scale,dt);api.collars?.();const hdt=pendingHelpersDt;pendingHelpersDt=null;girdle?.helpers(hdt);api.straps?.update(dt);api.cape?.update(dt);},
-  rest(){pendingHelpersDt=null;api.straps?.rest();clear?.rest();hang?.rest();limits?.rest?.();girdle?.rest();motions?.rest();grasp?.rest();sheath?.rest();blade?.rest();follow?.carriage?.rest();record.cloth?.rest();record.living?.rest();api.battle?.rest();bust?.reset();puff?.reset();fit?.rest();api.cape?.rest();},
+  rest(){pendingHelpersDt=null;shifted.setAll(0);api.straps?.rest();clear?.rest();hang?.rest();limits?.rest?.();girdle?.rest();motions?.rest();grasp?.rest();sheath?.rest();blade?.rest();follow?.carriage?.rest();record.cloth?.rest();record.living?.rest();api.battle?.rest();bust?.reset();puff?.reset();fit?.rest();api.cape?.rest();},
  };
  return api;
 }

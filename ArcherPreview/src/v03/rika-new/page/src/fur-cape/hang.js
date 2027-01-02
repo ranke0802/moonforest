@@ -160,15 +160,15 @@ export function createHang(names,base,C,R,down,spec=HANG){
     // Measure actual arm raise/abduction of THIS side only (independent of running speed or merely holding a lowered sword).
     const ux0=(A[g+3]-A[g])*sg,uy0=A[g+4]-A[g+1],uz0=A[g+5]-A[g+2],ulen=sq(ux0*ux0+uy0*uy0+uz0*uz0)+1e-9;
     const ux=ux0/ulen,uy=uy0/ulen,uz=uz0/ulen;
-    // Arm genuinely lifted laterally/upward or thrust forward-up (normal walk/run arm swing & horse reins stay below threshold -> 0).
+    // Arm genuinely lifted laterally/upward or thrust forward-up (normal walk/run arm swing, armed idle, & horse reins stay below threshold -> 0).
     // During an inverted acrobatic roll (upright < 0.7), gently widen the back/side clearance so tucked torso & sheath stay covered.
-    const armElev=smooth(-.52,.05,uy);
-    const armLat=smooth(.56,.82,ux);
-    const armFwdHigh=smooth(.58,.88,uz)*smooth(-.48,-.05,uy);
-    const rollFlip=1-smooth(.35,.80,pose.upright);
+    const armElev=smooth(-.24,.22,uy);
+    const armLat=smooth(.68,.90,ux);
+    const armFwdHigh=smooth(.66,.92,uz)*smooth(-.26,.12,uy);
+    const rollFlip=1-smooth(.40,.92,pose.upright);
     const target=clamp(Math.max(armElev,armLat,armFwdHigh*.85,rollFlip),0,1);
     on[s]=target>.02?1:0;stays[s]=0;
-    if(first){out[s]=target;pace[s]=0;}else{const k=1-Math.exp(-dt*(target>out[s]?18:13));out[s]+=(target-out[s])*k;if(out[s]<.002&&target===0)out[s]=0;pace[s]=0;}
+    if(first){out[s]=target;pace[s]=0;}else{const k=1-Math.exp(-dt*(target>out[s]?18:12));out[s]+=(target-out[s])*k;if(out[s]<.002&&target===0)out[s]=0;pace[s]=0;}
     {const k=first?1:1-Math.exp(-dt/(spec.late[0]+(spec.late[1]-spec.late[0])*runs));for(let e=0;e<3;e++)swing[q+e]+=((A[g+3+e]-A[g+e])*(e||s?1:-1)-swing[q+e])*k;}
     pose.high[s]=out[s];}
    pose.hilt=sheath?1:0;known=true;pose.shut=1;return pose;},
@@ -180,15 +180,15 @@ export function createHang(names,base,C,R,down,spec=HANG){
     const ax=A[g]*sg,ay=A[g+1],az_=A[g+2],ex=swing[s*3],ey=swing[s*3+1],ez=swing[s*3+2],len=sq(ex*ex+ey*ey+ez*ez)+1e-9;
     // Actual instantaneous upper-arm segment S -> E in this side's local frame (for local over-arm draping when lifted)
     const elx=A[g+3]*sg,ely=A[g+4],elz=A[g+5],adx=elx-ax,ady=ely-ay,adz=elz-az_,add=adx*adx+ady*ady+adz*adz+1e-9;
-    // how far the shoulder has come from where it was then: the yoke goes with it, but not far
-    let mx,my,mz;{const x=a0[g],y=a0[g+1],z=a0[g+2];mx=ax-(x*Q[0]+y*Q[3]+z*Q[6])*sg;my=ay-(x*Q[1]+y*Q[4]+z*Q[7]);mz=az_-(x*Q[2]+y*Q[5]+z*Q[8]);const m=sq(mx*mx+my*my+mz*mz)+1e-9,k=m/(1+m/spec.rise)/m;mx*=k;my*=k;mz*=k;}
-    // Short elbow-length A-line cape: upper arm stays cleanly under the cape; forearm/hand/sword below or ahead of the elbow hem draw cleanly in front (arm-over.js).
+    // how far the shoulder has come from where it was then: the yoke stays anchored cleanly on the shoulders (never hoisting upward with raised arms)
+    let mx,my,mz;{const x=a0[g],y=a0[g+1],z=a0[g+2];mx=ax-(x*Q[0]+y*Q[3]+z*Q[6])*sg;my=ay-(x*Q[1]+y*Q[4]+z*Q[7]);mz=az_-(x*Q[2]+y*Q[5]+z*Q[8]);const m=sq(mx*mx+my*my+mz*mz)+1e-9,k=m/(1+m/spec.rise)/m;mx*=k;my=clamp(my*k,-.018,.010);mz*=k;}
+    // Short elbow-length A-line cape: upper arm and white puff sleeve (armAt < 1.18) stay cleanly inside the cape even during attacks;
+    // only forearm bracer, wrist, hand and sword below/ahead of the elbow hem draw in front (arm-over.js).
     // Keep p.press active on upright motions so side cloth drapes smoothly over a raised arm; during an inverted acrobatic roll (upright < 0.75), tuck front edge behind the rolling limbs so tucked arms/sheath never pierce.
     const rollInv=1-smooth(.35,.80,p.upright);
     {const wristZ=A[g+8],fwdVis=Math.max(smooth(-.14,-.02,wristZ),go);
-     // While the front cape panel is closed (go≈0), only pull the lower forearm/hand (1.68+) in front when the elbow stays tucked inside the chest (e.g. sheathing).
      const elbowOut=Math.max(go,smooth(-.26,-.34,ely),smooth(.16,.24,elx));
-     const cutOpen=mix(1.68,mix(1.04,.72,go),elbowOut);
+     const cutOpen=mix(1.75,mix(1.42,1.30,go),elbowOut);
      p.press[s]=1-rollInv;
      p.cut[s]=mix(mix(2.4,cutOpen,fwdVis),.02,rollInv);}
     const last=s?h:h-1,exactStatic=go===0&&rollInv===0&&(hb===0||hb===1),Q0=Q[0],Q1=Q[1],Q2=Q[2],Q3=Q[3],Q4=Q[4],Q5=Q[5],Q6=Q[6],Q7=Q[7],Q8=Q[8],l0=l[0],l1=l[1],l2=l[2],u0=u[0],u1=u[1],u2=u[2],f0=f[0],f1=f[1],f2=f[2],ox=o_[0],oy=o_[1],oz=o_[2],sgScale=sg*scale;
@@ -240,7 +240,7 @@ export function createHang(names,base,C,R,down,spec=HANG){
        const wantY=cy+rArm*tailDrop;
        if(near>.001){
         if(wantY>py){
-         const lift=Math.min(.26,(wantY-py)*near*armCover);
+         const lift=Math.min(.16,(wantY-py)*near*armCover*smooth(1.5,4.0,k));
          Y[o+1]+=lift;
          if(lift>hemLift)hemLift=lift;
         }
@@ -256,7 +256,7 @@ export function createHang(names,base,C,R,down,spec=HANG){
      }
      for(let pass=0;pass<2;pass++){let a=Y[0],b_=Y[1],c_=Y[2];for(let k=1;k<K-1;k++){const o=k*3,x=Y[o],y=Y[o+1],z=Y[o+2];Y[o]=x*.5+(a+Y[o+3])*.25;Y[o+1]=y*.5+(b_+Y[o+4])*.25;Y[o+2]=z*.5+(c_+Y[o+5])*.25;a=x;b_=y;c_=z;}}
      T[0]=0;for(let k=1;k<K;k++){const o=k*3;T[k]=T[k-1]+sq((Y[o]-Y[o-3])**2+(Y[o+1]-Y[o-2])**2+(Y[o+2]-Y[o-1])**2);}
-     const targetHemY=hem[o0+d]+(hem[oB+d]-hem[o0+d])*hb+hemLift*.62;
+     const targetHemY=hem[o0+d]+(hem[oB+d]-hem[o0+d])*hb+hemLift*.42;
      let hk=K-1;while(hk>1&&Y[hk*3+1]<targetHemY)hk--;
      const yA=Y[hk*3+1],yB=hk<K-1?Y[(hk+1)*3+1]:yA-1e-6;
      const fracH=hk<K-1?clamp((yA-targetHemY)/(yA-yB+1e-9),0,1):0;
