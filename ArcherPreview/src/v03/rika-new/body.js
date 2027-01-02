@@ -63,17 +63,19 @@ export async function createNewRika({world,scene=world.scene,container,actor,car
  function hideOld(){
   for(let i=0;i<old.length;i++){const m=old[i];if(m.isVisible&&!m.isDisposed()){was.set(m,true);m.isVisible=false;(m.metadata??={}).wornUnder=true;/* its feet leave no prints and no rings on the water: hers do (look/trace-steps.js, water-wade.js) */}}
   if(skelCleanOn()&&container.skeletons?.length&&!scene.isDisposed){
+   const kept=scene._detachedSkeletons??(scene._detachedSkeletons=new Set());
    for(const sk of container.skeletons){
     if(hiddenSkels.has(sk)||sk.isDisposed?.())continue;
     const idx=scene.skeletons.indexOf(sk);
-    if(idx>=0){scene.skeletons.splice(idx,1);hiddenSkels.add(sk);skelCleanStats.detachedHeroSkels++;}
+    if(idx>=0){scene.skeletons.splice(idx,1);hiddenSkels.add(sk);kept.add(sk);skelCleanStats.detachedHeroSkels++;}
    }
   }
  }
  function showOld(){
   for(const m of was.keys())if(!m.isDisposed()){m.isVisible=true;delete m.metadata.wornUnder;}was.clear();
   if(hiddenSkels.size&&!scene.isDisposed){
-   for(const sk of hiddenSkels){if(!sk.isDisposed?.()&&!scene.skeletons.includes(sk))scene.skeletons.push(sk);skelCleanStats.detachedHeroSkels=Math.max(0,skelCleanStats.detachedHeroSkels-1);}
+   const kept=scene._detachedSkeletons;
+   for(const sk of hiddenSkels){kept?.delete(sk);if(!sk.isDisposed?.()&&!scene.skeletons.includes(sk))scene.skeletons.push(sk);skelCleanStats.detachedHeroSkels=Math.max(0,skelCleanStats.detachedHeroSkels-1);}
    hiddenSkels.clear();
   }
  }
