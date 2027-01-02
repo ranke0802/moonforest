@@ -1232,6 +1232,7 @@ export function setupV03(api){
    screen('title');title.setEnabled('load',canLoad());title.show();
    const staged=startAttract({behindVeil:true}).finally(()=>{state.titleStageDone=true;state.stagingTitle=false;});
    await Promise.race([staged,wait(4000)]);
+   api.world?.look?.readFigures?.();
    state.stagingTitle=false;state.revealed=true;title.setSceneReady(true);
    await opening.release();
    return true;
@@ -1734,6 +1735,7 @@ export function setupV03(api){
      const readyToReveal=(state.titleStageDone&&framed&&settled&&cloakReady)||wallElapsed>=TITLE_STAGE_LIMIT;
      if(readyToReveal){
       api.titleProbe?.('stop',state.pairTitle?'curtain':state.quietTime>=REVEAL_QUIET?'quiet':'limit');
+      api.world?.look?.readFigures?.();
       state.stagingTitle=false;state.stageUnseen=false;title.setCurtain(false);uncoverTitle();
       state.revealed=true;title.setSceneReady(true);loadTrace.finish(api.loadTraceContext?.()??null);
       if(state.pairTitle)loadTrace.after('title:two');

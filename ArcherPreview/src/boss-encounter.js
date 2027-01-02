@@ -598,10 +598,20 @@ export class BossEncounter {
       syncFoeTelegraphZone(this);
       if(dialoguePaused&&this.v03TelegraphZone)this.v03TelegraphZone.active=false;
     }
-    if(!(this.brain.flash>0))this._flashTint=null;
-    applyHitFlash(this.asset.meshes,this.brain.flash,this.brain.flashDuration,this._flashTint);
-    this.syncLighterFlash();
+    this._syncHitFlash();
     this.onChange(this);
+  }
+  _syncHitFlash(){
+    if(this.world?.v03?.titleFight){
+      if(this.brain)this.brain.flash=0;
+      this._flashTint=null;
+      applyHitFlash(this.asset?.meshes,0);
+      this.syncLighterFlash();
+      return;
+    }
+    if(this.brain&&!(this.brain.flash>0))this._flashTint=null;
+    applyHitFlash(this.asset?.meshes,this.brain?.flash??0,this.brain?.flashDuration||.45,this._flashTint);
+    this.syncLighterFlash();
   }
   syncLighterFlash(){
     const flashing=!!(this.brain&&this.brain.flash>0);
@@ -609,18 +619,17 @@ export class BossEncounter {
   }
   triggerFlash(duration=.45,{parry=false}={}){
     if(!this.brain)return;
+    if(this.world?.v03?.titleFight){this._syncHitFlash();return;}
     this.brain.flash=Math.max(0,duration);
     if(duration>0)this.brain.flashDuration=duration;
     this._flashTint=duration>0&&parry&&this.world?.gameplayV03?PARRY_FLASH_TINT:null;
-    applyHitFlash(this.asset?.meshes,this.brain.flash,this.brain.flashDuration||.45,this._flashTint);
-    this.syncLighterFlash();
+    this._syncHitFlash();
   }
   tickFlash(dt){
     if(!this.brain||!(this.brain.flash>0))return;
     this.brain.flash=Math.max(0,this.brain.flash-dt);
     if(this.brain.flash<=0)this._flashTint=null;
-    applyHitFlash(this.asset?.meshes,this.brain.flash,this.brain.flashDuration||.45,this._flashTint);
-    this.syncLighterFlash();
+    this._syncHitFlash();
   }
   alignPose(){
     // Keep source skeletal animation untouched. Separate planar root travel from the
@@ -788,8 +797,7 @@ export class BossEncounter {
           try{this.world?.v03?.onBossPostureBreak?.(this,{fromJustGuard:false});}catch(error){console.warn('[posture break]',error);}
         }else{
           this._flashTint=parryRiposte&&this.world?.gameplayV03?PARRY_FLASH_TINT:null;
-          applyHitFlash(this.asset?.meshes,this.brain.flash,this.brain.flashDuration,this._flashTint);
-          this.syncLighterFlash();
+          this._syncHitFlash();
         }
         const mourningPoise=!v03Heavy&&this.kind==='elena'&&this.phase===2&&this.brain.chapterMagic&&!this.brain.stagger&&this.brain.mode!=='down';
         if(blade){
@@ -887,7 +895,8 @@ export class BossEncounter {
   }
   playerBlocked(){
     this.gate.pending=[];
-    this.playerReaction.start(this.player.position.subtract(this.actor.position),{flashDuration:.45});
+    this.playerReaction.start(this.player.position.subtract(this.actor.position),{flashDuration:this.world?.v03?.titleFight?0:.45});
+    if(this.world?.v03?.titleFight)this.playerReaction.flashRemaining=0;
     const duration=this.kind==='goblin'?.5:PLAYER_BLOCK_GROGGY;
     this.onPlayerHit(duration,{force:true,reason:'blocked'});
     this.lastHit=`전사 공격 BLOCK · ${duration}초 그로기`;
@@ -932,8 +941,7 @@ export class BossEncounter {
       }
       if(this.actor&&!guarded)this.bossReaction.start(this.actor.position.subtract(this.player.position),{flashDuration:.45,recoil:false});
       this._flashTint=(isJust||wasMourningArmored)&&this.world?.gameplayV03?PARRY_FLASH_TINT:null;
-      applyHitFlash(this.asset?.meshes,this.brain.flash,this.brain.flashDuration,this._flashTint);
-      this.syncLighterFlash();
+      this._syncHitFlash();
       this.onDamage(this.player.position.add(new Vector3(0,playerDimensions(this.player).feedbackHeight,0)),'BLOCK',false,'block',0,false,null,this);this.onChange(this);
     }else{
       const swordParry=this.combat.trySwordParry?.(this,{source,grab,ignoresGuard,damage,heavy,push,line:this.attackLine?.line??null});
@@ -950,8 +958,7 @@ export class BossEncounter {
           if(away.lengthSquared()>1e-8)this.knockVelocity.copyFrom(away.normalize().scale(posture?.broken?7.2:5.2));
         }
         this._flashTint=this.world?.gameplayV03?PARRY_FLASH_TINT:null;
-        applyHitFlash(this.asset?.meshes,this.brain.flash,this.brain.flashDuration,this._flashTint);
-        this.syncLighterFlash();
+        this._syncHitFlash();
         const label=posture?.broken?'BREAK!':(isClash?'CLASH!':'PARRY');
         this.onDamage(this.player.position.add(new Vector3(0,playerDimensions(this.player).feedbackHeight+.18,0)),label,true,'block',0,false,null,this);
         this.onChange(this);
@@ -988,7 +995,8 @@ export class BossEncounter {
     // push (metres, 0.3 chapter foes): a longer shove than the 28 cm flinch.
     this.playerReaction.start(source?this.player.position.subtract(source):new Vector3(0,0,-1),{recoil:!landed&&(!superArmor||knockdown),...(push>.28?{distance:push}:{})});
     // Caught on the blade: the blade shows it (onSwordBlock). A body white all over reads as a hit (user 2026-12-28: "그냥 맞는거 처럼 보임").
-    if(guarded)this.playerReaction.flashRemaining=0;
+    // Never flash the hero's body white during the title attract showcase.
+    if(guarded||this.world?.v03?.titleFight)this.playerReaction.flashRemaining=0;
     if(knockdown)this.onPlayerHit(PLAYER_STAGGER,{knockdown:true,landed});
     else if(!grabImpact)this.onPlayerHit(PLAYER_STAGGER);
     this.lastHit=this.playerHp?`전사 피격 · −${damage}`:'전투 종료 · 보스를 다시 소환하세요';

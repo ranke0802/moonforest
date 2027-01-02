@@ -3,7 +3,7 @@
 import {lookOn,landSeason,listen} from './options.js';
 import {createLook} from './index.js';
 import {finalPossible} from './sky-final.js';
-import {begin,readBeside} from './wet-figures.js';
+import {begin,readAll,readBeside} from './wet-figures.js';
 import {askCover} from './turns.js';
 import {preparationCovered} from '../../boss-preparation.js';
 import {createFoeSight} from './trees-foe.js';
@@ -70,6 +70,8 @@ export function installLook({world,engine,touch=false,edition=world.edition,focu
   },
   // A game is begun, loaded, or another chapter with another hero: nobody is wet from before (wet-figures.js).
   begin,
+  // Finish pending wet-body vertex buffers behind a loading veil so figures never attach buffers mid-menu.
+  readFigures:readAll,
   // Before the ground and the scenery of the map are taken away.
   leave(){here=null;told=null;look.clear();},
   update(dt){look.update(dt);},
