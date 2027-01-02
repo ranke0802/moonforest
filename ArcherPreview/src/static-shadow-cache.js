@@ -31,7 +31,8 @@ export const staticShadowCacheDefault=({touch=false,v03=false,lowShadow=false}={
 export function staticShadowCacheAllowed(engine,device={}){
   const forced=new URLSearchParams(globalThis.location?.search??'').get('shadowcache');
   if(forced==='0')return false;
-  if(device?.ios===true&&forced!=='1')return false;
+  const canBlit=typeof engine?._gl?.blitFramebuffer==='function';
+  if(device?.ios===true&&forced!=='1'&&!(canBlit&&iosShadowBlit))return false;
   if(STATIC_SHADOW_CACHE_OPT_IN&&forced!=='1'&&!staticShadowCacheDefault(device))return false;
   return !engine.isWebGPU&&engine.webGLVersion>=2&&!!engine._features?.supportDepthStencilTexture;
 }
@@ -104,9 +105,12 @@ export function releaseCachedRenderLists(target){
 // somebody is drawn into makes no difference to the picture. Off: ?fast-still=0 (or ?fast=0).
 let patient=fastSwitch('still',value=>{patient=value;});
 let shadowSplitCache=fastSwitch('shadowsplit',value=>{shadowSplitCache=value;});
+let iosShadowBlit=fastSwitch('iosshadowblit',value=>{iosShadowBlit=value;});
 export const stillCastersWait=()=>patient;
 export function setStillCastersWait(value){patient=!!value;}
 export function setStaticShadowSplit(value){shadowSplitCache=!!value;}
+export const iosShadowBlitOn=()=>iosShadowBlit;
+export function setIosShadowBlit(value){iosShadowBlit=!!value;}
 export class StillCasters{
  constructor({wait=40,most=12,split=false}={}){this.wait=wait;this.most=most;this.split=split;this.drawn=[];this.waiting=[];this.count=0;this.since=-1;}
  /** wanted: the still casters of this picture in the order of the map's list; due: the map is to be drawn anew anyway. True: draw it now, with `drawn` in it. Together
@@ -143,11 +147,21 @@ export function installStaticShadowCache(lighting,{decorate}={}){
   decorate?.(cache);
   isolateCachedVertexArrays(cache);
   const map=cache.getShadowMap();
-  // Plain (non-comparison) depth so it can be read back by the copy pass.
-  map.createDepthStencilTexture(0,false,false,1,14,'MoonForestStaticShadowDepth');
+  const gl=engine._gl;
+  const forceBlit=new URLSearchParams(globalThis.location?.search??'').get('shadowblit')==='1';
+  const mainDepth=mainMap.depthStencilTexture;
+  const useBlit=!!gl&&typeof gl.blitFramebuffer==='function'&&(ios&&iosShadowBlit||forceBlit)&&!!mainDepth;
+  // When hardware depth blit is enabled (iOS WebGL2 -> Metal MTLBlitCommandEncoder, zero gl_FragDepth TBDR stall),
+  // match mainMap's exact depth-stencil internal format so gl.blitFramebuffer(DEPTH_BUFFER_BIT) is spec-identical.
+  if(useBlit){
+    map.createDepthStencilTexture(0,false,mainDepth._generateStencilBuffer!==false,1,mainDepth.format,'MoonForestStaticShadowDepth');
+  }else{
+    // Plain (non-comparison) depth so it can be read back by the copy pass.
+    map.createDepthStencilTexture(0,false,false,1,14,'MoonForestStaticShadowDepth');
+  }
   if(lighting.gameplayV03===true)installDepthOnly(cache);
   map.renderList=mainMap.renderList;
-  const casters=new StillCasters({split:true}),state={active:true,dirty:true,renders:0,copies:0,statics:casters.drawn,waiting:casters.waiting,position:new Vector3(NaN,0,0),direction:new Vector3(NaN,0,0),missing:false,levels:0};
+  const casters=new StillCasters({split:true}),state={active:true,dirty:true,renders:0,copies:0,blits:0,blitMode:useBlit,statics:casters.drawn,waiting:casters.waiting,position:new Vector3(NaN,0,0),direction:new Vector3(NaN,0,0),missing:false,levels:0};
   map.getCustomRenderList=()=>state.statics;
   const isReady=cache.isReady.bind(cache);
   cache.isReady=(...args)=>{const ready=isReady(...args);if(!ready)state.missing=true;return ready;};
@@ -172,9 +186,9 @@ export function installStaticShadowCache(lighting,{decorate}={}){
     readySet.add(renderMesh);return true;
   };
 
-  const renderer=new EffectRenderer(engine);
-  const copy=new EffectWrapper({engine,name:'moonforest-static-shadow-copy',fragmentShader:COPY_DEPTH,samplerNames:['staticDepth'],uniformNames:[]});
-  copy.onApplyObservable.add(()=>copy.effect.setDepthStencilTexture('staticDepth',map));
+  const renderer=useBlit?null:new EffectRenderer(engine);
+  const copy=useBlit?null:new EffectWrapper({engine,name:'moonforest-static-shadow-copy',fragmentShader:COPY_DEPTH,samplerNames:['staticDepth'],uniformNames:[]});
+  copy?.onApplyObservable.add(()=>copy.effect.setDepthStencilTexture('staticDepth',map));
 
   const forget=()=>{if(casters.forget())state.dirty=true;};
   const before=scene.onBeforeRenderTargetsRenderObservable.add(()=>{
@@ -193,9 +207,33 @@ export function installStaticShadowCache(lighting,{decorate}={}){
   });
   // The live map's own clear (depth = 1) runs first; then the cached depth
   // replaces it wholesale. Color writes are already off for PCF.
-  let triangles=null;
+  let triangles=null,blitVerified=false,blitFailed=false;
   const clear=mainMap.onClearObservable.add(()=>{
-    if(!state.active||!copy.effect?.isReady()||!map.depthStencilTexture)return;
+    if(!state.active||!map.depthStencilTexture)return;
+    if(useBlit&&!blitFailed){
+      const srcFb=map.renderTarget?._framebuffer,dstFb=mainMap.renderTarget?._framebuffer;
+      if(!srcFb||!dstFb||srcFb===dstFb)return;
+      const hadScissor=gl.isEnabled(gl.SCISSOR_TEST);
+      if(hadScissor)gl.disable(gl.SCISSOR_TEST);
+      const depthMask=gl.getParameter(gl.DEPTH_WRITEMASK);
+      if(!depthMask)gl.depthMask(true);
+      if(!blitVerified)while(gl.getError()!==gl.NO_ERROR){}
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER,srcFb);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,dstFb);
+      gl.blitFramebuffer(0,0,size,size,0,0,size,size,gl.DEPTH_BUFFER_BIT,gl.NEAREST);
+      const err=blitVerified?0:gl.getError();
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER,null);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,engine._currentFramebuffer??dstFb);
+      if(!depthMask)gl.depthMask(false);
+      if(hadScissor)gl.enable(gl.SCISSOR_TEST);
+      if(err!==0){
+        blitFailed=true;state.active=false;state.blitMode=false;forget();
+        console.warn('[MoonForest] static shadow depth blit failed, disabling static shadow cache:',err);
+        return;
+      }
+      blitVerified=true;state.blits++;state.copies++;return;
+    }
+    if(!copy?.effect?.isReady())return;
     const depth=engine.depthCullingState,depthFunction=depth.depthFunc,depthWrite=depth.depthMask;
     if(shortCopy&&copy.effect===copy.drawWrapper.effect){
       const {effect}=copy,stencil=engine.stencilState,tested=depth.depthTest,stencilled=stencil.stencilTest;
@@ -210,7 +248,7 @@ export function installStaticShadowCache(lighting,{decorate}={}){
     depth.depthFunc=depthFunction??515;depth.depthMask=depthWrite;
     renderer.restoreStates();state.copies++;
   });
-  const restoreCache=engine.onContextRestoredObservable?.add(()=>{state.dirty=true;triangles=null;});
+  const restoreCache=engine.onContextRestoredObservable?.add(()=>{state.dirty=true;triangles=null;blitVerified=false;});
   state.invalidate=()=>{state.dirty=true;};
   // Map replaced (SceneLighting.releaseRenderLists): forget the last casters; the next draw redoes the cache.
   state.releaseLists=()=>{forget();releaseCachedRenderLists(map);};
@@ -218,7 +256,7 @@ export function installStaticShadowCache(lighting,{decorate}={}){
     scene.onBeforeRenderTargetsRenderObservable.remove(before);mainMap.onClearObservable.remove(clear);
     if(restoreCache)engine.onContextRestoredObservable?.remove(restoreCache);
     if(triangles){engine.releaseVertexArrayObject(triangles);triangles=null;}
-    copy.dispose();renderer.dispose();cache.dispose();state.active=false;
+    copy?.dispose();renderer?.dispose();cache.dispose();state.active=false;
   };
   scene.onDisposeObservable.addOnce(()=>state.dispose());
   return state;
