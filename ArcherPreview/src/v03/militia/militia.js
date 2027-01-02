@@ -348,7 +348,7 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
    if(disposed||!api.world?.scene||typeof api.world.scene.getUniqueId!=='function')return Promise.resolve(false);
    if(armsMap!==map||!arms){
     arms?.dispose();arms=null;armsMap=map;const village=map==='village',always=Object.values(fighters).filter(row=>row.always&&content?.NPCS?.some?.(npc=>npc.map===map&&fighters[npc.id]===row)).flatMap(row=>row.sheath?[row.weapon,row.sheath]:[row.weapon]),here=village||content?.NPCS?.some?.(npc=>npc.map===map&&fighters[npc.id]?.always);
-    if(here){arms=makeArms({scene:api.world.scene,wanted:village?null:always,rack:village?RACK:null,heightAt:ground});}
+    if(here){arms=makeArms({scene:api.world.scene,world:api.world,wanted:village?null:always,rack:village?RACK:null,heightAt:ground});}
    }
    drillJob??=Promise.resolve(getDrill()).then(value=>{drill=value;}).catch(error=>{drillJob=null;console.warn('[MoonForest 0.4] militia drill',error);});
    return Promise.all([arms?.ready,drillJob]).then(()=>true,()=>false);
