@@ -46,7 +46,8 @@ export function aheadGround(ctx){
 export const PRINTS_AFTER=5;
 export function createGround(ctx){
  const {scene,map,options}=ctx;if(!siteMaps.includes(map.mapId)||!(scene.getEngine().webGLVersion>=2))return null;
- let gone=false,round=0,laid=null,cover=null,site=null,meadow=null,rocks=null,bloom=null,away=null,siteMs=0;const art=groundArt({scene,asset:ctx.asset}),tone=createGroundTone(ctx),water=waterGround(ctx),trace=traceGround(ctx),clear=createClearings(ctx);
+ let gone=false,round=0,laid=null,laidSig='',rebuilding=false,cover=null,site=null,meadow=null,rocks=null,bloom=null,away=null,siteMs=0;const art=groundArt({scene,asset:ctx.asset}),tone=createGroundTone(ctx),water=waterGround(ctx),trace=traceGround(ctx),clear=createClearings(ctx);
+ const overlaySig=o=>!o?'':JSON.stringify({r:o.removedBaseIds??[],i:(o.instances??[]).map(x=>[x.instanceId,x.assetId,x.sourceInstanceId??'',x.transform?.position,x.transform?.scale,x.attachment?.offset??0])});
  ctx.groundWearsWater=true;   // L4's stand-in for today's ground stays away (water-ground.js)
  // Everything at once: the new ground, meadow, flowers and rocks for the old ones, or the other way round. No frame shows half of it.
  let whole=false,worn=true;
@@ -68,8 +69,11 @@ export function createGround(ctx){
  }
  const shutGate=()=>{seen=-1;vista?.meadow?.dispose();vista?.cover?.dispose();freeSite(vista?.site);vista=null;};
  // Works out what stands where and makes the new land of it.
+ // Keeps the previous ground visible until the replacement shaders/meshes are fully compiled, then swaps atomically (zero legacy-ground flash).
  async function make(mine){
-  laid=map.placementOverlay??null;const placements=standsOf(map),plan=await slowly(siteRows({id:map.mapId,terrain:map.terrain,placements}),mine);if(!plan)return;
+  const targetOverlay=map.placementOverlay??null,targetSig=overlaySig(targetOverlay);
+  laid=targetOverlay;laidSig=targetSig;
+  const placements=standsOf(map),plan=await slowly(siteRows({id:map.mapId,terrain:map.terrain,placements}),mine);if(!plan)return;
   const file=await art.rocks;if(left(mine))return;let great=null;try{great=file&&await slowly(greatSteps(file),mine);}catch(error){console.warn('[MoonForest look] the great rocks',error);}if(left(mine))return;
   const stones=await slowly(stoneSteps({placements,terrain:map.terrain,site:plan,kin:map.mapId==='monster-forest'?.5:0,great:great?.length??0}),mine);if(!stones)return;
   // the forms are the same on every map: worked out once, kept with the painted grounds
@@ -77,22 +81,37 @@ export function createGround(ctx){
   await slowly(stampSteps(plan,stones,forms),mine);if(left(mine))return;const table=await slowly(tileSteps(plan,map.terrain),mine);if(!table)return;const tile=await slowly(meadowTile(ctx.touch),mine);if(!tile)return;
   await art.promise;if(left(mine))return;if(!art.ready)throw new Error('its painted grounds did not come');
   const beds=await slowly(bedSteps({noise:art.noiseData,n:NOISE_SIZE,site:plan}),mine);if(!beds)return;
-  // One thing after the other on its way to the graphics card, a frame between them.
-  const with_={...ctx,art,site:plan,tone,clear,trace};site=siteTextures(plan,scene);if(await turn(mine))return;
-  meadow=createMeadow({...with_,table,tile});if(await turn(mine))return;bloom=createBloom({...with_,beds,hero:meadow.hero,law:meadow.law});if(await turn(mine))return;rocks=createStones({...with_,stones,table:forms});if(await turn(mine))return;
-  // The ground's material last: the engine draws solid things in the order in which their materials were made. The ground is the dearest to paint, grass the cheapest: what blades and stones hide is never painted.
-  cover=createGroundCover({scene,map,art,site,tone,light:ctx.light,water,trace,knows:knowsFirst(snowy(ctx))});printsIn=printsBuilt(scene.getEngine())?0:PRINTS_AFTER;
-  await Promise.all([cover.ready,meadow.waiting,bloom?.waiting,rocks.waiting]);if(left(mine))return;const painted=await cover.build();if(left(mine))return;if(!painted)throw new Error('its program could not be built');whole=true;wear(worn);
+  // Build replacement assets into locals so any currently worn ground stays rendered until compilation finishes.
+  let nSite=null,nMeadow=null,nBloom=null,nRocks=null,nCover=null;
+  const dropNext=()=>{nRocks?.dispose();nBloom?.dispose();nMeadow?.dispose();nCover?.dispose();freeSite(nSite);};
+  try{
+   const with_={...ctx,art,site:plan,tone,clear,trace};nSite=siteTextures(plan,scene);if(await turn(mine)){dropNext();return;}
+   nMeadow=createMeadow({...with_,table,tile});nMeadow.show(false);if(await turn(mine)){dropNext();return;}
+   nBloom=createBloom({...with_,beds,hero:nMeadow.hero,law:nMeadow.law});nBloom?.show(false);if(await turn(mine)){dropNext();return;}
+   nRocks=createStones({...with_,stones,table:forms});nRocks.show(false);if(await turn(mine)){dropNext();return;}
+   nCover=createGroundCover({scene,map,art,site:nSite,tone,light:ctx.light,water,trace,knows:knowsFirst(snowy(ctx))});
+   await Promise.all([nCover.ready,nMeadow.waiting,nBloom?.waiting,nRocks.waiting]);if(left(mine)){dropNext();return;}
+   const painted=await nCover.build();if(left(mine)){dropNext();return;}
+   if(!painted)throw new Error('its program could not be built');
+  }catch(err){dropNext();throw err;}
+  // Atomic swap: dispose previous bundle and immediately wear the newly compiled one in the same frame.
+  const oldCover=cover,oldMeadow=meadow,oldBloom=bloom,oldRocks=rocks,oldSite=site;
+  shutGate();
+  site=nSite;meadow=nMeadow;bloom=nBloom;rocks=nRocks;cover=nCover;
+  printsIn=printsBuilt(scene.getEngine())?0:PRINTS_AFTER;
+  whole=true;wear(worn);
+  if(oldCover&&oldCover!==cover)oldCover.dispose();
+  oldRocks?.dispose();oldBloom?.dispose();oldMeadow?.dispose();freeSite(oldSite);
   ctx.trodden=(x,z)=>trodden(plan,x,z);   // whoever lets something fall asks where the ground is bare (wet dots of drops: figures-index.js)
  }
  // Takes down what make() has made, and what it is making just now.
  function strip(){
-  round++;ctx.trodden=null;const on=worn;if(whole)wear(false);worn=on;whole=false;away?.back();away=null;shutGate();rocks?.dispose();bloom?.dispose();meadow?.dispose();cover?.dispose();freeSite(site);cover=site=meadow=bloom=rocks=null;
+  round++;rebuilding=false;ctx.trodden=null;const on=worn;if(whole)wear(false);worn=on;whole=false;away?.back();away=null;shutGate();rocks?.dispose();bloom?.dispose();meadow?.dispose();cover?.dispose();freeSite(site);cover=site=meadow=bloom=rocks=null;
  }
  // Fulfilled when the new ground can be drawn. Should it not come about (a file, a program), then when the old one stands there after all: the game no longer fetches that by itself (village-ground.js, nature-meadow.js).
  // The land beyond the gate belongs to the arrival too, if it is there by then: one plain colour stands for it until its own ground can be drawn (village-plains-outskirts-ground.js).
  const beyond=()=>openGate().catch(error=>console.warn('[MoonForest look] the plains before the gate',error));
- const start=()=>{const mine=++round;return make(mine).then(()=>{if(map.mapId==='village'&&whole&&!left(mine))return beyond();}).catch(async error=>{console.warn('[MoonForest look] ground',error);if(left(mine))return;strip();laid=map.placementOverlay??null;try{await map.oldGround?.();map.oldMeadow?.();}catch(again){console.warn('[MoonForest look] the old ground',again);}});};
+ const start=()=>{const mine=++round;rebuilding=true;return make(mine).then(()=>{if(!left(mine)){rebuilding=false;if(map.mapId==='village'&&whole)return beyond();}}).catch(async error=>{if(!left(mine))rebuilding=false;console.warn('[MoonForest look] ground',error);if(left(mine))return;strip();laid=map.placementOverlay??null;laidSig=overlaySig(laid);try{await map.oldGround?.();map.oldMeadow?.();}catch(again){console.warn('[MoonForest look] the old ground',again);}});};
  let ready=start();
  // What of it is in the picture is asked when the frame is drawn: the game tells the look the time before it moves the camera (main.js), and where a told scene cuts from one place to another the first picture of the new place would have
  // the squares of the old one, that is a bare field.
@@ -108,8 +127,8 @@ export function createGround(ctx){
   // dt: the time since it was asked last, now: that of this picture alone (index.js).
   update(dt,now=dt){
    if(gone||!worn)return;tone.update(dt);
-   // The author has moved something in his editor (or his own places came after the map): the land is laid once more round it.
-   if(whole&&(map.placementOverlay??null)!==laid){strip();ready=start();}if(!whole)return;
+   // The author has moved something in his editor (or his own places came after the map): only rebuild when layout actually changed, and keep the previous ground visible until the new one is ready.
+   if(whole&&!rebuilding&&(map.placementOverlay??null)!==laid){const nextOverlay=map.placementOverlay??null,nextSig=overlaySig(nextOverlay);if(nextSig===laidSig){laid=nextOverlay;}else{ready=start();}}if(!whole)return;
    // Elena's domain puts the whole world away (elena-domain.js): grass and stones keep out of it, too.
    const domain=map.elenaDomainActive===true;if(domain!==hushed){hushed=domain;cover.lay(false);meadow.rest();bloom?.rest();rocks.rest();vista?.meadow?.rest();}if(domain)return;
    // The prints of feet come with a program of their own, built unseen when the first pictures have run for a while; snow as soon as there is any.

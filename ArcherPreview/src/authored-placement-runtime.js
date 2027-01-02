@@ -424,7 +424,9 @@ export class AuthoredPlacementRuntime {
   const obstacles=visible.flatMap(record=>record.obstacles??[]),revision=(this.world.placementRevision??0)+1;
   if(this.publish){
    const replaced=this._publishNavigation(obstacles,revision,editedCaveClearance);this._suppressBase(replaced);
-   this.world.placementRevision=revision;this.world.authoredPlacementRecords=visible;this.world.placementOverlay=clone(next);
+   const publishedOverlay=deferFull?clone(deferFull):clone(next);
+   const sameOverlay=forceSameRevision&&this.world.placementOverlay&&JSON.stringify(this.world.placementOverlay)===JSON.stringify(publishedOverlay);
+   this.world.placementRevision=revision;this.world.authoredPlacementRecords=visible;if(!sameOverlay)this.world.placementOverlay=publishedOverlay;
   }
   this.stats.commits++;
   this.outlines=preparedOutlines;for(const entry of this.outlines.entries){const tier=entry.record.instance.assetId==='chest-common'?entry.record.instance.chest?.tier??1:0;if(tier){entry.record.placement.lootTier=tier;entry.inkWidth=.028;entry.mesh.instancedBuffers.villageInkTint=Color3.FromHexString(lootRarity(tier).color);}}this.outlines.drawing=false;this.outlines.next=0;this.outlines.observer=this.scene.onBeforeRenderObservable.add(()=>this.outlines?.update(performance.now()));this._rebuildVisibility();
