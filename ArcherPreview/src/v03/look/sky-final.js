@@ -25,9 +25,10 @@ import {doneFor} from './sky-done.js';
 import {createStraight} from './sky-straight.js';
 import {canvasHasSamples,createJoined} from './sky-joined.js';
 import {joinedWanted} from './canvas.js';
-import {followFast} from '../../fast-switch.js';
+import {fastSwitch,followFast} from '../../fast-switch.js';
 
 let straightFix=true;followFast('straightfix',value=>{straightFix=value;});
+let blurCut=fastSwitch('blurcut',value=>{blurCut=value;});
 
 const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t);};
 // Crispness inside a program sees one neighbour an axis where the pass saw two: as much more of it.
@@ -111,7 +112,10 @@ export function createFinal({scene,engine,camera,map,options,light,touch,season=
    // 2-frame window absorbs 1-frame phase jitter (e.g. camera moved in onAfterRender during a 34ms frame, divided by next 16ms frame) without weakening steady sprint, gallop, dodge or fast-turn blur.
    const v=straightFix&&was.dt>0?Math.min(v1,(far+was.far)/(effDt+was.dt)):v1;
    const rate=straightFix&&was.dt>0?Math.min(rate1,(turned+was.turned)/(effDt+was.dt)):rate1;
-   const need=options.on('blur')?Math.max(smooth(5.0,7.6,v),.85*smooth(1.7,3.6,rate)):0;live.speed=v;live.blur+=(need-live.blur)*Math.min(1,effDt*(need>live.blur?12:7));if(live.blur<.01&&need===0)live.blur=0;
+   // Speed 9A (?fast-blurcut=0): default walk multiplier 1.4x pushes ordinary running to ~5.5-5.9 m/s, which tripped the
+   // legacy 5.0 m/s threshold into full-screen copyTexSubImage2D + 8-tap lookSmear on 90% of normal running frames even
+   // though the shader blur vector stayed below its 0.0012 cutoff (0 px blur). Keep real sprint (>=7.1 m/s), gallop, dodge and fast turns intact.
+   const need=options.on('blur')?Math.max(smooth(blurCut?6.2:5.0,blurCut?8.2:7.6,v),.85*smooth(1.7,3.6,rate)):0;live.speed=v;live.blur+=(need-live.blur)*Math.min(1,effDt*(need>live.blur?12:7));if(live.blur<.01&&need===0)live.blur=0;
    n0.turn[0]=pz>.2?-px/pz/(2*fov*aspect)*open:0;n0.turn[1]=pz>.2?-py/pz/(2*fov)*open:0;
    n0.going[0]=Vector3.Dot(D,R)*open;n0.going[1]=Vector3.Dot(D,U)*open;n0.going[2]=Vector3.Dot(D,F)*open;
    was.far=far;was.turned=turned;was.dt=effDt;
