@@ -95,8 +95,8 @@ export function createTrees(ctx){
   show(on){if(on===worn)return;worn=on;if(!prepared||disposed)return;if(on){hide();view.rest(true);field.visible=true;}else{falls.reset();if(felled){felled=0;field.setTrees(rows);}bare();view.rest(false);field.visible=false;}},
   /** One tree gives way as a whole: share 0..1 of it stays (1: it comes back). tree: its name in the map's list. The eye's own rule is ctx.veil. */
   fadeTree(tree,share){return view?.fade(tree,share)??false;},
-  // The season is read every frame (trees-draw.js turns the crowns over).
-  season(){},
+  // The season is read every frame (trees-draw.js turns the crowns over); `at` snaps immediately (settings / initial reveal).
+  season(_name,at=false){if(at&&field)field.snapSeason?.();},
   update(dt){
    if(!field?.shown||!view)return;watch();field.update(ctx.focus,dt);if(view.update(dt,ctx.focus())){const ghosts=falls.ghosts;if(ghosts.length||felled||falls.turning){felled=ghosts.length;field.fell(falls.numbers);if(field.trees.length!==rows.length+felled)field.setTrees(felled?[...rows,...ghosts]:rows);}field.touch();}
    // the game goes on bringing its models: whatever has come since is hidden too

@@ -104,7 +104,7 @@ import './map-resource-inspector.css';
 import { BossBattle } from './boss-battle.js';
 import {releaseNpcInteriorInkResources,setupInteriorInkSettings} from './character-interior-ink.js';
 import {setInkScreenFade} from './character-ink-shaders.js';
-import {setupInkTone} from './ink-tone.js';
+import {setupInkTone,onInkTone} from './ink-tone.js';
 import { BossSelection, bossSelectionHelp, summonSelectedBoss } from './boss-selection.js';
 import {MonsterSelection,MONSTER_NAMES,monsterSelectionHelp,summonSelectedMonster} from './monster-selection.js';
 import { loadVillage } from './village-environment.js';
@@ -563,7 +563,7 @@ if(import.meta.hot)import.meta.hot.dispose(()=>buildingTextures?.dispose());
 const movementSpeedSettings=setupMovementSpeedSettings({host:$('#common-speed-settings .settings-section-body'),storage:equipmentStorage,onChange:value=>controller?.setMovementSpeed?.(value)});
 const swordTrailSettings=setupSwordTrailSettings({host:$('.settings-display-options'),storage:equipmentStorage,onChange:value=>{swordTrail?.setEnabled(value);renderActivity.wake();frameLoop?.invalidate();}});
 setInkScreenFade(!!versionRoute.edition);
-if(versionRoute.edition==='moonforest-0.4')setupInkTone();
+if(versionRoute.edition==='moonforest-0.4'){setupInkTone();onInkTone(()=>{renderActivity.wake();frameLoop?.invalidate();});}
 const interiorInkSettings=setupInteriorInkSettings({...(versionRoute.edition?{key:'moonforest-interior-ink-v3'}:null),host:$('.settings-display-options'),storage:equipmentStorage,onToggle:setInteriorLinesEnabled,onChange:()=>{renderActivity.wake();frameLoop?.invalidate();}});
 const qualityRestore=setupQualityRestoreSettings({...qualityRestoreConfigFor({edition:versionRoute.edition,touchDevice}),host:$('.settings-display-options'),storage:equipmentStorage,onChange:value=>{setFarOutlinesEnabled(value.farOutlines);applyAdaptiveShadows();renderActivity.wake();frameLoop?.invalidate();}});setFarOutlinesEnabled(effectiveQualityRestore().farOutlines);
 if(import.meta.hot)import.meta.hot.dispose(()=>swordTrailSettings.dispose());
@@ -1655,6 +1655,7 @@ async function loadCharacter() {
     loadDiagnostics.finish();loadMark('load:first-frames');
     mapResourceInspector.captureReady();
     if(world.villageStreaming)world.villageStreaming.active=true;await land;loadMark('load:land');await settleWorldBehindCover();assertFrameHealthy();
+    world.v03Remaster?.apply?.({instantWeather:true});world.look?.syncOptions?.();applyRenderQuality();render(0);
     loadMark('load:complete');endAhead();
     loadingView.reveal(loadingGeneration);showMinimap();
     if(typeof programQueueFor==='function')programQueueFor(engine)?.trickle?.();
@@ -1858,7 +1859,7 @@ function render(dt) {
   // Behind the title's curtain: one frame of four, with the time of the others.
   if(world.v03?.worldUnseen){unseenDt+=dt;if((coveredFrames=(coveredFrames+1)%4)!==0)return;dt=Math.min(.1,unseenDt);unseenDt=0;}else unseenDt=0;
   if(world.coveredDraw&&loadingAsset&&(!ready||world.coveredDraw.waits>0)){world.coveredDraw.held=(world.coveredDraw.held|0)+1;return;}
-  if(!simulateFrame){syncCameraFocus(0);world.caveCamera?.beginFrame();world.outdoorCamera?.beginFrame();if(typeof syncLowerFraming==='function')syncLowerFraming(0,true);syncCaveFog();world.scene.render(!(world.caveCamera?.applied||world.outdoorCamera?.applied));screenProjection.beginFrame();updateStaminaNotice();updateHealthBars();goldLootView.project(screenProjection);world.outdoorCamera?.endFrame();world.caveCamera?.endFrame();return;}
+  if(!simulateFrame){syncCameraFocus(0);if(!world.v03?.blocksGame){world.v03Remaster?.apply?.();world.look?.update?.(0);}world.caveCamera?.beginFrame();world.outdoorCamera?.beginFrame();if(typeof syncLowerFraming==='function')syncLowerFraming(0,true);syncCaveFog();world.scene.render(!(world.caveCamera?.applied||world.outdoorCamera?.applied));screenProjection.beginFrame();updateStaminaNotice();updateHealthBars();goldLootView.project(screenProjection);world.outdoorCamera?.endFrame();world.caveCamera?.endFrame();return;}
   const framePreludeStart=frameDiagnostics.mark();
   elapsed += dt;
   world.tick(elapsed);
@@ -2367,7 +2368,7 @@ try {
     world.cavePlatforms=cavePlatforms;
     remaster.attachNature({meadow:createV03NatureMeadow(world,{ios:iosDevice}),weather:createV03NatureWeather(world,{ios:iosDevice}),caveSanctuary,cavePlatforms});
     world.scene.onDisposeObservable.addOnce(()=>{remaster.dispose();world.caveSanctuary=null;world.cavePlatforms=null;});
-    try{world.look=(await lookGame)?.installLook({world,engine,touch:touchDevice,foes:()=>boss?.encounters??null,tall:()=>playerDimensions(actor)?.height??1.6,focus:()=>{const told=world.v03?.cameraFocus;return told&&Number.isFinite(told.x)?told:actor?.position??null;}})??null;}catch(error){console.warn('[MoonForest look] left out',error);world.look=null;}
+    try{world.look=(await lookGame)?.installLook({world,engine,touch:touchDevice,foes:()=>boss?.encounters??null,tall:()=>playerDimensions(actor)?.height??1.6,focus:()=>{const told=world.v03?.cameraFocus;return told&&Number.isFinite(told.x)?told:actor?.position??null;},onChange:()=>{renderActivity.wake();frameLoop?.invalidate();}})??null;}catch(error){console.warn('[MoonForest look] left out',error);world.look=null;}
   }
   world.frameDiagnostics=frameDiagnostics;loadMark('start:look');
   // 0.3: freeze drawn character materials (v03/actor-material-freeze.js); on trial with ?matfreeze=1.
@@ -3333,6 +3334,8 @@ try {
       // How the warrior fights now: the longsword's guards, sword and shield, or plain swings (guards turned off).
       // The title's fight: the longsword is there and in her hands (no shield), or the record's own things again.
       longsword:()=>ensureV03Longsword(),dressAgain:()=>townServices?.apply?.(),wornReady:()=>equipment?.whole?.(),dressHero:()=>world.dressHero?.(),heroAhead:()=>{if(world.dressHero)void openHerFiles();},
+      refreshView:()=>{renderActivity.wake();frameLoop?.invalidate();},
+      cloakReady:()=>!world.newRika?.rika?.cloak||world.newRika.rika.cloak.ready===true,
       combatStyle:()=>world.v03?.party?.style??(townServices?.shieldSlotEmpty?(swordsmanshipMode()?'longsword':'plain'):'shield'),
       shieldWorn:()=>!world.v03?.party?.on&&!!townServices?.shieldWorn,
       // Chapter 2 (v03/party): the player's model to hide and to copy, what a blow is worth, how far one may go.

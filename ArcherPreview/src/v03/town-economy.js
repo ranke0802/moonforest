@@ -29,7 +29,8 @@ export function normalizeTown(raw,legacy={}){
   bag['purple-cloak']=1;
   const swords={original:'oathblade','teal-bronze':'bronze-blade','violet-silver':'violet-blade','soldier-sword':'field-sword'};
   const shields={original:'field-shield','teal-bronze':'oak-shield','violet-silver':'silver-shield'};
-  const gear={...defaultGear,cloak:'fur-cape'};
+  const initialCloak=Object.hasOwn(legacy,'cloak')?(CLOAK_CHOICE_TO_ITEM[legacy.cloak]??null):'fur-cape';
+  const gear={...defaultGear,cloak:initialCloak};
   if(swords[legacy.sword])bag[gear.sword=swords[legacy.sword]]=1;
   if(shields[legacy.shield])bag[gear.shield=shields[legacy.shield]]=1;
   if(legacy.armor==='leather')bag[gear.armor='leather-coat']=1;

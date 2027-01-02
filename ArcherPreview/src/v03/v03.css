@@ -58,8 +58,8 @@ html[data-v03-screen="opening"] #app>:not(#viewport):not(#loading):not(dialog){v
    cosmic cut under full black, seen only through the pointer's light, a burst
    of motes on a click, and a gold progress line along the bottom. */
 .v03-veil{position:absolute;inset:0;overflow:hidden;opacity:0;pointer-events:none;transition:opacity .65s ease;touch-action:none}
-.v03-title.is-shown:not(.scene-ready) .v03-veil{opacity:1;pointer-events:auto}
-.v03-title.scene-ready .v03-veil{transition-duration:.65s}
+.v03-title.is-shown:not(.scene-ready) .v03-veil{opacity:1;pointer-events:auto;transition:none}
+.v03-title.scene-ready .v03-veil{transition:opacity .65s ease}
 .v03-veil[hidden]{display:none!important}
 /* Rising dust: small dots moved by the compositor (was a tiled background whose position animated: a screen-sized repaint every frame, 2026-11-20 review). */
 .v03-veil-dust{position:absolute;inset:0;pointer-events:none}

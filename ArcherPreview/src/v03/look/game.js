@@ -13,7 +13,7 @@ askCover(preparationCovered);
 // Where folds, hems and what lies under a cape are on a figure is read beside the game (wet-body-worker.js), for the wet cloth. (This file itself comes beside the start: canvas.js.)
 if(typeof Worker==='function')readBeside(()=>new Worker(new URL('./wet-body-worker.js',import.meta.url),{type:'module'}));
 
-export function installLook({world,engine,touch=false,edition=world.edition,focus=()=>null,tall=()=>1.7,foes=()=>null}){
+export function installLook({world,engine,touch=false,edition=world.edition,focus=()=>null,tall=()=>1.7,foes=()=>null,onChange=null}){
  if(edition!=='moonforest-0.4'||!lookOn()||!finalPossible(engine))return null;
  let told=null,lay=0;   // what a told scene has said, and how deep snow lay before it
  const at={x:0,y:0,z:0},scene=world.scene,season=()=>{if(told?.season)return told.season;const own=landSeason();return own!=='auto'?own:world.v03?.story?.landSeason?.()??'spring';};
@@ -22,8 +22,19 @@ export function installLook({world,engine,touch=false,edition=world.edition,focu
  // Whom she fights: no crown and no rock stands between him and the lens either.
  const sight=createFoeSight(),foe=()=>sight(foes(),focus(),world.v03?.chainFoe??null);
  const look=createLook({scene,engine,camera:world.camera,map:world,touch,season,tall,partner,foe,focus:()=>{const f=focus();if(f){at.x=f.x;at.y=f.y;at.z=f.z;}else{const t=world.camera.target;at.x=t.x;at.y=t.y-1.3;at.z=t.z;}return at;}});
- // The player turns the season in the settings: at once, not with the next look at the story a second later.
- const stop=listen(id=>{if(id==='season'&&here)look.turn();});
+ // The player turns the season or toggles a look option in settings: apply immediately (even while settings dialog pauses dt=0).
+ const stop=listen(id=>{
+  if(id==='season'&&here){
+   look.turn(true);
+   world.v03Remaster?.apply?.({instantWeather:true});
+   look.ctx.light.snapFall?.();
+   look.update(0);
+  }else if(here){
+   look.ctx.light.snapFall?.();
+   look.update(0);
+  }
+  onChange?.();
+ });
  let here=null,took=null;
  const api={
   look,get final(){return look.final;},
@@ -31,8 +42,15 @@ export function installLook({world,engine,touch=false,edition=world.edition,focu
   ahead(){return look.ahead();},
   // The map stands (its models may still be coming in): parts are made, their files fetched, their programs built. Until a part can be drawn the land is as it was.
   arrive(){
-   if(here===world.mapId)return;here=world.mapId;const from=performance.now();look.mapChanged();took={here,made:Math.round(performance.now()-from)};const mine=took;
+   if(here===world.mapId)return;here=world.mapId;const from=performance.now();look.mapChanged();world.v03Remaster?.apply?.({instantWeather:true});look.ctx.light.snapFall?.();look.update(0);took={here,made:Math.round(performance.now()-from)};const mine=took;
    for(const row of look.parts)row.part.ready?.then?.(()=>{mine[row.name]=Math.round(performance.now()-from);});   // how long each part took to be there (inspect)
+  },
+  syncOptions(){
+   if(!here)return;
+   look.turn(true);
+   look.ctx.light.snapFall?.();
+   look.update(0);
+   onChange?.();
   },
   // The new land is ready to be seen, or so many milliseconds are over: the picture of a start or an arrival stays up that long at most. The old scenery is not there to stand in for it (sky-old.js).
   settled(most=2500){

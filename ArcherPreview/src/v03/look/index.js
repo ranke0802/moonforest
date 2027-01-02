@@ -92,7 +92,7 @@ export function createLook({scene,engine,camera,map,touch=false,quality='high',p
  }
  // The story may turn the season while one stands on the map (chapter 2, E28): ctx.season is what holds now; a part that made something of it paints itself over in its season(name).
  // at: at once, while nobody sees it.
- let ask=0;function turn(at=false){const name=season();if(name===ctx.season)return;ctx.season=name;light.season(name,at===true);for(const row of live)try{row.part.season?.(name);}catch(error){say(row.name,'season',error);}}
+ let ask=0;function turn(at=false){const name=season();if(name===ctx.season)return;ctx.season=name;light.season(name,at===true);for(const row of live)try{row.part.season?.(name,at===true);}catch(error){say(row.name,'season',error);}if(at===true)light.update(0);}
  // The whole look on or off builds or clears; a single switch is the part's own matter (options.js).
  // The eye of light, air and blur is the one the picture is drawn with (see() in sky-light.js and sky-final.js).
  const drawing=scene.onBeforeRenderObservable.add(()=>{camera.getViewMatrix();light.see();final?.see(lensRests());
