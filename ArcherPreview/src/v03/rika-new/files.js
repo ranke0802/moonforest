@@ -5,7 +5,7 @@
 // Words (measures, motions, nets) and small packed numbers (how the cape hangs) are read once and kept; model and pictures are read by the game's own loaders (owned-model.js, KTX2 and meshopt decoders) and belong to whoever loads them.
 import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
 import {loadOwnedModel} from '../owned-model.js';
-import {PREFETCH_TTL_MS,prefetchedCast} from '../cast-buffers.js';
+import {PREFETCH_TTL_MS,fetchCastBytes,prefetchedCast} from '../cast-buffers.js';
 import {initializeVillageMeshopt} from '../../village-meshopt.js';
 import {initializeVillageKtx2} from '../../village-ktx2.js';
 import LIST from './files-list.js';
@@ -33,10 +33,20 @@ export function openRikaFiles({signal,fetch:get=globalThis.fetch,ahead=true}={})
      const glbUrl=url('rika.glb'),key=glbUrl?.href;
      if(key&&!prefetchedCast.has(key)){
       const entry={promise:null,timer:null};
-      entry.promise=Promise.resolve(get(glbUrl,{priority:'high'})).then(r=>r?.ok?r.arrayBuffer():null).catch(()=>null).then(buf=>{if(!buf&&prefetchedCast.get(key)===entry){prefetchedCast.delete(key);if(entry.timer)clearTimeout(entry.timer);}return buf;});
+      entry.promise=Promise.resolve(fetchCastBytes(glbUrl,{get,priority:'high'})).catch(()=>null).then(buf=>{if(!buf&&prefetchedCast.get(key)===entry){prefetchedCast.delete(key);if(entry.timer)clearTimeout(entry.timer);}return buf;});
       entry.timer=setTimeout(()=>{if(prefetchedCast.get(key)===entry)prefetchedCast.delete(key);},PREFETCH_TTL_MS);
       entry.timer.unref?.();
       prefetchedCast.set(key,entry);
+     }
+    }
+    if(has('sheath.glb')){
+     const sUrl=url('sheath.glb'),sKey=sUrl?.href;
+     if(sKey&&!prefetchedCast.has(sKey)){
+      const sEntry={promise:null,timer:null};
+      sEntry.promise=Promise.resolve(fetchCastBytes(sUrl,{get,priority:'high'})).catch(()=>null).then(buf=>{if(!buf&&prefetchedCast.get(sKey)===sEntry){prefetchedCast.delete(sKey);if(sEntry.timer)clearTimeout(sEntry.timer);}return buf;});
+      sEntry.timer=setTimeout(()=>{if(prefetchedCast.get(sKey)===sEntry)prefetchedCast.delete(sKey);},PREFETCH_TTL_MS);
+      sEntry.timer.unref?.();
+      prefetchedCast.set(sKey,sEntry);
      }
     }
     if(has('faces.ktx2'))void Promise.resolve(get(url('faces.ktx2'),{priority:'high'})).then(r=>r?.arrayBuffer?.()).catch(()=>{});

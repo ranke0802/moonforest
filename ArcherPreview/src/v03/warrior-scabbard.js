@@ -19,6 +19,7 @@ import { compactRetainedTextureBuffer, releaseRetainedUrlTextureBuffer } from '.
 import { initializeVillageKtx2 } from '../village-ktx2.js';
 import { createScabbardStance, DEFAULT_SCABBARD_CONFIG, STANCE_TIMING } from './scabbard-stance.js';
 import { fastSwitch } from '../fast-switch.js';
+import { fetchCastBytes } from './cast-buffers.js';
 
 // Chapter 2: her own model is hidden while Elena is played, and its arms were worked out in every picture all the same (3.8 % of the script, 2026-12-30). Off: ?fast-hiddenarms=0.
 let hiddenArms = fastSwitch('hiddenarms', value => { hiddenArms = value; });
@@ -88,8 +89,17 @@ export function createWarriorScabbard({
   let attackDrawReady = null;
   let attackDrawElapsed = 0;
   let lastDesiredReason = initialMode === 'combat' ? 'combat' : 'peaceful';
-  const loadGlb = loadModel ?? ((url, targetScene) =>
-    loadTrackedContainer(targetScene, () => SceneLoader.LoadAssetContainerAsync(url.href ?? String(url), '', targetScene, undefined, '.glb')));
+  const loadGlb = loadModel ?? (async (url, targetScene) => {
+    const href = url?.href ?? String(url);
+    let source = href, root = '';
+    if (/\.glb(?:$|\?)/i.test(href) && typeof globalThis.fetch === 'function') {
+      try {
+        const bytes = await fetchCastBytes(url);
+        if (bytes) { source = new Uint8Array(bytes); root = href.slice(0, href.lastIndexOf('/') + 1); }
+      } catch { /* fall back to Babylon's own fetch */ }
+    }
+    return loadTrackedContainer(targetScene, () => SceneLoader.LoadAssetContainerAsync(root, source, targetScene, undefined, '.glb'));
+  });
 
   // Load the 730-triangle stationary scabbard GLB asynchronously (safe no-op on NullEngine/test mocks).
   const hasRealWebGL = !!(scene && !scene.isDisposed && scene.getEngine?.()?._gl);

@@ -27,6 +27,8 @@ import {prepareChestOpening,createChestOpening} from './chest-opening.js';
 import {lootRarity} from './loot-rarity.js';
 import {Color3} from '@babylonjs/core';
 import {drawnByHand,landIsNew,lightModel} from './v03/look/sky-old.js';
+import {STORY_WAGONS} from './v03/wagon-model.js';
+import {fastOn} from './fast-switch.js';
 
 const geometry=container=>container.meshes.filter(mesh=>mesh.getTotalVertices?.()>0);
 const clone=value=>structuredClone(value);
@@ -339,12 +341,20 @@ export class AuthoredPlacementRuntime {
   this.outlines?.dispose();this.outlines=null;this._disposeRecord(this.previewRecord);this.previewRecord=null;this._refreshRecords();
   if(this._current()){this.outlines=new VillageOutlines(this.proxy,this.renderRecords,this.stats);this.outlines.next=0;}
  }
- async apply(document,{expectedRevision=this.document.revision}={}){
+ async apply(document,{expectedRevision=this.document.revision,forceSameRevision=false}={}){
   this.clearExistingPreview();
   this._check();if(expectedRevision!==this.document.revision)throw new PlacementValidationError('revision','runtime revision conflict','REVISION_CONFLICT');
+  // 0.4 first-picture loading: defer non-colliding story wagons hidden behind the title screen until menu stands or play begins (?fast-load=0 disables).
+  let deferFull=null;
+  if(!forceSameRevision&&this.publish&&this.world.firstPicture===true&&fastOn('load')&&Array.isArray(document?.instances)){
+   const keep=[],skipped=[];
+   for(const row of document.instances){if(row.collision==='none'&&STORY_WAGONS.includes(row.instanceId))skipped.push(row);else keep.push(row);}
+   if(skipped.length){deferFull=clone(document);document={...document,instances:keep};}
+  }
+  if(!forceSameRevision&&!deferFull)this._deferredFirstPicture=null;
   const next=validatePlacementDocument(document,{catalog:this.catalog,baseManifest:this.baseManifest,maxInstances:this.limits.instances});
   if(!this.publish&&(next.terrainPatches?.length||next.removedBaseIds?.length||next.instances.some(instance=>instance.collision!=='none'||instance.sourceInstanceId)))throw new Error('Nonpublishing scene visuals cannot own terrain, collision or base replacements');
-  if(this.applied&&next.revision<=this.document.revision){if(JSON.stringify(next)===JSON.stringify(this.document))return clone(this.document);throw new PlacementValidationError('revision','commits require a newer document revision','REVISION_CONFLICT');}
+  if(!forceSameRevision&&this.applied&&next.revision<=this.document.revision){if(JSON.stringify(next)===JSON.stringify(this.document))return clone(this.document);throw new PlacementValidationError('revision','commits require a newer document revision','REVISION_CONFLICT');}
   const terrainChanged=JSON.stringify(next.terrainPatches??[])!==JSON.stringify(this.document.terrainPatches??[]),terrain=terrainChanged?this.editedTerrain(next.terrainPatches??[]):this.world.terrain;
   for(const instance of next.instances)this.validateSurface(instance,terrain);
   // 0.4: rows whose place the new meadow has taken stay in the document and are not drawn.
@@ -418,7 +428,21 @@ export class AuthoredPlacementRuntime {
   }
   this.stats.commits++;
   this.outlines=preparedOutlines;for(const entry of this.outlines.entries){const tier=entry.record.instance.assetId==='chest-common'?entry.record.instance.chest?.tier??1:0;if(tier){entry.record.placement.lootTier=tier;entry.inkWidth=.028;entry.mesh.instancedBuffers.villageInkTint=Color3.FromHexString(lootRarity(tier).color);}}this.outlines.drawing=false;this.outlines.next=0;this.outlines.observer=this.scene.onBeforeRenderObservable.add(()=>this.outlines?.update(performance.now()));this._rebuildVisibility();
-  this.update(0,this.lastPlayer);await this.onCommit({document:clone(next),records:this.records,obstacles,revision});return clone(next);
+  this.update(0,this.lastPlayer);await this.onCommit({document:clone(next),records:this.records,obstacles,revision});
+  if(deferFull){this._deferredFirstPicture={document:deferFull,generation:this.generation,promise:null};}
+  return clone(next);
+ }
+ flushDeferred(){
+  const pending=this._deferredFirstPicture;
+  if(!pending||pending.generation!==this.generation||!this._current(pending.generation)){this._deferredFirstPicture=null;return Promise.resolve(false);}
+  return pending.promise??=(async()=>{
+   try{
+    if(this._deferredFirstPicture!==pending||!this._current(pending.generation))return false;
+    this._deferredFirstPicture=null;
+    await this.apply(pending.document,{expectedRevision:this.document.revision,forceSameRevision:true});
+    return true;
+   }catch(error){if(error?.name!=='AbortError')console.warn('[Authored deferred]',error);return false;}
+  })();
  }
  update(dt=0,player){
   if(!this._current())return;this.lastPlayer=player??this.lastPlayer;
