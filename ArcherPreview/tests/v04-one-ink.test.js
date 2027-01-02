@@ -178,3 +178,40 @@ test('single-part high-UV-seam skinned shell welds duplicate vertices while low-
  assert.equal(joined.made[0].vertsAfter,n,'50% duplicate seam vertices welded cleanly');
  joined.dispose();scene.dispose();engine.dispose();
 });
+
+test('OneInk yields when hero-net narrows a part subMesh index range and resumes at LOD0',()=>{
+ const engine=new NullEngine(),scene=new Scene(engine);
+ const camera=new ArcRotateCamera('c',0,1.2,4,Vector3.Zero(),scene);scene.activeCamera=camera;
+ const skel=new Skeleton('sk','sk',scene);new Bone('root',skel,null,Matrix.Identity());
+ const makePart=(name,offsetX)=>{
+  const body=MeshBuilder.CreateBox(name,{size:.5},scene);
+  body.skeleton=skel;body.computeBonesUsingShaders=true;body.numBoneInfluencers=4;
+  const n=body.getTotalVertices(),idx=new Float32Array(n*4),w=new Float32Array(n*4);
+  for(let i=0;i<n;i++)w[i*4]=1;
+  body.setVerticesData('matricesIndices',idx,false,4);
+  body.setVerticesData('matricesWeights',w,false,4);
+  body.bakeTransformIntoVertices(Matrix.Translation(offsetX,0,0));
+  body.metadata={fullInk:true};
+  const [shell]=attachCharacterOutlines({meshes:[body]},'elena');
+  shell.material=outlineMaterial(scene,'painted-hero',null);
+  shell.metadata.characterStyleGroup='player';shell.metadata.outlinePixels=.6;
+  return {body,shell};
+ };
+ const p0=makePart('head0',0),p1=makePart('body1',1);
+ const joined=joinInks(scene,[p0.shell,p1.shell]);
+ assert.equal(joined.made.length,1);
+ const fullCount=p0.shell.subMeshes[0].indexCount;
+ scene._renderId++;
+ assert.ok(p0.shell.metadata.oneInk.standFor(p0.shell,camera)?.metadata?.oneInkMesh===true,'merged at full LOD0');
+ // Simulate hero-net narrowing subMesh to a reduced index range
+ p0.shell.subMeshes[0].indexStart=fullCount;
+ p0.shell.subMeshes[0].indexCount=Math.floor(fullCount/2);
+ scene._renderId++;
+ assert.equal(p0.shell.metadata.oneInk.standFor(p0.shell,camera),undefined,'yields so hero-net reduced outline draws');
+ // Restore LOD0 (close-up / talk / character window)
+ p0.shell.subMeshes[0].indexStart=0;
+ p0.shell.subMeshes[0].indexCount=fullCount;
+ scene._renderId++;
+ assert.ok(p0.shell.metadata.oneInk.standFor(p0.shell,camera)?.metadata?.oneInkMesh===true,'resumes merged OneInk at LOD0');
+ joined.dispose();scene.dispose();engine.dispose();
+});

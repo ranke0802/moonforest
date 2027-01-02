@@ -34,6 +34,7 @@ import {readerOf} from './one-shade.js';
 // Off: ?fast-oneink=0 (or ?fast=0).
 export const oneInkCounts={groups:0,mergedShells:0,drawsSaved:0,vertsBefore:0,vertsAfter:0,tiers:0};
 let on=fastSwitch('oneink',value=>{on=value;},oneInkCounts);
+let yieldHeroNet=fastSwitch('heronetink',value=>{yieldHeroNet=value;});
 export const oneInkOn=()=>on;
 export function setOneInk(value){on=!!value;}
 
@@ -318,6 +319,7 @@ class OneInk{
    const own=parts[i],{mesh}=own;
    if(own.mouthRest&&!own.mouthRest())return null;
    if(mesh.isDisposed()||!mesh.isEnabled()||!mesh.isVisible||mesh.visibility!==refVis||mesh.renderingGroupId!==refGroup||mesh.alphaIndex!==refAlpha||mesh.layerMask!==refLayer)return null;
+   if(yieldHeroNet){const sm=mesh.subMeshes?.[0];if(sm&&(sm.indexStart!==0||sm.indexCount!==own.indices.length))return null;}
    if(mesh.skeleton!==own.skeleton||mesh.numBoneInfluencers!==own.bones||mesh.material!==own.material||!mesh.computeBonesUsingShaders||mesh.morphTargetManager||!sameCorners(own))return null;
    if(i!==0&&(!together(mesh,ref)||hitFlashOf(mesh)!==refFlash||!sameStyle(mesh,ref)))return null;
    if(firstPersonCoverage(mesh)>0)return null;
