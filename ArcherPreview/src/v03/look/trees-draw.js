@@ -24,6 +24,7 @@ import * as options from './options.js';
 import {RUNS} from '../../ground-squares.js';
 import {strip} from './kept-strip.js';
 import {fastSwitch} from '../../fast-switch.js';
+import {groundLayOn,groundLayStats} from './ground-lay-fast.js';
 
 const {min,max,sqrt,abs,ceil,floor}=Math;
 const NEAR_STEPS=64,STEP=64;
@@ -84,7 +85,7 @@ class Rows{
   this.side=new Uint8Array(most);this.begins=new Int32Array(ORDER.length+1);this.field=field;this.sent=0;
   // what the lane and Babylon do instead of one draw of all rows
   const native=mesh._draw;mesh[RUNS]={draw:(part,pieces)=>this.draw(part,pieces)};mesh._draw=function(part,mode,many){if(mode!==0||!many||strip.from===0&&strip.to===1)return native.call(this,part,mode,many);this._internalMeshDataInfo._onBeforeDrawObservable?.notifyObservers(this);this[RUNS].draw(part,many);return this;};
-  this.mesh=mesh;this.most=most;this.data=new Float32Array(most*16);this.n=0;this.views=Array.from({length:ceil(most/STEP)},(_,i)=>this.data.subarray(0,min(most,(i+1)*STEP)*16));mesh.thinInstanceSetBuffer('matrix',this.data,16,false);mesh.thinInstanceCount=0;mesh.setEnabled(false);}
+  this.mesh=mesh;this.most=most;this.data=new Float32Array(most*16);this.n=0;this.prevN=-1;this.prevData=null;this.prevRes=null;this.views=Array.from({length:ceil(most/STEP)},(_,i)=>this.data.subarray(0,min(most,(i+1)*STEP)*16));mesh.thinInstanceSetBuffer('matrix',this.data,16,false);mesh.thinInstanceCount=0;mesh.setEnabled(false);}
  /** Puts the rows into the order of the strips. */
  sort(){
   const {side,begins,data,n}=this;begins.fill(0);if(!n)return;for(let i=0;i<n;i++)begins[PLACE[side[i]]+1]++;for(let k=1;k<begins.length;k++)begins[k]+=begins[k-1];
@@ -111,7 +112,19 @@ class Rows{
   const {mesh}=this,engine=mesh.getEngine(),gl=engine._gl,effect=engine._currentEffect,buffer=mesh.getVertexBuffer('world0').getBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer.underlyingResource);engine._currentBoundBuffer[gl.ARRAY_BUFFER]=buffer;
   for(let i=0;i<4;i++){const at=effect.getAttributeLocationByName(WORLD[i]);if(at>=0)gl.vertexAttribPointer(at,4,gl.FLOAT,false,64,row*64+i*16);}
  }
- send(){const {mesh,n}=this;mesh.thinInstanceCount=n;if(n)mesh.thinInstancePartialBufferUpdate('matrix',this.views[min(this.views.length-1,ceil(n/STEP)-1)],0);if(mesh.isEnabled(false)!==n>0)mesh.setEnabled(n>0);}
+ send(){const {mesh,n,data}=this;mesh.thinInstanceCount=n;if(mesh.isEnabled(false)!==n>0)mesh.setEnabled(n>0);if(!n){this.prevN=0;return;}
+  if(groundLayOn()){
+   const res=mesh.getVertexBuffer?.('world0')?.getBuffer?.()?.underlyingResource??null,len=n*16;
+   if(res&&res===this.prevRes&&this.prevN===n&&this.prevData&&this.prevData.length>=len){
+    const prev=this.prevData;let i=0;while(i<len&&prev[i]===data[i])i++;
+    if(i===len){groundLayStats.treeBufSkips=(groundLayStats.treeBufSkips??0)+1;return;}
+   }
+   groundLayStats.treeBufUploads=(groundLayStats.treeBufUploads??0)+1;
+   if(res){if(!this.prevData||this.prevData.length<len)this.prevData=new Float32Array(min(this.most,ceil(n/STEP)*STEP)*16);this.prevData.set(data.subarray(0,len));this.prevN=n;this.prevRes=res;}
+   else{this.prevN=-1;this.prevRes=null;}
+  }else{this.prevN=-1;this.prevRes=null;}
+  mesh.thinInstancePartialBufferUpdate('matrix',this.views[min(this.views.length-1,ceil(n/STEP)-1)],0);
+ }
 }
 // The balls round all blocks (trees-blocks.js) in one list, metres at size 1, and in every shape where its own begin: b0 leaves, bt winter's sprays, bw wood (-1: none). Null where the file has none: then every tree is sent whole.
 function ballsOf(shapes){

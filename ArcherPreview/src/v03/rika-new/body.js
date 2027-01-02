@@ -125,7 +125,7 @@ export async function createNewRika({world,scene=world.scene,container,actor,car
    if(quiet){nothing.holds=holds;nothing.yaw=next.now?.yaw??0;nothing.inSheath=next.now?.inSheath??true;nothing.hilt=next.now?.hilt??null;nothing.mouth=next.now?.mouth??null;nothing.scene=next.now?.scene??true;nothing.struck=next.now?.struck??null;nothing.caught=next.now?.caught??null;nothing.fight=next.now?.fight??false;}rika.now=quiet?nothing:next.now;
    const useNative=nativeFrame&&!quiet&&!next.adapt&&next.nativePose===true;
    if(!useNative)nativeFrame=false;
-   rika.take(dt,puppet.asset,puppet.body.saddle,{hands:next.hands??true,grip:!!next.grip,holds,carry:quiet?null:next.carry??null,nativePose:useNative});
+   rika.take(dt,puppet.asset,puppet.body.saddle,{hands:next.hands??true,grip:!!next.grip,holds,carry:quiet?null:next.carry??null,nativePose:useNative,deferHelpers:!!sword});
    // while the skirt is a net of its own the copies for a distance, which have it in one with her, stand back
    if(wrap&&wrap.on!==laid){laid=wrap.on;lighter.near(laid);}
    if(sword)rika.grasp(dt,sword,next.on??holds);else{straps?.update(dt);cloak?.update(dt);}over.from(cloak?.worn==='fur'?cloak.cape?.made:null);over.sheathed(sheath?puppet.body.anchor:null);seen=posed=true;state=null;
