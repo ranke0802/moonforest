@@ -107,7 +107,7 @@ function teach(){
  };
  for(const name of ['isVisible','layerMask'])setter(instances,name,mesh=>{if(mesh._villageLodOwned===true)told(mesh,false);});
  for(const name of ['billboardMode','infiniteDistance'])setter(places,name,node=>{const joint=JOINTS.get(node);if(joint!==undefined)joint.learn();});
- const sync=nodes._syncParentEnabledState;every._syncParentEnabledState=function(){sync.call(this);told(this,false);};
+ const sync=nodes._syncParentEnabledState;every._syncParentEnabledState=function(){sync.call(this);const row=this[ROW];if(row===undefined)return;if(row.record===undefined&&this.isEnabled===nativeEnabled){const prev=row.board.kind[row.index],active=this.isEnabled()&&!this.isBlocked;if((prev===NONE)!==active)return;}told(this,false);};
  for(const [name,at] of [['addLODLevel',1],['removeLODLevel',0]]){
   const native=meshes[name];meshes[name]=function(first,second){const result=native.call(this,first,second),level=at===1?second:first;if(level)told(level,false);stillness.count++;return result;};
  }
@@ -205,7 +205,7 @@ export class ActiveMeshBoard{
     return this.plainStill(mesh)?STILL:PLAIN;
    }
   }
-  if(staticBatchOn()&&mesh.name==='__root__'&&!mesh.isAnInstance&&mesh.getTotalVertices()===0&&mesh.instances.length===0&&!mesh.hasThinInstances&&mesh._internalMeshDataInfo._LODLevels.length===0&&!mesh.actionManager&&!mesh._edgesRenderer&&!mesh.renderOutline&&!mesh.renderOverlay){staticBatchStats.emptyRootsSkipped++;return NONE;}
+  if(staticBatchOn()&&(mesh.name==='__root__'||mesh.name.endsWith('-__root__'))&&!mesh.isAnInstance&&mesh.getTotalVertices()===0&&mesh.instances.length===0&&!mesh.hasThinInstances&&mesh._internalMeshDataInfo._LODLevels.length===0&&!mesh.actionManager&&!mesh._edgesRenderer&&!mesh.renderOutline&&!mesh.renderOverlay){staticBatchStats.emptyRootsSkipped++;return NONE;}
   return !mesh.isAnInstance&&mesh.isReady===meshes.isReady&&mesh.delayLoadState===0&&mesh.getLOD===meshes.getLOD&&mesh._preActivate===meshes._preActivate&&mesh._activate===every._activate&&mesh._postActivate===meshes._postActivate&&!mesh.edgesShareWithInstances&&
    mesh.computeWorldMatrix===places.computeWorldMatrix&&mesh.isSynchronized===nodes.isSynchronized&&mesh._isSynchronized===places._isSynchronized&&!mesh.actionManager?USUAL:PLAIN;
  }

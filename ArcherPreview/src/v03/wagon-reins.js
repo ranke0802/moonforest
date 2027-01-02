@@ -198,6 +198,7 @@ export function createWagonReins({scene,root,nodes,like=null,heightAt=()=>0}){
     if(!normalsSet){normals[vertex]=normals[hull]=nx;normals[vertex+1]=normals[hull+1]=ny;normals[vertex+2]=normals[hull+2]=nz;}}
   }
  }
+ const prevKey=new Float64Array(20);let hasPrevKey=false;
  function update(){
   if(disposed||!root.isEnabled())return;const camera=scene.activeCamera,eye=camera?.globalPosition,rootAt=root.computeWorldMatrix().m,far=eye?Math.hypot(eye.x-rootAt[12],eye.y-rootAt[13],eye.z-rootAt[14]):0;
   // Lying about in the distance: as they were.
@@ -207,6 +208,12 @@ export function createWagonReins({scene,root,nodes,like=null,heightAt=()=>0}){
   lateral.set(C.m[0],C.m[1],C.m[2]).normalize();const down=ease((Math.abs(lateral.y)-.2)/.55),px=2*Math.tan((camera?.fov??.8)/2)/(engine.getRenderingCanvas?.()?.clientHeight||engine.getRenderHeight()||540),ink=clamp(REINS.ink*px*Math.max(.5,far-1),.0008,.012);
   const was=taken;taken=!!grip?.ready;if(taken){const w=grip.places();for(let i=0;i<4;i++)Vector3.TransformCoordinatesToRef(w[i],inverse,fist[i]);}
   else if(was){held.set(line);free=0;}else free+=dt;
+  // When loose reins have finished falling and neither horse head/chest/neck nor outline width moved, skip redundant CPU tube build and GPU vertex upload.
+  if(normalsSet&&!taken&&!was&&free>REINS.fall){
+   const hm=H.m,cm=C.m,nm=N.m;
+   if(hasPrevKey&&Math.abs(prevKey[0]-ink)<2e-4&&Math.abs(prevKey[1]-down)<1e-4&&Math.abs(prevKey[2]-hm[12])+Math.abs(prevKey[3]-hm[13])+Math.abs(prevKey[4]-hm[14])+Math.abs(prevKey[5]-hm[0])+Math.abs(prevKey[6]-hm[5])+Math.abs(prevKey[7]-hm[10])+Math.abs(prevKey[8]-cm[12])+Math.abs(prevKey[9]-cm[13])+Math.abs(prevKey[10]-cm[14])+Math.abs(prevKey[11]-cm[0])+Math.abs(prevKey[12]-cm[5])+Math.abs(prevKey[13]-cm[10])+Math.abs(prevKey[14]-nm[12])+Math.abs(prevKey[15]-nm[13])+Math.abs(prevKey[16]-nm[14])<5e-4)return;
+   prevKey[0]=ink;prevKey[1]=down;prevKey[2]=hm[12];prevKey[3]=hm[13];prevKey[4]=hm[14];prevKey[5]=hm[0];prevKey[6]=hm[5];prevKey[7]=hm[10];prevKey[8]=cm[12];prevKey[9]=cm[13];prevKey[10]=cm[14];prevKey[11]=cm[0];prevKey[12]=cm[5];prevKey[13]=cm[10];prevKey[14]=nm[12];prevKey[15]=nm[13];prevKey[16]=nm[14];hasPrevKey=true;
+  }else hasPrevKey=false;
   run(0,down);run(1,down);
   for(const one of rigid){
    const m=(one.joint===head?H:C).m,unit=Math.hypot(m[0],m[1],m[2]),grow=ink/unit;

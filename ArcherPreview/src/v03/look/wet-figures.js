@@ -119,7 +119,7 @@ function* readNet(f){
  for(let i=0;i<count;i++){const other=live[i];if(other.mesh.geometry===first.geometry||nets.get(other.mesh.geometry)===body)other.body=body;}f.body=body;
 }
 let hurry=false;
-function readOn(most){const end=performance.now()+most;for(;;){if(reading===null){const f=queue.shift();if(!f){if(helper!==null)letHelperGo();return;}if(f.body||f.mesh===null){f.body??=undefined;continue;}reading=readNet(f);}let r;try{r=reading.next();}catch(e){console.warn('wet: a net could not be read',e);r={done:true};}if(r.done)reading=null;else if(r.value==='wait'&&!hurry)return;if(performance.now()>end)return;}}
+function readOn(most){const end=performance.now()+most;for(;;){if(reading===null){const f=queue.shift();if(!f){if(helper!==null)letHelperGo();return;}if(f.body||f.mesh===null){f.body??=undefined;continue;}reading=readNet(f);}let r;try{r=reading.next();}catch(e){console.warn('wet: a net could not be read',e);r={done:true};}if(r.done){reading=null;if(!queue.length&&helper!==null)letHelperGo();}else if(r.value==='wait'&&!hurry)return;if(performance.now()>end)return;}}
 /** Every net that is asked for, now: behind a curtain, or for a picture. */
 export function readAll(){hurry=true;if(helper!==null){letHelperGo();if(reading!==null){reading=null;}for(const f of asked())if(!queue.includes(f))queue.push(f);}try{readOn(1e6);}finally{hurry=false;}}
 function asked(){const list=[];for(let i=0;i<count;i++)if(live[i].body===null&&typeof live[i].mesh.getVerticesData==='function'&&nets.get(live[i].mesh.geometry)===undefined)list.push(live[i]);return list;}

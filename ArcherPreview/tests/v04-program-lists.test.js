@@ -150,6 +150,19 @@ test('a large cross-release device map list waits past early updated ground/sky 
  assert.equal(c.lists.stats.stale,true);assert.equal(c.queue.offered.length,0);
 });
 
+test('a proven device map list with 24+ hits survives a 20-shader new-area burst without dropping remaining prebuilt shaders',async()=>{
+ const storage=caches();
+ const a=made(storage,{release:'r1'});await a.lists.begin('map:great-plains');
+ for(let n=0;n<80;n++)a.queue.onAsk(...pair(n));assert.equal(await a.lists.settle(),80);
+ const b=made(storage,{release:'r1'});assert.equal(await b.lists.begin('map:great-plains'),80);
+ for(let n=0;n<50;n++)b.queue.onAsk(...pair(n));
+ for(let n=0;n<20;n++)b.queue.onAsk(...pair(500+n));
+ assert.equal(b.lists.stats.stale,false,'proven device map list survives 20-shader new-area burst');
+ assert.equal(b.queue.dropped,0);
+ for(let n=50;n<60;n++)b.queue.onAsk(...pair(n));
+ assert.equal(b.lists.stats.hits,60);
+});
+
 test('what the place before had and nobody asked for goes with it, but for what the next one knows, too; that is not built twice',async()=>{
  const storage=caches(),write=async(place,list)=>{const a=made(storage);await a.lists.begin(place);for(const n of list)a.queue.onAsk(...pair(n));await a.lists.settle();a.lists.dispose();};
  await write('one',[0,1,2]);await write('two',[2,5]);

@@ -7,7 +7,7 @@
 //  feet  : a sole on the ground stays where it is and on the ground, flat or on its ball, until the leg has to let go; to a stand: a braking step, then the other foot comes beside it
 // Space: the rig's own (x to her left, y up, z ahead); feet that stand are kept in the world's.
 import {D,X,Y,Z,Vector3,Quaternion,clamp,smooth,mix,glide} from './kit.js';
-import {readPose,readRig} from '../../../../../v03/party/party-rig.js';
+import {readPose,readPoseRotations,readRig} from '../../../../../v03/party/party-rig.js';
 import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
 import {createArmLimits} from '../../arm-limits.js';
 
@@ -116,7 +116,9 @@ export function create({kit,rig}){
   const from=readRig({skeletons:[skeleton]}),way=(a,b)=>b.restP.subtract(a.restP).normalize();
   // the old one's ankle stands higher over her sole: this foot is set by as much as the two differ, so that a flat sole is flat
   for(const f of feet){const S=from.joint(f.n+'Foot'),T=from.joint(f.n+'ToeBase'),t=new Quaternion();Quaternion.FromUnitVectorsToRef(way(f.c,f.t),way(S,T),t);f.flat=inv(f.c.restQ).multiply(inv(t)).multiply(f.c.restQ).normalize();f.from=S;}
-  for(const a of arms)a.from=a.row.map(j=>from.joint(j.name));return {scene,saddle,actor,root,from};
+  const feetSet=new Set();for(const f of feet){let idx=from.byName.get(f.n+'Foot');while(idx!==undefined&&idx>=0){feetSet.add(idx);idx=from.joints[idx].parent;}}
+  const feetChain=[...feetSet].sort((a,b)=>a-b);
+  for(const a of arms)a.from=a.row.map(j=>from.joint(j.name));return {scene,saddle,actor,root,from,feetChain};
  }
  const slerp=(a,b,t)=>Quaternion.Slerp(a,b,t).normalize(),turnQ=(q,axis,a)=>Quaternion.RotationAxis(axis,a).multiply(q).normalize();
  const world=(p,out=V())=>{const r=stage.root;p.rotateByQuaternionToRef(r.rotationQuaternion,out);return out.scaleInPlace(r.scaling.x).addInPlace(r.position);},own=(p,out=V())=>{const r=stage.root;p.subtractToRef(r.position,out);out.rotateByQuaternionToRef(inv(r.rotationQuaternion),out);return out.scaleInPlace(1/r.scaling.x);};
@@ -159,7 +161,8 @@ export function create({kit,rig}){
    const runs=going&&!s.strolls&&!s.back;form+=((runs?1:0)-form)*(1-Math.exp(-dt*(runs?11:plain?10:24)));if(form<.002&&!runs)form=0;fast+=((s.sprinting&&runs?1:0)-fast)*(1-Math.exp(-dt*5));if(runs)strideOf(dt);const own_=ease(form);trunk(own_);
    for(const a of arms)a.r=(a.r??0)+((runs&&(!s.holds?.[a.i]||a.i&&!s.inSheath&&!s.drawing)?1:0)-(a.r??0))*(1-Math.exp(-dt*(runs?11:plain?9:20)));sheathWay(s,dt,runs);armsOf(s,dt);
    // ---- walking and backwards: arms as the old one's, joint for joint
-   readPose(from);
+   const needArmFrom=!runs&&going&&!s.strolls||arms[0].w>=.002||arms[1].w>=.002;
+   if(needArmFrom)readPose(from);else readPoseRotations(from,stage.feetChain);
    for(const a of arms){a.w+=((going&&!runs&&!s.strolls&&!s.holds?.[a.i]?1:0)-a.w)*(1-Math.exp(-dt*(going?10.5:9)));if(a.w<.002){a.w=0;continue;}const e=ease(a.w);const out=a.i?Quaternion.Identity():Quaternion.RotationAxis(Z,RUN.clear);a.row.forEach((j,n)=>{if(!j.carry)return;kit.set(j,slerp(j.q,out.multiply(a.from[n].q).multiply(j.carry).normalize(),e));});kit.read();}
    // ---- a free arm keeps clear of the skirt, its hand in line with the forearm
    for(const a of arms){const free=going&&!runs&&!s.holds?.[a.i]&&!(s.strolls&&a.i===0);a.f+=((free?1:0)-a.f)*(1-Math.exp(-dt*(going?16:10)));if(a.f<.002){a.f=0;a.out.set(0);continue;}const [A,F,H]=a.row,o=a.i?-1:1,hp=J('Hips').p,mid=s.strolls?.035:-.02;

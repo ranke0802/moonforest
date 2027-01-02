@@ -237,7 +237,7 @@ export function loadStreamedVillage(world,{
     const instanceOptions={transformGltfRoot:world.mapId==='village'&&world.edition==='moonforest-0.4'};
     const stats=world.environment={ready:false,mode:world.mapId??'village',sourceAssets:assets.size,loadedAssets:0,homes:world.mapId==='village'?20:0,instances:0,missing:[],loadedLods:{0:0,1:0,2:0},largestTexture:0,geometryLod:true,textureTier:'근거리 최대 4K / 중거리 1K / 원거리 512·256',geometryPending:0,geometryError:null,modelFailure:null,initialLodModels:plan.length};
     const guard=candidateGuardFromLocation(world.edition==='moonforest-0.4'?'events':'full');
-    const visibility=new VillageVisibility(world,records,{touch:world.touchDevice}),outlines=new VillageOutlines(world,[],stats),candidates=new VillageActiveCandidates(world.scene,{holdLod:true,guard,view:world.edition==='moonforest-0.4'});stats.activeMeshCandidates=candidates.stats;
+    const visibility=new VillageVisibility(world,records,{touch:world.touchDevice}),outlines=new VillageOutlines(world,[],stats),candidates=new VillageActiveCandidates(world.scene,{holdLod:true,guard,view:world.edition==='moonforest-0.4'});stats.activeMeshCandidates=candidates.stats;world.villageActiveCandidates=candidates;
     // Diagnostic handle only (render-target-diagnostics.js inspectVillageInk): a WeakRef, so the
     // scene-lived world never keeps this map's ink, materials or meshes alive.
     world.villageOutlinesRef=new WeakRef(outlines);
@@ -422,6 +422,7 @@ export function loadStreamedVillage(world,{
         for(const c of containers)for(const mesh of c.meshes)for(const sub of mesh.subMeshes??[])retainMapEffect(sub.effect);
       }
       if(world.sceneryInk===outlines)world.sceneryInk=null;
+      if(world.villageActiveCandidates===candidates)world.villageActiveCandidates=null;
       candidates.dispose();outlines.dispose();visibility.dispose();
       for(const r of records)r.root.dispose();
       for(const asset of assets.values())for(const tier of asset.tiers.values())for(const mesh of tier.meshes)if(!mesh.isDisposed())mesh.dispose();

@@ -184,3 +184,17 @@ test('a map that is left is let go of, also by somebody who once sat on its benc
  for(let i=0;i<6&&left.some(ref=>ref.deref());i++){await new Promise(resolve=>setImmediate(resolve));gc();}
  assert.deepEqual(left.map(ref=>ref.deref()===undefined),[true,true],'bench and board are gone');
 });
+test('reparenting an enabled mesh between enabled parents skips redundant board rereads while state transitions still reread',t=>{
+ const stage=place({stands:40});t.after(()=>{setActiveMeshBoard(true);stage.dispose();});
+ const {scene,camera,engine,walker}=stage;setActiveMeshBoard(true);
+ const pA=new TransformNode('pA',scene),pB=new TransformNode('pB',scene);
+ const frame=()=>{for(const m of scene.meshes)m._internalAbstractMeshDataInfo._isActive=false;scene._frameId++;scene._renderId++;engine.currentRenderPassId=camera.renderPassId;scene.updateTransformMatrix(true);scene._evaluateActiveMeshes();};
+ walker.parent=pA;frame();frame();
+ const board=scene._evaluateActiveMeshes.board;
+ const before=board.stats.reread;
+ for(let i=0;i<10;i++){walker.parent=i%2?pA:pB;frame();}
+ assert.equal(board.stats.reread,before,'enabled-to-enabled reparenting must not trigger redundant board.reread');
+ pB.setEnabled(false);walker.parent=pB;frame();
+ assert.ok(board.stats.reread>before,'disabling via parent must still reread the row');
+ same(stage,'after reparenting and disable');
+});

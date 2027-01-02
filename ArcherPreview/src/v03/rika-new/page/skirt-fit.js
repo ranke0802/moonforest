@@ -119,7 +119,7 @@ export function createSkirtFit({nodes,bones,measured,legs,unit=1,spec=FIT}){
   for(let c=0;c<COLS;c++){const f=c*2*Math.PI/COLS,g=c*N/COLS,i0=Math.floor(g)%N,rows=[];for(const y of ROWS){let near=cloth.filter(r=>Math.abs(wrapA(r[0]-f))<.16&&Math.abs(r[1]-y)<.022);if(near.length<2)near=cloth.filter(r=>Math.abs(wrapA(r[0]-f))<.30&&Math.abs(r[1]-y)<.035);const r=near.length?near.map(r=>r[2]).sort((a,b)=>a-b)[Math.floor(near.length*.2)]:.12,b=near.length?near.reduce((s,r)=>s+r[3],0)/near.length:+(y<.93);rows.push({r,y,b,x:0,h:0});}
    const w0=strips[i0].r0+(strips[(i0+1)%N].r0-strips[i0].r0)*(g-Math.floor(g));cols.push({f,dx:Math.sin(f),dz:Math.cos(f),a:strips[i0],b:strips[(i0+1)%N],t:g-Math.floor(g),rows,w0,th:new Float64Array(RHO),long:0});}}
  // one rest corner moved with strip s: along the strip's way (u) and down (y), about its waist, and below the middle about that
- function moved(s,x,y,z,low,out){const ca=Math.cos(s.a1-s.A1),sa=Math.sin(s.a1-s.A1),cb=Math.cos(s.b1-s.A2),sb=Math.sin(s.b1-s.A2);let X=0,Yy=0,Zz=0;
+ function moved(s,x,y,z,low,out){if(s._caA!==s.a1){s._caA=s.a1;const da=s.a1-s.A1;s._ca=Math.cos(da);s._sa=Math.sin(da);}if(s._cbB!==s.b1){s._cbB=s.b1;const db=s.b1-s.A2;s._cb=Math.cos(db);s._sb=Math.sin(db);}const ca=s._ca,sa=s._sa,cb=s._cb,sb=s._sb;let X=0,Yy=0,Zz=0;
   if(low<1){const vx=x-s.a0.x,vy=y-s.a0.y,vz=z-s.a0.z,u=vx*s.dx+vz*s.dz,nu=u*ca-vy*sa,d=nu-u,w=1-low;X+=w*(x+d*s.dx);Yy+=w*(s.a0.y+vy*ca+u*sa);Zz+=w*(z+d*s.dz);}
   if(low>0){const mu=(s.b0.x-s.a0.x)*s.dx+(s.b0.z-s.a0.z)*s.dz,my=s.b0.y-s.a0.y,Mu=mu*ca-my*sa,My=my*ca+mu*sa,vx=x-s.b0.x,vy=y-s.b0.y,vz=z-s.b0.z,u=vx*s.dx+vz*s.dz,nu=u*cb-vy*sb,d=nu-u+Mu-mu;X+=low*(x+d*s.dx);Yy+=low*(s.a0.y+My+vy*cb+u*sb);Zz+=low*(z+d*s.dz);}
   out.x+=X;out.y+=Yy;out.z+=Zz;}
