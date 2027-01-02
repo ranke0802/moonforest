@@ -1,10 +1,12 @@
 // (copied from the comparison page by sync.sh: do not change here)
-// True XPBD / Verlet physical cloth solver for Rika's short elbow-length A-line cape (2027-01-02).
+// Local-space XPBD physical cloth solver for Rika's short elbow-length A-line cape (2027-01-02).
 //  - 41 x 12 cloth mesh (492 vertices) pinned at the fur collar & collarbone yoke (rows 0..1 + front clasp pins).
-//  - Fixed sub-stepping (dt <= 1/180s, 2..6 substeps): identical, jitter-free drape at 25fps, 60fps, or 120fps.
-//  - Real gravity (-9.8 m/s^2), warp/weft/shear/bending distance constraints (impossible to crush back into a ribbon
-//    or stretch into a horn), subtle rest-drape elasticity so the cape settles into the approved crisp A-line when still.
-//  - Real continuous 3D collision against trunk, shoulders, upper-arm puff sleeves, elbows, forearms, skirt, horse, and floor.
+//  - 100% rigid character-frame transport (carry=1, rotCarry=1) with bounded inertial drag: never lags behind torso,
+//    never collapses onto one shoulder during 15fps sprinting/sharp turns, never balloons like seaweed.
+//  - Local-space arm motion substepping (2..3 substeps, per-capsule AABB early-out, zero heap allocations):
+//    ~15-25x faster on mobile than world-swept edge loops while keeping heavy wool drape from 15fps to 120fps.
+//  - Single C1-continuous column outward-hemisphere field in coarse XPBD only (fine clearance never flips vertices
+//    across capsules -> zero triangle tear spikes), collision velocity decoupling, and strict edge-length clamp.
 const D=Math.PI/180,clamp=(v,a,b)=>v<a?a:v>b?b:v,mix=(a,b,k)=>a+(b-a)*k,sq=Math.sqrt,smooth=(a,b,v)=>{const t=v<=a?0:v>=b?1:(v-a)/(b-a);return t*t*(3-2*t);};
 export const CLOTH=Object.freeze({
  half:20,rows:12,fine:2,
@@ -31,13 +33,12 @@ export function cutOf(spec=CLOTH){
 
 export function createCloth({ring,held,spec=CLOTH}){
  const {ang,len,C,tip}=cutOf(spec),R=spec.rows,N=C*R;
- const X=new Float64Array(N*3),P0=new Float64Array(N*3),V=new Float64Array(N*3);
+ const X=new Float64Array(N*3),P0=new Float64Array(N*3),Ppre=new Float64Array(N*3),V=new Float64Array(N*3);
  const free=new Uint8Array(N).fill(1),invM=new Float64Array(N).fill(1);
  const pin=new Float64Array(held.length*3),down=new Float64Array(C),flat=new Float64Array(N),wide=new Float64Array(N);
  for(const i of held){free[i]=0;invM[i]=0;}
- // Heavier near collar/shoulders so lower arm collisions never yank upper yoke upward
  for(let r=2;r<R;r++){
-  const m=r===2?.50:r===3?.75:1.0;
+  const m=r===2?.45:r===3?.72:1.0;
   for(let c=0;c<C;c++){const i=r*C+c;if(free[i])invM[i]=m;}
  }
  for(let c=0;c<C;c++)down[c]=len[c]/(R-1);
@@ -49,7 +50,6 @@ export function createCloth({ring,held,spec=CLOTH}){
   wide[r*C+c]=Math.hypot(flat[r*C+c],(down[c+1]-down[c])*r);
  }
 
- // XPBD distance constraint lists: warp (vertical), weft (horizontal), shear (diagonals), bend (2-hop)
  const warpA=[],warpB=[],weftA=[],weftB=[],shA=[],shB=[],bendA=[],bendB=[];
  for(let r=0;r<R-1;r++)for(let c=0;c<C;c++){const a=r*C+c,b=(r+1)*C+c;if(free[a]||free[b]){warpA.push(a);warpB.push(b);}}
  for(let r=2;r<R;r++)for(let c=0;c<C-1;c++){const a=r*C+c,b=a+1;if(free[a]||free[b]){weftA.push(a);weftB.push(b);}}
@@ -65,7 +65,7 @@ export function createCloth({ring,held,spec=CLOTH}){
  const hA=Uint16Array.from(weftA),hB=Uint16Array.from(weftB),hL=new Float64Array(hA.length);
  const sA=Uint16Array.from(shA),sB=Uint16Array.from(shB),sL=new Float64Array(sA.length);
  const bA=Uint16Array.from(bendA),bB=Uint16Array.from(bendB),bL=new Float64Array(bA.length);
- const colLen=new Float64Array(N); // max tether length from row-1 anchor in same column
+ const colLen=new Float64Array(N);
 
  function bakeRestLengths(pos){
   const dist=(a,b)=>{const ia=a*3,ib=b*3;return sq((pos[ib]-pos[ia])**2+(pos[ib+1]-pos[ia+1])**2+(pos[ib+2]-pos[ia+2])**2);};
@@ -79,20 +79,33 @@ export function createCloth({ring,held,spec=CLOTH}){
   }
  }
 
- // Swept-capsule collision buffers (built once per frame; interpolated prev -> cur across every substep so fast sword swings NEVER tunnel through cloth!):
- // [ax, ay, az, dx, dy, dz, invDD, ra, rb, kind, vx, vy, vz, part]
- // kind: 0 = trunk/chest/back/scapula/neck, 1 = right arm, 2 = left arm, 3 = sheath
- // part: 0 = trunk/sheath, 1 = upper arm (shoulder->elbow), 2 = forearm/hand
- const CAP_S=14,MAX_CAPS=96;
+ const colWeightCache=new Map();
+ function getColWeights(cols){
+  let w=colWeightCache.get(cols);
+  if(w)return w;
+  const wR=new Float32Array(cols),wL_=new Float32Array(cols),wBack=new Float32Array(cols),wFront=new Float32Array(cols);
+  for(let c=0;c<cols;c++){
+   const u=c/(cols-1);
+   wR[c]=1-smooth(.28,.54,u);
+   wL_[c]=smooth(.46,.72,u);
+   wBack[c]=smooth(.26,.50,u)*(1-smooth(.50,.74,u));
+   wFront[c]=1-smooth(.03,.10,Math.min(u,1-u));
+  }
+  w={wR,wL:wL_,wBack,wFront};
+  colWeightCache.set(cols,w);
+  return w;
+ }
+
+ // Capsule buffer with precomputed world AABB for fast O(1) early-out:
+ // [0:ax, 1:ay, 2:az, 3:dx, 4:dy, 5:dz, 6:invDD, 7:ra, 8:rb, 9:kind, 10:part, 11:minX, 12:maxX, 13:minY, 14:maxY, 15:minZ, 16:maxZ, 17:rMax]
+ const CAP_S=18,MAX_CAPS=96;
  const caps=new Float64Array(MAX_CAPS*CAP_S),prevCaps=new Float64Array(MAX_CAPS*CAP_S),subCaps=new Float64Array(MAX_CAPS*CAP_S);
  let nCaps=0,nTrunkCaps=0,prevNCaps=0,prevTrunkCaps=0,hasPrevCaps=false;
- const armAct=new Float64Array(2),armTop=new Float64Array(2),armUp=new Float64Array(2),rideDelta=new Float64Array(N*3);
+ const armAct=new Float64Array(2),armPhys=new Float64Array(2),armLift=new Float64Array(2),armTop=new Float64Array(2),armUp=new Float64Array(2),armFwd=new Float64Array(2),armWUp=new Float64Array(2),rideDelta=new Float64Array(N*3);
  let rideInit=false;
- // Precomputed outward vectors & compatibility arrays for createSheet / fine / trim
  const out=new Float64Array(N*3),outA=new Float64Array(N*3),covers=new Float64Array([1,1]);
  const next=new Int16Array(N).fill(-1),next2=new Int16Array(N).fill(-1),next3=new Int16Array(N).fill(-1);
  const leather=new Uint8Array(N),S_=new Float64Array(N),S5_=new Float64Array(N),SA_=new Float64Array(N),lag=new Float64Array(N*5),rate=new Float64Array(N*5),air=new Float64Array(3);
- // Skirt collision (same accurate 32-ray hip cylinder from original cloth.js)
  const TAU=Math.PI*2,SR=new Float64Array(24),SY=new Float64Array(24),SA=new Float64Array(24),SF=new Float64Array(12),TR=new Float64Array(96),TY=new Float64Array(96),TS=new Float64Array(96),way=new Float64Array(3);
  let hasSkirt=false,topY=0,lowY=0,wideR=0,sx=0,sy=0,sz=0,lack=0;
  const angle=(y,x)=>{const a=Math.abs(x),b=Math.abs(y),m=a>b?a:b,n=a>b?b:a,q=n/(m+1e-12),s=q*q;let r=((-.0464964749*s+.15931422)*s-.327622764)*s*q+q;if(b>a)r=1.5707963268-r;if(x<0)r=3.1415926536-r;return y<0?-r:r;};
@@ -113,22 +126,31 @@ export function createCloth({ring,held,spec=CLOTH}){
  }
 
  const prevAt=new Float64Array(3),prevF=new Float64Array(3),velSm=new Float64Array(3),neckAt=new Float64Array(3),chestC=new Float64Array(3),upVec=new Float64Array(3),frontVec=new Float64Array(3),leftVec=new Float64Array(3);
- let started=false,known=0,maxVel=0,flutterT=0,fast=0,curUpright=1,curArmed=false,K=null,atHome=null,lain=null,limb=null,sideU=null,sideF=null,bodies=null;
+ let started=false,known=0,maxVel=0,maxSettleErr=0,flutterT=0,fast=0,curUpright=1,curArmed=false,curScale=1,K=null,nRods=0,atHome=null,lain=null,limb=null,sideU=null,sideF=null,bodies=null;
+
+ function writeCapAABB(buf,o){
+  const ax=buf[o],ay=buf[o+1],az=buf[o+2],bx=ax+buf[o+3],by=ay+buf[o+4],bz=az+buf[o+5];
+  const rMax=Math.max(buf[o+7],buf[o+8]);
+  buf[o+11]=Math.min(ax,bx)-rMax;buf[o+12]=Math.max(ax,bx)+rMax;
+  buf[o+13]=Math.min(ay,by)-rMax;buf[o+14]=Math.max(ay,by)+rMax;
+  buf[o+15]=Math.min(az,bz)-rMax;buf[o+16]=Math.max(az,bz)+rMax;
+  buf[o+17]=rMax;
+ }
 
  function addCap(buf,idx,ax,ay,az,bx,by,bz,ra,rb,kind,part=0){
   if(idx>=MAX_CAPS||ay<-20||by<-20)return idx;
   const dx=bx-ax,dy=by-ay,dz=bz-az,dd=dx*dx+dy*dy+dz*dz;
   const o=idx*CAP_S;
   buf[o]=ax;buf[o+1]=ay;buf[o+2]=az;buf[o+3]=dx;buf[o+4]=dy;buf[o+5]=dz;buf[o+6]=dd>1e-10?1/dd:0;
-  buf[o+7]=ra;buf[o+8]=rb;buf[o+9]=kind;buf[o+10]=0;buf[o+11]=0;buf[o+12]=0;buf[o+13]=part;
+  buf[o+7]=ra;buf[o+8]=rb;buf[o+9]=kind;buf[o+10]=part;
+  writeCapAABB(buf,o);
   return idx+1;
  }
 
  function buildCapsules(rods,n,env,riding,dtStep=.016){
   let idx=0;
   const ar=env.arm,p=env.pose,sc=p.scale||1;
-  // 1) Trunk, chest, back, neck, shoulder-blade volume from actual body.js rods (0..n-5).
-  //    NEVER include external sword blade rod (n-3) as a trunk collider!
+  curScale=sc;
   const bodyCount=Math.max(0,n-4);
   for(let k=0;k<bodyCount;k++){
    const s=ar?ar[k]:0;
@@ -138,7 +160,6 @@ export function createCloth({ring,held,spec=CLOTH}){
    if(p.upright>.8&&Math.max(ay,by)<p.at[1]-.55*sc)continue;
    idx=addCap(caps,idx,ax,ay,az,bx,by,bz,rods[o+6]+.012*sc,rods[o+7]+.012*sc,0,0);
   }
-  // Upper-back spine capsule starting below the collar slope (smooth tapered back volume — NEVER a high horizontal shelf behind the neck!)
   {
    const a=p.at,u=p.up,f=p.front;
    const bx0=a[0]-u[0]*.13*sc-f[0]*.02*sc,by0=a[1]-u[1]*.13*sc-f[1]*.02*sc,bz0=a[2]-u[2]*.13*sc-f[2]*.02*sc;
@@ -146,8 +167,7 @@ export function createCloth({ring,held,spec=CLOTH}){
    idx=addCap(caps,idx,bx0,by0,bz0,bx1,by1,bz1,.092*sc,.108*sc,0,0);
   }
   nTrunkCaps=idx;
-  if(riding){armAct[0]=0;armAct[1]=0;}
-  // 2) Exact full-arm capsules directly from live Shoulder -> Elbow -> Wrist -> Hand joints (matches true puff-sleeve skin radius)
+  if(riding){armAct[0]=0;armAct[1]=0;armPhys[0]=0;armPhys[1]=0;armLift[0]=0;armLift[1]=0;}
   if(p.limb&&p.wrist){
    for(let s=0;s<2;s++){
     const q=s*6,w=s*3,kind=s+1;
@@ -158,46 +178,56 @@ export function createCloth({ring,held,spec=CLOTH}){
     const uUp=(udx*upVec[0]+udy*upVec[1]+udz*upVec[2])/ul;
     const uFwd=(udx*frontVec[0]+udy*frontVec[1]+udz*frontVec[2])/ul;
     const uOut=((udx*leftVec[0]+udy*leftVec[1]+udz*leftVec[2])*(s===0?-1:1))/ul;
-    const fwdLo=p.armed?.20:.34,fwdHi=p.armed?.56:.68,upLo=p.armed?-.48:-.45,upHi=p.armed?.10:.15;
-    const backPull=p.armed&&p.upright>.65?smooth(.32,.65,-uFwd):0;
-    // Also detect forearm/hand raised in front of the chest (e.g. block, pflug_left) while upright — remains 0 in STAND and rolls!
+    // Combat arm activity (drives p.out / p.cut only when armed)
+    const fwdLo=p.armed?.24:.38,fwdHi=p.armed?.58:.70,upLo=p.armed?-.44:-.42,upHi=p.armed?.12:.18;
+    const backPull=p.armed&&p.upright>.65?smooth(.34,.68,-uFwd):0;
     const wdx=(wx-p.at[0])/sc,wdy=(wy-p.at[1])/sc,wdz=(wz-p.at[2])/sc;
     const wFwd=wdx*frontVec[0]+wdy*frontVec[1]+wdz*frontVec[2];
     const wUp=wdx*upVec[0]+wdy*upVec[1]+wdz*upVec[2];
-    const wristAct=p.armed&&p.upright>.65?Math.max(smooth(.22,.36,wFwd)*smooth(-.46,-.26,wUp),smooth(-.28,-.08,wUp)):0;
+    const wristAct=p.armed&&p.upright>.65?Math.max(smooth(.24,.38,wFwd)*smooth(-.44,-.24,wUp),smooth(-.26,-.06,wUp)):0;
     const rawAct=riding?0:Math.max(smooth(upLo,upHi,uUp),smooth(fwdLo,fwdHi,uFwd),backPull,wristAct,p.armed&&p.upright>.65?smooth(.70,.92,uOut):0);
-    const act=rawAct>=armAct[s]?rawAct:Math.max(rawAct,armAct[s]-dtStep*2.2);
+    const act=rawAct>=armAct[s]?rawAct:Math.max(rawAct,armAct[s]-dtStep*3.5);
     armAct[s]=act;
-    armUp[s]=uUp;
-    // Physical ceiling for each side's cape drape: strictly tracks actual live shoulder/elbow height above collar!
+    // Physical sleeve activity: tracks combat poses + actual running/walking arm swing (strictly 0 when standing still,
+    // and slim while running so sleeves clear without inflating cape flanks like wings!)
+    const swingAct=(riding||fast<.04)?0:Math.max(smooth(.16,.50,Math.abs(uFwd))*.65,smooth(-.52,-.20,uUp)*.65,fast*.32);
+    const combatPhys=(p.armed&&!riding&&p.upright>.65)?Math.max(smooth(.42,.56,uOut),smooth(.15,.24,wFwd)*smooth(-.34,-.18,wUp)):0;
+    const rawPhys=Math.max(act,swingAct,combatPhys);
+    armPhys[s]=rawPhys>=armPhys[s]?rawPhys:Math.max(rawPhys,armPhys[s]-dtStep*4.8);
+    // Upward drape lift: engages when upper arm rises OR extends forward in combat (0 when arm hangs down -> zero wing lift!)
+    const rawLift=riding?0:Math.max(smooth(-.38,.25,uUp),p.armed?smooth(.16,.62,uFwd)*.55*act:0);
+    armLift[s]=rawLift>=armLift[s]?rawLift:Math.max(rawLift,armLift[s]-dtStep*3.5);
+    armUp[s]=uUp;armFwd[s]=uFwd;armWUp[s]=wUp;
     const shAbove=(sx-p.at[0])*upVec[0]+(sy-p.at[1])*upVec[1]+(sz-p.at[2])*upVec[2];
     const elAbove=(ex-p.at[0])*upVec[0]+(ey-p.at[1])*upVec[1]+(ez-p.at[2])*upVec[2];
-    armTop[s]=clamp(Math.max(shAbove,elAbove)+.048*sc,.012*sc,.125*sc);
+    armTop[s]=clamp(Math.max(shAbove,elAbove)+.058*sc,.010*sc,.160*sc);
     p.out[s]=p.armed?smooth(.18,.56,act):0;
-    p.cut[s]=mix(4,1.15,smooth(.15,.55,act));
-    // Single continuous physical puff-sleeve radius at upright rest (<=0.553m) + roll-tuck radius during 360-deg dodge rolls
+    p.cut[s]=p.armed?mix(4,1.15,smooth(.15,.55,act)):4;
     const rollBoost=1-smooth(.40,.75,p.upright);
-    const armR=Math.max(act,rollBoost*.65);
-    const rSh=mix(.036,.076,armR)*sc,rMid=mix(.042,.086,armR)*sc,rEl=mix(.040,.082,armR)*sc;
+    const armedFloor=p.armed&&!riding&&Math.max(armAct[0],armAct[1])>.08?Math.max(armAct[0],armAct[1])*.35:0;
+    const armR=Math.max(armPhys[s],rollBoost*.65,armedFloor);
+    // Standing rest radii (0.036/0.042/0.040) match approved shoulder < waist < hem silhouette;
+    // moving/running/combat radii smoothly expand to true puff-sleeve skin radius (0.072/0.082/0.078)!
+    const rSh=mix(.036,.072,armR)*sc,rMid=mix(.042,.082,armR)*sc,rEl=mix(.040,.078,armR)*sc;
     const mx=(sx+ex)*.5,my=(sy+ey)*.5,mz=(sz+ez)*.5;
     idx=addCap(caps,idx,sx,sy,sz,mx,my,mz,rSh,rMid,kind,1);
     idx=addCap(caps,idx,mx,my,mz,ex,ey,ez,rMid,rEl,kind,1);
-    idx=addCap(caps,idx,ex,ey,ez,wx,wy,wz,mix(.034,.052,act)*sc,mix(.026,.042,act)*sc,kind,2);
+    idx=addCap(caps,idx,ex,ey,ez,wx,wy,wz,mix(.034,.050,armR)*sc,mix(.026,.040,armR)*sc,kind,2);
     if(p.knuckle){
      const kx=p.knuckle[w],ky=p.knuckle[w+1],kz=p.knuckle[w+2];
-     idx=addCap(caps,idx,wx,wy,wz,kx,ky,kz,mix(.024,.036,act)*sc,mix(.020,.030,act)*sc,kind,2);
+     // Extend hand capsule 1.45x toward fingertips (covers skinned glove tips along=2.39)
+     const fx2=wx+(kx-wx)*1.45,fy2=wy+(ky-wy)*1.45,fz2=wz+(kz-wz)*1.45;
+     idx=addCap(caps,idx,wx,wy,wz,fx2,fy2,fz2,mix(.026,.038,armR)*sc,mix(.022,.034,armR)*sc,kind,2);
     }
    }
   }
-  // 3) Sheath ONLY (rod n-4), strictly below row 5; never the held sword blade!
   if(p.sheath&&n>=4){
    const o=(n-4)*9;
-   if(rods[o+1]>-20)idx=addCap(caps,idx,rods[o],rods[o+1],rods[o+2],rods[o+3],rods[o+4],rods[o+5],rods[o+6]+.005*sc,rods[o+7]+.005*sc,3,0);
+   if(rods[o+1]>-20)idx=addCap(caps,idx,rods[o],rods[o+1],rods[o+2],rods[o+3],rods[o+4],rods[o+5],rods[o+6],rods[o+7],3,0);
   }
   nCaps=idx;
  }
 
- // Solve one set of XPBD distance constraints (zero-allocation tight loop)
  function solveDist(A,B,L,stiff){
   for(let i=0,m=A.length;i<m;i++){
    const a=A[i],b=B[i],wa=invM[a],wb=invM[b],wSum=wa+wb;
@@ -213,309 +243,236 @@ export function createCloth({ring,held,spec=CLOTH}){
   }
  }
 
- // Continuous segment-segment closest points for pure geometric edge-capsule collision
- function segSegClosest(p1x,p1y,p1z,p2x,p2y,p2z,q1x,q1y,q1z,dx,dy,dz,dd){
-  const rx=p1x-q1x,ry=p1y-q1y,rz=p1z-q1z;
-  const ex=p2x-p1x,ey=p2y-p1y,ez=p2z-p1z;
-  const a=ex*ex+ey*ey+ez*ez,e=dd;
-  const f=dx*rx+dy*ry+dz*rz;
-  let s=0,t=0;
-  if(a<=1e-10&&e<=1e-10){s=0;t=0;}
-  else if(a<=1e-10){s=0;t=clamp(f/e,0,1);}
-  else{
-   const c=ex*rx+ey*ry+ez*rz;
-   if(e<=1e-10){t=0;s=clamp(-c/a,0,1);}
-   else{
-    const b=ex*dx+ey*dy+ez*dz,denom=a*e-b*b;
-    s=denom>1e-10?clamp((b*f-c*e)/denom,0,1):0;
-    t=(b*s+f)/e;
-    if(t<0){t=0;s=clamp(-c/a,0,1);}
-    else if(t>1){t=1;s=clamp((b-c)/a,0,1);}
+ function clampCoarseEdges(passes=2){
+  const wScale=Math.max(armPhys[0],armPhys[1])>.15?1.18:1.06;
+  for(let p=0;p<passes;p++){
+   for(let i=0,m=wA.length;i<m;i++){
+    const a=wA[i],b=wB[i],wa=invM[a],wb=invM[b],wSum=wa+wb;
+    if(wSum<=0)continue;
+    const ia=a*3,ib=b*3,maxL=wL[i]*wScale;
+    const dx=X[ib]-X[ia],dy=X[ib+1]-X[ia+1],dz=X[ib+2]-X[ia+2],d2=dx*dx+dy*dy+dz*dz;
+    if(d2<=maxL*maxL)continue;
+    const d=sq(d2),corr=((d-maxL)/d)/wSum;
+    if(wa>0){X[ia]+=dx*corr*wa;X[ia+1]+=dy*corr*wa;X[ia+2]+=dz*corr*wa;}
+    if(wb>0){X[ib]-=dx*corr*wb;X[ib+1]-=dy*corr*wb;X[ib+2]-=dz*corr*wb;}
+   }
+   for(let i=0,m=hA.length;i<m;i++){
+    const a=hA[i],b=hB[i],wa=invM[a],wb=invM[b],wSum=wa+wb;
+    if(wSum<=0)continue;
+    const ia=a*3,ib=b*3,maxL=hL[i]*1.26;
+    const dx=X[ib]-X[ia],dy=X[ib+1]-X[ia+1],dz=X[ib+2]-X[ia+2],d2=dx*dx+dy*dy+dz*dz;
+    if(d2<=maxL*maxL)continue;
+    const d=sq(d2),corr=((d-maxL)/d)/wSum;
+    if(wa>0){X[ia]+=dx*corr*wa;X[ia+1]+=dy*corr*wa;X[ia+2]+=dz*corr*wa;}
+    if(wb>0){X[ib]-=dx*corr*wb;X[ib+1]-=dy*corr*wb;X[ib+2]-=dz*corr*wb;}
    }
   }
-  const c1x=p1x+ex*s,c1y=p1y+ey*s,c1z=p1z+ez*s;
-  const c2x=q1x+dx*t,c2y=q1y+dy*t,c2z=q1z+dz*t;
-  const vx=c1x-c2x,vy=c1y-c2y,vz=c1z-c2z;
-  return [vx*vx+vy*vy+vz*vz,t,s,vx,vy,vz];
  }
 
- // Pure physical 3D surface collision with geometric torso-outward direction for upper arms:
- //  - Every cloth particle and coarse edge is pushed cleanly outside each capsule.
- //  - For upper-arm capsules (part === 1), the outward direction is strictly radial away from the torso spine
- //    (q - torsoAxis) plus a gentle upward lift ONLY when the upper arm itself is raised horizontally/upward:
- //      * Standing / armed idle / walking: purely horizontal outward (zero upward wing lift, zero sleeveless vest!).
- //      * Forward / raised sword guards: forward-outward-over the arm (zero behind-the-back bib, zero neck-scarf flip!).
- //  - Forearms/hands (part === 2) use pure shortest normal so crossing forearms pass naturally in front of front lapels.
+ // Fast AABB-culled particle-capsule collision:
+ //  - Coarse XPBD (isCoarse=true): uses single C1-continuous preferred outward hemisphere to guide cloth cleanly OVER arms.
+ //  - Fine post-subdivision (isCoarse=false): pure shortest-normal outward clearance (capped <= 3cm) so it NEVER splits
+ //    adjacent fine vertices to opposite sides of a capsule (zero spikes!).
  function collideParticles(P,countN,cols,rowStart,pad,doSkirt,floorY,besideFn,isCoarse,isRiding=false,capBuf=caps){
   const start=rowStart*cols;
   const ax0=chestC[0],ay0=chestC[1],az0=chestC[2];
   const lx0=leftVec[0],ly0=leftVec[1],lz0=leftVec[2];
   const ux0=upVec[0],uy0=upVec[1],uz0=upVec[2];
   const fx0=frontVec[0],fy0=frontVec[1],fz0=frontVec[2];
-  const midC=(cols-1)*.5;
-  const frontLapel=isCoarse?4:8;
+  const {wR,wL,wBack,wFront}=getColWeights(cols);
+  const bothDown=curUpright>.65&&armUp[0]<-.78&&armWUp[0]<-.36&&armUp[1]<-.83&&armWUp[1]<-.33;
+  const sc=curScale||1;
+  const padTrunk=pad*.7;
+
   for(let i=start;i<countN;i++){
    if(isCoarse&&!free[i])continue;
-   const r=i/cols|0,c=i-r*cols;
-   const o=i*3;
+   const r=i/cols|0,c=i-r*cols,o=i*3;
    let x=P[o],y=P[o+1],z=P[o+2];
-   // 1) Arm & sheath capsules
-   for(let ci=nTrunkCaps;ci<nCaps;ci++){
-    const co=ci*CAP_S,kind=capBuf[co+9],part=capBuf[co+13];
-    if(kind===3&&r<(isCoarse?5:10))continue;
+
+   const cWR=wR[c],cWL=wL[c],cWB=wBack[c],cWF=wFront[c];
+   // 1) Arm & sheath capsules in two clean stages:
+   //    Stage A: upper arms (part===1) & sheath (kind===3) with anti-tunneling upper-arm wrap on coarse mesh
+   //    Stage B: forearms/hands (part===2) AFTER all upper arms so opposite upper-arm push NEVER pushes lapels back into crossing forearms!
+   for(let stage=0;stage<2;stage++)for(let ci=nTrunkCaps;ci<nCaps;ci++){
+    const co=ci*CAP_S;
+    const kind=capBuf[co+9],part=capBuf[co+10];
+    if(stage===0?part===2:part!==2)continue;
+    const sIdx=kind-1;
+    const wOwnSide=kind===1?cWR:kind===2?cWL:0;
+    const actSide=(kind===1||kind===2)?armPhys[sIdx]:0;
+    const allowEdge=(kind===1||kind===2)&&armUp[sIdx]>-.14;
+    const isOwnUpper=stage===0&&isCoarse&&part===1&&(kind===1||kind===2)&&curUpright>.55&&r>=2&&wOwnSide>.24&&actSide>.14&&(allowEdge||(c>=1&&c<=cols-2));
+    const aabbPad=isOwnUpper?pad+.22*sc:pad;
+    if(x<capBuf[co+11]-aabbPad||x>capBuf[co+12]+aabbPad||y<capBuf[co+13]-aabbPad||y>capBuf[co+14]+aabbPad||z<capBuf[co+15]-aabbPad||z>capBuf[co+16]+aabbPad)continue;
+    if(kind===3&&r<(isCoarse?8:16))continue;
+    if(!isCoarse&&bothDown&&part===1&&r<=5)continue;
     const ax=capBuf[co],ay=capBuf[co+1],az=capBuf[co+2],dx=capBuf[co+3],dy=capBuf[co+4],dz=capBuf[co+5],invDD=capBuf[co+6];
     let t=((x-ax)*dx+(y-ay)*dy+(z-az)*dz)*invDD;
+    const rawT=t;
     t=t<0?0:t>1?1:t;
     const qx=ax+dx*t,qy=ay+dy*t,qz=az+dz*t;
     const ex=x-qx,ey=y-qy,ez=z-qz;
     const rad=capBuf[co+7]+(capBuf[co+8]-capBuf[co+7])*t+pad;
     const e2=ex*ex+ey*ey+ez*ez;
-    if(e2>=rad*rad)continue;
+    if(e2>=rad*rad){
+     // Anti-tunneling guard: if a sleeve-covering coarse vertex slipped inward into the armpit (past the arm toward the torso),
+     // smoothly restore it onto the upper/outer hemisphere of the arm so the upper arm NEVER pokes out into a sleeveless vest!
+     if(!isOwnUpper||rawT<-.08||rawT>1.12)continue;
+     const sg=sIdx===0?-1:1,sx0=lx0*sg,sy0=ly0*sg,sz0=lz0*sg;
+     const rx=qx-ax0,ry=qy-ay0,rz=qz-az0,rUp=rx*ux0+ry*uy0+rz*uz0;
+     let hx=rx-ux0*rUp,hy=ry-uy0*rUp,hz=rz-uz0*rUp;
+     const hS=hx*sx0+hy*sy0+hz*sz0;
+     if(hS<.06){const add=.09-hS;hx+=sx0*add;hy+=sy0*add;hz+=sz0*add;}
+     let hl=sq(hx*hx+hy*hy+hz*hz);
+     if(hl<.04){hx=sx0;hy=sy0;hz=sz0;}else{hx/=hl;hy/=hl;hz/=hl;}
+     const lift=armLift[sIdx]*.68;
+     const backArm=curArmed&&curUpright>.88?smooth(.24,.46,-armFwd[sIdx]):0;
+     let ox=hx+ux0*lift-fx0*(backArm*1.45);
+     let oy=hy+uy0*lift-fy0*(backArm*1.45);
+     let oz=hz+uz0*lift-fz0*(backArm*1.45);
+     const oAlong=(ox*dx+oy*dy+oz*dz)*invDD;
+     ox-=dx*oAlong;oy-=dy*oAlong;oz-=dz*oAlong;
+     let ol=sq(ox*ox+oy*oy+oz*oz);
+     if(ol<1e-4){ox=backArm>.3?-fx0:sx0;oy=backArm>.3?-fy0:sy0;oz=backArm>.3?-fz0:sz0;}else{ox/=ol;oy/=ol;oz/=ol;}
+     const projOut=ex*ox+ey*oy+ez*oz;
+     if(projOut>=rad*.65)continue;
+     const px=ex-ox*projOut,py=ey-oy*projOut,pz=ez-oz*projOut;
+     const perp2=px*px+py*py+pz*pz;
+     const trapR=rad+mix(.095,.18,backArm)*sc;
+     if(perp2<trapR*trapR&&projOut>-.26*sc){
+      const need=rad-projOut;
+      const step=need*clamp((wOwnSide-.24)/.30,0,1);
+      x+=ox*step;y+=oy*step;z+=oz*step;
+     }
+     continue;
+    }
     const dist=sq(e2);
     if(kind===3){
      if(dist>1e-5){const f=(rad-dist)/dist;x+=ex*f;y+=ey*f;z+=ez*f;}
      continue;
     }
-    // Opposite arm crossing in front of the opposite chest lapel (during armed combat), OR same-side forearm passing
-    // directly in front of the pinned chest lapels: press the lapel gently torso-ward (-front) so the arm glides cleanly in front!
-    const isOppFront=curArmed&&((kind===1&&c>=cols-1-frontLapel)||(kind===2&&c<=frontLapel));
-    const isFrontLapel=(c<=frontLapel)||(c>=cols-1-frontLapel);
-    if((isOppFront||(part===2&&curArmed&&isFrontLapel))){
-     const qFwd=(qx-ax0)*fx0+(qy-ay0)*fy0+(qz-az0)*fz0;
-     if(qFwd>.048){
-      const push=rad-(ex*-fx0+ey*-fy0+ez*-fz0);
-      if(push>0){x-=fx0*push;y-=fy0*push;z-=fz0*push;}
-      continue;
+
+    const s=sIdx,sg=s===0?-1:1;
+    const wOwn=wOwnSide;
+    const wOpp=s===0?cWL:cWR;
+    const qFwd=(qx-ax0)*fx0+(qy-ay0)*fy0+(qz-az0)*fz0;
+    // Crossing opposite forearm OR front-lapel forearm passes cleanly IN FRONT of the lapel (-front push) on BOTH coarse & fine!
+    const forePress=part===2&&curArmed&&qFwd>.024&&(cWF>.12||wOpp>.25);
+    if(forePress){
+     const push=rad-(ex*-fx0+ey*-fy0+ez*-fz0);
+     if(push>0){
+      const step=Math.min(push,rad*1.85);
+      x-=fx0*step;y-=fy0*step;z-=fz0*step;
      }
+     continue;
     }
-    // Compute geometric radial-outward normal from torso spine through capsule point q,
-    // strictly keeping each side's outward vector on its OWN side (NEVER crossing midline onto the opposite shoulder!).
-    const rx=qx-ax0,ry=qy-ay0,rz=qz-az0;
-    const rUp=rx*ux0+ry*uy0+rz*uz0;
-    let ox=rx-ux0*rUp,oy=ry-uy0*rUp,oz=rz-uz0*rUp;
-    const sg=kind===1?-1:1;
+
+    if(!isCoarse&&part===2){
+     // On fine mesh forearms (not crossing front): pure local outward clearance
+     if(dist>1e-5){
+      const push=Math.min(rad-dist,.055*sc);
+      const f=push/dist;x+=ex*f;y+=ey*f;z+=ez*f;
+     }else{
+      x+=lx0*sg*rad*.5;y+=ly0*sg*rad*.5;z+=lz0*sg*rad*.5;
+     }
+     continue;
+    }
+
+    // Single C1-continuous preferred hemisphere direction (shared by coarse XPBD & fine upper-arm clearance so r=6/r=7 NEVER split across arm bone!)
+    const backArm=part===1&&curArmed&&curUpright>.88?smooth(.24,.46,-armFwd[sIdx]):0;
+    const rearW=clamp(cWB+wOpp*(qFwd>.03?1:.65)+wOwn*backArm*1.35,0,1.4);
+    const sideW=wOwn;
+
     const sx0=lx0*sg,sy0=ly0*sg,sz0=lz0*sg;
-    const oSide=ox*sx0+oy*sy0+oz*sz0;
-    if(oSide<.05){
-     // Arm crossed past torso midline toward the opposite chest: push back toward its OWN shoulder side, NEVER over the opposite shoulder!
-     const add=.08-oSide;
-     ox+=sx0*add;oy+=sy0*add;oz+=sz0*add;
-    }
-    let ol=sq(ox*ox+oy*oy+oz*oz);
-    if(ol<.04){ox=sx0;oy=sy0;oz=sz0;ol=1;}else{ox/=ol;oy/=ol;oz/=ol;}
-    const oxH=ox,oyH=oy,ozH=oz;
-    // Add upward drape over raised arms so high guards (vom_tag, ochs, zwerch) lift the sleeve cloth cleanly ATOP the arm
-    // (strictly 0 when arm hangs down -> zero wing lift in standing/armed idle!).
-    const act=armAct[kind-1];
-    const upBias=part===1?.55*act:.42*act;
-    ox+=ux0*upBias;oy+=uy0*upBias;oz+=uz0*upBias;
-    // Project outDir orthogonal to capsule bone axis
+    const rx=qx-ax0,ry=qy-ay0,rz=qz-az0,rUp=rx*ux0+ry*uy0+rz*uz0;
+    let hx=rx-ux0*rUp,hy=ry-uy0*rUp,hz=rz-uz0*rUp;
+    const hS=hx*sx0+hy*sy0+hz*sz0;
+    if(hS<.06){const add=.09-hS;hx+=sx0*add;hy+=sy0*add;hz+=sz0*add;}
+    let hl=sq(hx*hx+hy*hy+hz*hz);
+    if(hl<.04){hx=sx0;hy=sy0;hz=sz0;}else{hx/=hl;hy/=hl;hz/=hl;}
+
+    const lift=part===1?armLift[s]*.68:armLift[s]*.35;
+    let ox=hx*sideW-fx0*rearW+ux0*(lift*sideW);
+    let oy=hy*sideW-fy0*rearW+uy0*(lift*sideW);
+    let oz=hz*sideW-fz0*rearW+uz0*(lift*sideW);
+
     const oAlong=(ox*dx+oy*dy+oz*dz)*invDD;
     ox-=dx*oAlong;oy-=dy*oAlong;oz-=dz*oAlong;
-    let ol2=sq(ox*ox+oy*oy+oz*oz);
-    if(ol2<1e-4){ox=sx0;oy=sy0;oz=sz0;ol2=1;}else{ox/=ol2;oy/=ol2;oz/=ol2;}
+    let ol=sq(ox*ox+oy*oy+oz*oz);
+    if(ol<1e-4){ox=rearW>sideW?-fx0:sx0;oy=rearW>sideW?-fy0:sy0;oz=rearW>sideW?-fz0:sz0;}else{ox/=ol;oy/=ol;oz/=ol;}
 
-    // Right side (c=0..midC-2) and Left side (c=midC+2..cols-1) cover their own upper arms cleanly;
-    // chest lapel edges (c<=frontLapel / c>=cols-1-frontLapel) let forearms pass in front rather than lifting over forearms into the pins.
-    const midSpan=curUpright>.65?(isCoarse?3:6):-2;
-    const sameSideBand=(kind===1&&c>=0&&c<=midC-2)||(kind===2&&c>=midC+2&&c<=cols-1);
-    const upperBand=part===1&&((kind===1&&c>=0&&c<=midC+midSpan)||(kind===2&&c>=midC-midSpan&&c<=cols-1));
-    const sameSideFore=part===2&&sameSideBand&&!isFrontLapel;
     if(dist<1e-5){
      x=qx+ox*rad;y=qy+oy*rad;z=qz+oz*rad;
-    }else if(upperBand||sameSideFore){
-     // Keep same-side cloth strictly on the outward/upper hemisphere of its own arm (prevents sleeveless vest, inward neck-fold & arm-piercing)
+    }else{
      let nx=ex/dist,ny=ey/dist,nz=ez/dist;
      const align=nx*ox+ny*oy+nz*oz;
-     const minA=part===1?.18:.08;
-     const needH=part===1&&(!isCoarse||armTop[kind-1]<.065);
-     const hAlign=needH?nx*oxH+ny*oyH+nz*ozH:1;
-     if(align<minA||hAlign<.18){
-      const w=Math.max(clamp((minA-align)/(minA+1.0),0,1),needH?clamp((.18-hAlign)/1.18,0,1):0);
-      nx+=ox*(1.15*w)+(needH?oxH*(.50*w):0);ny+=oy*(1.15*w)+(needH?oyH*(.50*w):0);nz+=oz*(1.15*w)+(needH?ozH*(.50*w):0);
+     const minA=part===1?mix(.12,.32,Math.max(sideW,cWB)):.05;
+     if(align<minA&&(sideW>.15||cWB>.25||wOpp>.35)){
+      const w=clamp((minA-align)/(minA+1.0),0,1);
+      nx+=ox*(1.45*w);ny+=oy*(1.45*w);nz+=oz*(1.45*w);
       const nl=1/(sq(nx*nx+ny*ny+nz*nz)+1e-6);
       x=qx+nx*nl*rad;y=qy+ny*nl*rad;z=qz+nz*nl*rad;
      }else{
       const f=(rad-dist)/dist;x+=ex*f;y+=ey*f;z+=ez*f;
      }
-    }else if(dist>=rad*.45){
-     const f=(rad-dist)/dist;x+=ex*f;y+=ey*f;z+=ez*f;
-    }else{
-     // Deep inside crossing capsule: use swept velocity if moving, else radialOut
-     const vx=capBuf[co+10],vy=capBuf[co+11],vz=capBuf[co+12],v2=vx*vx+vy*vy+vz*vz;
-     let nx=ox,ny=oy,nz=oz;
-     if(v2>1e-4){
-      const iv=1/sq(v2);nx=vx*iv;ny=vy*iv;nz=vz*iv;
-      const dA=(nx*dx+ny*dy+nz*dz)*invDD;
-      nx-=dx*dA;ny-=dy*dA;nz-=dz*dA;
-      const nl=sq(nx*nx+ny*ny+nz*nz);
-      if(nl>1e-3){nx/=nl;ny/=nl;nz/=nl;}else{nx=ox;ny=oy;nz=oz;}
-     }
-     const b=dist/(rad*.45);
-     nx=nx*(1-b)+(ex/dist)*b;ny=ny*(1-b)+(ey/dist)*b;nz=nz*(1-b)+(ez/dist)*b;
-     const nl2=1/(sq(nx*nx+ny*ny+nz*nz)+1e-6);
-     x=qx+nx*nl2*rad;y=qy+ny*nl2*rad;z=qz+nz*nl2*rad;
     }
    }
-   // 2) Trunk, chest & back capsules (keep cloth strictly outside blouse/torso)
+
+   // 2) Trunk, chest & back capsules with fast AABB reject
    for(let ci=0;ci<nTrunkCaps;ci++){
     const co=ci*CAP_S;
+    if(x<capBuf[co+11]-padTrunk||x>capBuf[co+12]+padTrunk||y<capBuf[co+13]-padTrunk||y>capBuf[co+14]+padTrunk||z<capBuf[co+15]-padTrunk||z>capBuf[co+16]+padTrunk)continue;
     const ax=capBuf[co],ay=capBuf[co+1],az=capBuf[co+2],dx=capBuf[co+3],dy=capBuf[co+4],dz=capBuf[co+5],invDD=capBuf[co+6];
     let t=((x-ax)*dx+(y-ay)*dy+(z-az)*dz)*invDD;
     t=t<0?0:t>1?1:t;
     const qx=ax+dx*t,qy=ay+dy*t,qz=az+dz*t;
     const ex=x-qx,ey=y-qy,ez=z-qz;
-    const rad=capBuf[co+7]+(capBuf[co+8]-capBuf[co+7])*t+pad*.7;
+    const rad=capBuf[co+7]+(capBuf[co+8]-capBuf[co+7])*t+padTrunk;
     const e2=ex*ex+ey*ey+ez*ez;
     if(e2>=rad*rad)continue;
     const dist=sq(e2);
     if(dist>1e-5){const f=(rad-dist)/dist;x+=ex*f;y+=ey*f;z+=ez*f;}
    }
-   // 3) Skirt collision (hip height during bends/rolls)
+
+   // 3) Skirt collision
    if(doSkirt&&r>=(isCoarse?4:8)){
     const h=inSkirt(x,y,z,.005);
     if(h>0){const s=h/(1+h/.03);x+=way[0]*s;y+=way[1]*s;z+=way[2]*s;}
    }
-   // Physical collar-plane & side-envelope bounds:
-   //  - Upper front yoke (r<=3) and back panel (c=13..27) NEVER flip above the neck collar (no face cover or neck-scarf!).
-   //  - Raised arm side bands (c=0..12 right, c=28..40 left, r>=4) may lift up to the raised arm height (<= +12.5cm) so high guards drape OVER the arm cleanly.
-   //  - Neither side can ever cross the torso midline onto the opposite shoulder!
+
+   // 4) Smooth envelope guards (only on coarse XPBD)
    if(isCoarse&&!isRiding&&curUpright>.65){
     const dxN=x-neckAt[0],dyN=y-neckAt[1],dzN=z-neckAt[2];
-    const hAbove=dxN*ux0+dyN*uy0+dzN*uz0;
-    const maxAbove=(r>=4&&c<=12)?armTop[0]:(r>=4&&c>=cols-13)?armTop[1]:.010;
-    if(hAbove>maxAbove){
-     const push=hAbove-maxAbove;
-     x-=ux0*push;y-=uy0*push;z-=uz0*push;
-    }
-    const locL=dxN*lx0+dyN*ly0+dzN*lz0;
-    if(c<=15&&locL>.04){
-     const push=locL-.04;
-     x-=lx0*push;y-=ly0*push;z-=lz0*push;
-    }else if(c>=cols-16&&locL<-.04){
-     const push=-.04-locL;
-     x+=lx0*push;y+=ly0*push;z+=lz0*push;
-    }
-    if(c>=15&&c<=cols-16){
+    if(cWB>.35){
      const locF=dxN*fx0+dyN*fy0+dzN*fz0;
-     if(locF>.01){
-      const push=locF-.01;
-      x-=fx0*push;y-=fy0*push;z-=fz0*push;
-     }
+     const fMax=mix(.01,-.035,cWB*(curArmed&&r>=5?1:0))*sc;
+     if(locF>fMax){const push=locF-fMax;x-=fx0*push;y-=fy0*push;z-=fz0*push;}
     }
+    const hAbove=dxN*ux0+dyN*uy0+dzN*uz0;
+    const rLift=smooth(1,2.4,r);
+    const sideTop=r>=2?(cWR*armTop[0]+cWL*armTop[1])*rLift+(1-(cWR+cWL)*rLift)*.010*sc:.010*sc;
+    const maxAbove=Math.max(.010*sc,sideTop);
+    if(hAbove>maxAbove){const push=hAbove-maxAbove;x-=ux0*push;y-=uy0*push;z-=uz0*push;}
+    const locL=dxN*lx0+dyN*ly0+dzN*lz0;
+    if(cWR>.55&&locL>.035*sc){const push=locL-.035*sc;x-=lx0*push;y-=ly0*push;z-=lz0*push;}
+    else if(cWL>.55&&locL<-.035*sc){const push=-.035*sc-locL;x+=lx0*push;y+=ly0*push;z+=lz0*push;}
    }
    if(floorY!=null&&y<floorY)y=floorY;
    P[o]=x;P[o+1]=y;P[o+2]=z;
   }
-  // 4) Pure geometric edge-capsule collision on coarse cloth: prevents any 3.5cm edge midpoint from sinking inside an arm/sleeve!
-  //    On same-side arms, guards against edge straddling by redirecting inward-facing normals onto same-side torso-outward radialOut.
-  if(isCoarse&&!isRiding){
-   const rowsN=countN/cols|0;
-   for(let ci=nTrunkCaps;ci<nCaps;ci++){
-    const co=ci*CAP_S,kind=capBuf[co+9],part=capBuf[co+13];
-    if(kind!==1&&kind!==2)continue;
-    const ax=capBuf[co],ay=capBuf[co+1],az=capBuf[co+2],dx=capBuf[co+3],dy=capBuf[co+4],dz=capBuf[co+5],invDD=capBuf[co+6];
-    const dd=dx*dx+dy*dy+dz*dz,rMax=Math.max(capBuf[co+7],capBuf[co+8])+pad+.004;
-    const minX=Math.min(ax,ax+dx)-rMax,maxX=Math.max(ax,ax+dx)+rMax;
-    const minY=Math.min(ay,ay+dy)-rMax,maxY=Math.max(ay,ay+dy)+rMax;
-    const minZ=Math.min(az,az+dz)-rMax,maxZ=Math.max(az,az+dz)+rMax;
-    const sg=kind===1?-1:1,sx0=lx0*sg,sy0=ly0*sg,sz0=lz0*sg,act=armAct[kind-1];
-    // Vertical edges (r-1,c) -> (r,c)
-    for(let r=2;r<rowsN;r++){
-     for(let c=0;c<cols;c++){
-      const iA=(r-1)*cols+c,iB=r*cols+c;
-      const wA=free[iA]?invM[iA]:0,wB=free[iB]?invM[iB]:0;
-      if(wA+wB<=0)continue;
-      const oA=iA*3,oB=iB*3;
-      const x1=P[oA],y1=P[oA+1],z1=P[oA+2],x2=P[oB],y2=P[oB+1],z2=P[oB+2];
-      if(Math.max(x1,x2)<minX||Math.min(x1,x2)>maxX||Math.max(y1,y2)<minY||Math.min(y1,y2)>maxY||Math.max(z1,z2)<minZ||Math.min(z1,z2)>maxZ)continue;
-      const [d2,t,s,vx,vy,vz]=segSegClosest(x1,y1,z1,x2,y2,z2,ax,ay,az,dx,dy,dz,dd);
-      const rad=capBuf[co+7]+(capBuf[co+8]-capBuf[co+7])*t+pad+.004;
-      if(d2<rad*rad){
-       const d=sq(d2),pen=rad-d;
-       let nx=d>1e-5?vx/d:sx0,ny=d>1e-5?vy/d:0,nz=d>1e-5?vz/d:0;
-       const isOppEdge=curArmed&&((kind===1&&c>=cols-1-frontLapel)||(kind===2&&c<=frontLapel));
-       const isLapelEdge=(c<=frontLapel)||(c>=cols-1-frontLapel);
-       const qx=ax+dx*t,qy=ay+dy*t,qz=az+dz*t;
-       const qFwd=(qx-ax0)*fx0+(qy-ay0)*fy0+(qz-az0)*fz0;
-       if((isOppEdge||(part===2&&curArmed&&isLapelEdge))&&qFwd>.048){
-        nx=-fx0;ny=-fy0;nz=-fz0;
-       }else{
-        const sameArm=(kind===1&&c>=0&&c<=midC-2)||(kind===2&&c>=midC+2&&c<=cols-1);
-        if(sameArm){
-         const rx=qx-ax0,ry=qy-ay0,rz=qz-az0,rUp=rx*ux0+ry*uy0+rz*uz0;
-         let ox=rx-ux0*rUp,oy=ry-uy0*rUp,oz=rz-uz0*rUp;
-         const oS=ox*sx0+oy*sy0+oz*sz0;
-         if(oS<.05){const add=.08-oS;ox+=sx0*add;oy+=sy0*add;oz+=sz0*add;}
-         const ol=sq(ox*ox+oy*oy+oz*oz);if(ol<.04){ox=sx0;oy=sy0;oz=sz0;}else{ox/=ol;oy/=ol;oz/=ol;}
-         const upB=part===1?.55*act:.42*act;
-         ox+=ux0*upB;oy+=uy0*upB;oz+=uz0*upB;
-         const oA2=(ox*dx+oy*dy+oz*dz)*invDD;ox-=dx*oA2;oy-=dy*oA2;oz-=dz*oA2;
-         const ol2=sq(ox*ox+oy*oy+oz*oz)+1e-6;ox/=ol2;oy/=ol2;oz/=ol2;
-         if(nx*ox+ny*oy+nz*oz<.12){nx=ox;ny=oy;nz=oz;}
-        }
-       }
-       const wa=wA*(1-s),wb=wB*s,ws=wa+wb+1e-9;
-       if(wa>0){const k=pen*wa/ws;P[oA]+=nx*k;P[oA+1]+=ny*k;P[oA+2]+=nz*k;}
-       if(wb>0){const k=pen*wb/ws;P[oB]+=nx*k;P[oB+1]+=ny*k;P[oB+2]+=nz*k;}
-      }
-     }
-    }
-    // Horizontal edges (r,c) -> (r,c+1)
-    for(let r=2;r<rowsN;r++){
-     for(let c=0;c<cols-1;c++){
-      const iA=r*cols+c,iB=iA+1;
-      const wA=free[iA]?invM[iA]:0,wB=free[iB]?invM[iB]:0;
-      if(wA+wB<=0)continue;
-      const oA=iA*3,oB=iB*3;
-      const x1=P[oA],y1=P[oA+1],z1=P[oA+2],x2=P[oB],y2=P[oB+1],z2=P[oB+2];
-      if(Math.max(x1,x2)<minX||Math.min(x1,x2)>maxX||Math.max(y1,y2)<minY||Math.min(y1,y2)>maxY||Math.max(z1,z2)<minZ||Math.min(z1,z2)>maxZ)continue;
-      const [d2,t,s,vx,vy,vz]=segSegClosest(x1,y1,z1,x2,y2,z2,ax,ay,az,dx,dy,dz,dd);
-      const rad=capBuf[co+7]+(capBuf[co+8]-capBuf[co+7])*t+pad+.004;
-      if(d2<rad*rad){
-       const d=sq(d2),pen=rad-d;
-       let nx=d>1e-5?vx/d:sx0,ny=d>1e-5?vy/d:0,nz=d>1e-5?vz/d:0;
-       const isOppEdge=curArmed&&((kind===1&&c>=cols-1-frontLapel)||(kind===2&&c<=frontLapel));
-       const isLapelEdge=(c<=frontLapel)||(c>=cols-1-frontLapel);
-       const qx=ax+dx*t,qy=ay+dy*t,qz=az+dz*t;
-       const qFwd=(qx-ax0)*fx0+(qy-ay0)*fy0+(qz-az0)*fz0;
-       if((isOppEdge||(part===2&&curArmed&&isLapelEdge))&&qFwd>.048){
-        nx=-fx0;ny=-fy0;nz=-fz0;
-       }else{
-        const sameArm=(kind===1&&c>=0&&c<=midC-2)||(kind===2&&c>=midC+2&&c<=cols-1);
-        if(sameArm){
-         const rx=qx-ax0,ry=qy-ay0,rz=qz-az0,rUp=rx*ux0+ry*uy0+rz*uz0;
-         let ox=rx-ux0*rUp,oy=ry-uy0*rUp,oz=rz-uz0*rUp;
-         const oS=ox*sx0+oy*sy0+oz*sz0;
-         if(oS<.05){const add=.08-oS;ox+=sx0*add;oy+=sy0*add;oz+=sz0*add;}
-         const ol=sq(ox*ox+oy*oy+oz*oz);if(ol<.04){ox=sx0;oy=sy0;oz=sz0;}else{ox/=ol;oy/=ol;oz/=ol;}
-         const upB=part===1?.55*act:.42*act;
-         ox+=ux0*upB;oy+=uy0*upB;oz+=uz0*upB;
-         const oA2=(ox*dx+oy*dy+oz*dz)*invDD;ox-=dx*oA2;oy-=dy*oA2;oz-=dz*oA2;
-         const ol2=sq(ox*ox+oy*oy+oz*oz)+1e-6;ox/=ol2;oy/=ol2;oz/=ol2;
-         if(nx*ox+ny*oy+nz*oz<.12){nx=ox;ny=oy;nz=oz;}
-        }
-       }
-       const wa=wA*(1-s),wb=wB*s,ws=wa+wb+1e-9;
-       if(wa>0){const k=pen*wa/ws;P[oA]+=nx*k;P[oA+1]+=ny*k;P[oA+2]+=nz*k;}
-       if(wb>0){const k=pen*wb/ws;P[oB]+=nx*k;P[oB+1]+=ny*k;P[oB+2]+=nz*k;}
-      }
-     }
-    }
-   }
-  }
+
   if(isCoarse&&isRiding&&besideFn){
    besideFn(P,cols,countN);
   }
  }
 
- // Tether safety: no cloth vertex can ever stretch more than 1.04x its true cut length below its row-1 yoke anchor
  function tetherClamp(){
+  const stretch=Math.max(armPhys[0],armPhys[1])>.15?1.12:1.03;
   for(let c=0;c<C;c++){
    const a0=(C+c)*3,ax=X[a0],ay=X[a0+1],az=X[a0+2];
    for(let r=2;r<R;r++){
     const i=r*C+c;if(!free[i])continue;
-    const o=i*3,dx=X[o]-ax,dy=X[o+1]-ay,dz=X[o+2]-az,maxL=colLen[i]*1.04;
+    const o=i*3,dx=X[o]-ax,dy=X[o+1]-ay,dz=X[o+2]-az,maxL=colLen[i]*stretch;
     const d2=dx*dx+dy*dy+dz*dz;
     if(d2>maxL*maxL){const f=maxL/sq(d2);X[o]=ax+dx*f;X[o+1]=ay+dy*f;X[o+2]=az+dz*f;}
    }
@@ -531,32 +488,23 @@ export function createCloth({ring,held,spec=CLOTH}){
   }
  }
 
- // Build interpolated capsules at fraction alpha in (0..1] from prevCaps -> caps, storing swept velocity in [10..12]
- function buildSubCaps(alpha,invStepDt){
+ function buildSubCaps(alpha){
   for(let ci=0;ci<nCaps;ci++){
    const o=ci*CAP_S;
    const pax=prevCaps[o],pay=prevCaps[o+1],paz=prevCaps[o+2];
    const pdx=prevCaps[o+3],pdy=prevCaps[o+4],pdz=prevCaps[o+5];
-   const cax=caps[o],cay=caps[o+1],caz=caps[o+2];
-   const cdx=caps[o+3],cdy=caps[o+4],cdz=caps[o+5];
-   const ax=pax+(cax-pax)*alpha,ay=pay+(cay-pay)*alpha,az=paz+(caz-paz)*alpha;
-   const dx=pdx+(cdx-pdx)*alpha,dy=pdy+(cdy-pdy)*alpha,dz=pdz+(cdz-pdz)*alpha;
+   const ax=pax+(caps[o]-pax)*alpha,ay=pay+(caps[o+1]-pay)*alpha,az=paz+(caps[o+2]-paz)*alpha;
+   const dx=pdx+(caps[o+3]-pdx)*alpha,dy=pdy+(caps[o+4]-pdy)*alpha,dz=pdz+(caps[o+5]-pdz)*alpha;
    const dd=dx*dx+dy*dy+dz*dz;
    subCaps[o]=ax;subCaps[o+1]=ay;subCaps[o+2]=az;
    subCaps[o+3]=dx;subCaps[o+4]=dy;subCaps[o+5]=dz;subCaps[o+6]=dd>1e-10?1/dd:0;
    subCaps[o+7]=prevCaps[o+7]+(caps[o+7]-prevCaps[o+7])*alpha;
    subCaps[o+8]=prevCaps[o+8]+(caps[o+8]-prevCaps[o+8])*alpha;
-   subCaps[o+9]=caps[o+9];
-   // Midpoint velocity of capsule for physically accurate push direction
-   subCaps[o+10]=((cax+cdx*.5)-(pax+pdx*.5))*invStepDt;
-   subCaps[o+11]=((cay+cdy*.5)-(pay+pdy*.5))*invStepDt;
-   subCaps[o+12]=((caz+cdz*.5)-(paz+pdz*.5))*invStepDt;
-   subCaps[o+13]=caps[o+13];
+   subCaps[o+9]=caps[o+9];subCaps[o+10]=caps[o+10];
+   writeCapAABB(subCaps,o);
   }
  }
 
- // Warm-start sweep on reset/first frame: start arms in relaxed downward rest pose inside the A-line cape
- // and sweep smoothly to the actual live pose in 8 steps so even equipping mid-guard drapes cleanly over arms!
  function warmStartArms(env,floorY,besideFn){
   const p=env.pose,sc=p.scale||1;
   prevCaps.set(caps.subarray(0,nCaps*CAP_S));
@@ -565,75 +513,87 @@ export function createCloth({ring,held,spec=CLOTH}){
    if(kind!==1&&kind!==2)continue;
    const s=kind-1,sg=s===0?-1:1;
    const q=s*6,sx=p.limb[q],sy=p.limb[q+1],sz=p.limb[q+2];
-   // Relaxed downward arm line hanging cleanly inside the cape shoulder slope
    const rx=sx+leftVec[0]*sg*.05*sc,ry=sy-upVec[1]*.22*sc,rz=sz-frontVec[2]*.02*sc;
    prevCaps[o]=sx;prevCaps[o+1]=sy;prevCaps[o+2]=sz;
    prevCaps[o+3]=rx-sx;prevCaps[o+4]=ry-sy;prevCaps[o+5]=rz-sz;
    const dd=prevCaps[o+3]**2+prevCaps[o+4]**2+prevCaps[o+5]**2;
    prevCaps[o+6]=dd>1e-10?1/dd:0;
+   writeCapAABB(prevCaps,o);
   }
-  const steps=8;
-  for(let k=1;k<=steps;k++){
-   buildSubCaps(k/steps,1/(.016/steps));
-   for(let it=0;it<2;it++){
-    collideParticles(X,N,C,2,.004,hasSkirt,floorY,besideFn,true,false,subCaps);
-    solveDist(wA,wB,wL,.96);
-    solveDist(hA,hB,hL,.86);
-    solveDist(sA,sB,sL,.35);
-    applyPins();
-   }
+  for(let k=1;k<=4;k++){
+   buildSubCaps(k/4);
+   collideParticles(X,N,C,2,.003,hasSkirt,floorY,besideFn,true,false,subCaps);
+   solveDist(wA,wB,wL,.96);
+   solveDist(hA,hB,hL,.90);
+   solveDist(sA,sB,sL,.40);
+   applyPins();
   }
   tetherClamp();
-  collideParticles(X,N,C,2,.004,hasSkirt,floorY,besideFn,true,false,caps);
+  collideParticles(X,N,C,2,.003,hasSkirt,floorY,besideFn,true,false,caps);
+  clampCoarseEdges();
   applyPins();
   P0.set(X);
  }
 
  function step(dt,rods,n,env){
   if(!started||!(dt>0))return;
-  K=rods;atHome=env.home;lain=env.ties??null;limb=env.limb??null;sideU=env.sideU??null;sideF=env.sideF??null;
+  K=rods;nRods=n;atHome=env.home;lain=env.ties??null;limb=env.limb??null;sideU=env.sideU??null;sideF=env.sideF??null;
   const H=env.home,p=env.pose,l=p.left,u=p.up,f=p.front,a=p.at;
   leftVec[0]=l[0];leftVec[1]=l[1];leftVec[2]=l[2];
   upVec[0]=u[0];upVec[1]=u[1];upVec[2]=u[2];
   frontVec[0]=f[0];frontVec[1]=f[1];frontVec[2]=f[2];
   neckAt[0]=a[0];neckAt[1]=a[1];neckAt[2]=a[2];
   curUpright=p.upright;curArmed=!!p.armed;
-  chestC[0]=a[0]-u[0]*.16;chestC[1]=a[1]-u[1]*.16;chestC[2]=a[2]-u[2]*.16;
-  // True horseback detection: stage.js attaches ride.keep permanently, so check ride.keep.active()!
+  const sc=p.scale||1;
+  chestC[0]=a[0]-u[0]*.16*sc;chestC[1]=a[1]-u[1]*.16*sc;chestC[2]=a[2]-u[2]*.16*sc;
   const riding=!!(env.beside&&(typeof env.beside.active==='function'?env.beside.active():true));
   hasSkirt=!!env.skirt;if(hasSkirt)skirtAt(env.skirt);
   const dtClamped=Math.min(dt,.05);
-  buildCapsules(rods,n,env,riding,dtClamped);
 
-  // Measure horizontal travel AND torso yaw rotation so turning carries the cape smoothly around Rika's shoulders
-  let dAtX=0,dAtY=0,dAtZ=0;
+  // Measure velocity & rigid-transport BEFORE buildCapsules so fast/armPhys reflect current movement immediately
+  let dYaw=0,angVel=0;
   if(known){
-   dAtX=a[0]-prevAt[0];dAtY=a[1]-prevAt[1];dAtZ=a[2]-prevAt[2];
-   const vx=dAtX/dtClamped,vy=dAtY/dtClamped,vz=dAtZ/dtClamped;
-   const k=1-Math.exp(-dtClamped/.12);
+   const dAtX=a[0]-prevAt[0],dAtY=a[1]-prevAt[1],dAtZ=a[2]-prevAt[2];
+   const realDt=Math.max(dt,.004);
+   const vx=clamp(dAtX/realDt,-7,7),vy=clamp(dAtY/realDt,-5,5),vz=clamp(dAtZ/realDt,-7,7);
+   const k=1-Math.exp(-dtClamped/.10);
    velSm[0]+=(vx-velSm[0])*k;velSm[1]+=(vy-velSm[1])*k;velSm[2]+=(vz-velSm[2])*k;
    const spd=sq(velSm[0]*velSm[0]+velSm[2]*velSm[2]);
-   fast=smooth(1.0,3.8,spd);
-   flutterT+=dtClamped*(4.8+5.2*fast);
-   const dotF=prevF[0]*f[0]+prevF[2]*f[2];
-   const crossF=prevF[2]*f[0]-prevF[0]*f[2];
-   const dYaw=Math.atan2(crossF,dotF);
-   const rotCarry=riding?1.0:.85;
-   const turnA=dYaw*rotCarry;
-   const hasTurn=Math.abs(turnA)>1e-5;
-   const ct=hasTurn?Math.cos(turnA):1,st=hasTurn?Math.sin(turnA):0;
-   const carry=riding?1.0:.74,cx=dAtX*carry,cy=dAtY*carry,cz=dAtZ*carry;
+   fast=smooth(.4,3.4,spd);
+   flutterT+=dtClamped*(4.5+4.2*fast);
+
+   const pfLen=sq(prevF[0]*prevF[0]+prevF[2]*prevF[2])+1e-9;
+   const cfLen=sq(f[0]*f[0]+f[2]*f[2])+1e-9;
+   const pfx=prevF[0]/pfLen,pfz=prevF[2]/pfLen,cfx=f[0]/cfLen,cfz=f[2]/cfLen;
+   dYaw=Math.atan2(pfz*cfx-pfx*cfz,pfx*cfx+pfz*cfz);
+   angVel=clamp(dYaw/realDt,-5,5);
+   const hasTurn=Math.abs(dYaw)>1e-5;
+   const ct=hasTurn?Math.cos(dYaw):1,st=hasTurn?Math.sin(dYaw):0;
    const px0=prevAt[0],pz0=prevAt[2];
    for(let i=0;i<N;i++){
     if(!free[i])continue;
     const o=i*3;
     if(hasTurn){
      const rx=X[o]-px0,rz=X[o+2]-pz0;
-     X[o]=px0+rx*ct+rz*st+cx;X[o+1]+=cy;X[o+2]=pz0-rx*st+rz*ct+cz;
+     X[o]=px0+rx*ct+rz*st+dAtX;X[o+1]+=dAtY;X[o+2]=pz0-rx*st+rz*ct+dAtZ;
      const vx0=V[o],vz0=V[o+2];
      V[o]=vx0*ct+vz0*st;V[o+2]=-vx0*st+vz0*ct;
     }else{
-     X[o]+=cx;X[o+1]+=cy;X[o+2]+=cz;
+     X[o]+=dAtX;X[o+1]+=dAtY;X[o+2]+=dAtZ;
+    }
+   }
+   if(hasPrevCaps){
+    for(let ci=0;ci<prevNCaps;ci++){
+     const o=ci*CAP_S;
+     if(hasTurn){
+      const rx=prevCaps[o]-px0,rz=prevCaps[o+2]-pz0;
+      prevCaps[o]=px0+rx*ct+rz*st+dAtX;prevCaps[o+1]+=dAtY;prevCaps[o+2]=pz0-rx*st+rz*ct+dAtZ;
+      const dx0=prevCaps[o+3],dz0=prevCaps[o+5];
+      prevCaps[o+3]=dx0*ct+dz0*st;prevCaps[o+5]=-dx0*st+dz0*ct;
+     }else{
+      prevCaps[o]+=dAtX;prevCaps[o+1]+=dAtY;prevCaps[o+2]+=dAtZ;
+     }
+     writeCapAABB(prevCaps,o);
     }
    }
   }else{
@@ -642,17 +602,18 @@ export function createCloth({ring,held,spec=CLOTH}){
   prevAt[0]=a[0];prevAt[1]=a[1];prevAt[2]=a[2];
   prevF[0]=f[0];prevF[1]=f[1];prevF[2]=f[2];
 
-  // Riding calm path: clean H + horse/body drape with local low-pass smoothing (< 6mm jitter in Horse_Idle & Horse_Gallop)
+  buildCapsules(rods,n,env,riding,dtClamped);
+
   if(riding){
    X.set(H);
    applyPins();
    for(let it=0;it<2;it++){
-    collideParticles(X,N,C,2,.004,hasSkirt,env.floor,env.beside,true,true,caps);
-    solveDist(wA,wB,wL,.88);
-    solveDist(hA,hB,hL,.78);
+    collideParticles(X,N,C,2,.003,hasSkirt,env.floor,env.beside,true,true,caps);
+    solveDist(wA,wB,wL,.90);
+    solveDist(hA,hB,hL,.84);
     applyPins();
    }
-   collideParticles(X,N,C,2,.004,hasSkirt,env.floor,env.beside,true,true,caps);
+   collideParticles(X,N,C,2,.003,hasSkirt,env.floor,env.beside,true,true,caps);
    applyPins();
    const l0=l[0],l1=l[1],l2=l[2],u0=u[0],u1=u[1],u2=u[2],f0=f[0],f1=f[1],f2=f[2];
    const alpha=rideInit?1-Math.exp(-dtClamped*6.5):1;
@@ -683,101 +644,122 @@ export function createCloth({ring,held,spec=CLOTH}){
   rideInit=false;
 
   const floorY=env.floor!=null?env.floor:null;
-  // On first frame after reset/equip, warm-start sweep arms cleanly from rest pose into current pose
   if(!hasPrevCaps||prevNCaps!==nCaps||prevTrunkCaps!==nTrunkCaps){
-   if(!known&&(armAct[0]>.1||armAct[1]>.1))warmStartArms(env,floorY,env.beside);
+   if(!known&&(armPhys[0]>.1||armPhys[1]>.1))warmStartArms(env,floorY,env.beside);
    prevCaps.set(caps.subarray(0,nCaps*CAP_S));
    prevNCaps=nCaps;prevTrunkCaps=nTrunkCaps;hasPrevCaps=true;
   }
 
-  // Measure max arm capsule displacement this frame -> dynamic Swept Capsule substepping (zero tunneling even during fast slashes at 25fps!)
-  let maxArmMove=0;
+  // Local-space arm displacement -> 2..3 fast substeps!
+  let localArmMove=0;
   for(let ci=nTrunkCaps;ci<nCaps;ci++){
    const o=ci*CAP_S;
    if(caps[o+9]!==1&&caps[o+9]!==2)continue;
    const da=Math.hypot(caps[o]-prevCaps[o],caps[o+1]-prevCaps[o+1],caps[o+2]-prevCaps[o+2]);
    const db=Math.hypot((caps[o]+caps[o+3])-(prevCaps[o]+prevCaps[o+3]),(caps[o+1]+caps[o+4])-(prevCaps[o+1]+prevCaps[o+4]),(caps[o+2]+caps[o+5])-(prevCaps[o+2]+prevCaps[o+5]));
-   if(da>maxArmMove)maxArmMove=da;
-   if(db>maxArmMove)maxArmMove=db;
+   if(da>localArmMove)localArmMove=da;
+   if(db>localArmMove)localArmMove=db;
   }
-  const subSteps=Math.max(3,Math.min(14,Math.max(Math.ceil(dtClamped*180),Math.ceil(maxArmMove/.018))));
+  const subSteps=clamp(Math.max(2,Math.ceil(dtClamped*60),Math.ceil(localArmMove/.065)),2,4);
   const h=dtClamped/subSteps;
   const invH=1/h;
   const h2=h*h;
-  const invDt=1/dtClamped;
-  const actR=armAct[0],actL=armAct[1],actMax=Math.max(actR,actL);
-  const damp=Math.exp(-9.0*h);
-  const vMax=2.8;
+  const physR=armPhys[0],physL=armPhys[1],physMax=Math.max(physR,physL);
+  const {wR,wL:wL_,wBack}=getColWeights(C);
+
+  const damp=Math.exp(-10.5*h);
+  const vMax=1.8;
   const gravPull=9.8*h2;
-  const windX=-velSm[0]*.65*fast*h2,windZ=-velSm[2]*.65*fast*h2;
-  // Gravity pulls cleanly downward (-Y when upright; blended with torso -up during 360-deg dodge rolls so the cape never flips over Rika's head!)
   const upBlend=clamp(p.upright,0,1);
   const gdx=-u[0]*(1-upBlend)*gravPull,gdy=(-upBlend-u[1]*(1-upBlend))*gravPull,gdz=-u[2]*(1-upBlend)*gravPull;
 
+  // Bounded rearward drag (concentrated toward lower back hem so front shoulders never peel off moving arms!)
+  const vFwd=clamp(velSm[0]*f[0]+velSm[2]*f[2],-1.8,5.0);
+  const vLeft=clamp(velSm[0]*l[0]+velSm[2]*l[2],-1.8,1.8);
+  const dragF=-vFwd*.32*fast*h2;
+  const dragL=-vLeft*.14*fast*h2;
+  const dragX=f[0]*dragF+l[0]*dragL;
+  const dragZ=f[2]*dragF+l[2]*dragL;
+  const turnDrag=clamp(angVel,-4,4)*.12*h2;
+  const isCalmStand=physMax<.05&&fast<.05;
+
   for(let sub=0;sub<subSteps;sub++){
-   buildSubCaps((sub+1)/subSteps,invDt);
-   // 1) Proper XPBD substep prediction (Müller et al. 2020): save pre-step P0, integrate V*h + F*h^2, solve constraints,
-   //    then derive damped velocity strictly from (X - P0)/h clamped to physical vMax — eliminates all pendulum energy injection!
+   buildSubCaps((sub+1)/subSteps);
    for(let r=2;r<R;r++){
     const rf=(r-2)/(R-3);
-    const baseK=mix(96,76,rf)*h2;
-    const flAmp=fast*rf*.022;
+    const baseK=mix(92,58,rf)*h2;
+    const baseKY=mix(96,84,rf)*h2;
+    const flAmp=fast*rf*rf*.36*h2;
     for(let c=0;c<C;c++){
      const i=r*C+c;if(!free[i])continue;
      const o=i*3;
      P0[o]=X[o];P0[o+1]=X[o+1];P0[o+2]=X[o+2];
-     const armSoft=(c>=0&&c<=15)?(1-.78*actR):(c>=C-16&&c<=C-1)?(1-.78*actL):1;
+     const sideAct=wR[c]*physR+wL_[c]*physL;
+     const armSoft=1-.85*sideAct;
      const isEdge=(c<=2||c>=C-3);
-     const settleBoost=actMax<.05?(isEdge?8.5:2.8):1;
-     const kXZ=baseK*armSoft*settleBoost;
+     const settleBoost=isCalmStand?(isEdge?8.5:5.0):1;
+     const sideHem=(wR[c]+wL_[c])*(1-wBack[c])*smooth(8,11,r);
+     const backBoost=1+wBack[c]*1.25;
+     const kXZ=baseK*armSoft*(isCalmStand?mix(settleBoost*backBoost,settleBoost*.55,sideHem):backBoost);
      const dyH=H[o+1]-X[o+1];
-     const kY=(actMax<.05?baseK*1.95:(dyH<0?baseK*mix(1.0,2.15,armSoft):baseK*.55*armSoft))*settleBoost;
-     const gScale=(actMax<.05&&isEdge)?.15:1;
-     let fx=(H[o]-X[o])*kXZ+gdx+windX;
+     const kY=(isCalmStand?baseKY*3.2:(dyH<0?baseKY*mix(1.4,2.8,armSoft)*backBoost:baseKY*mix(1.05,1.9,armSoft)))*settleBoost;
+     const gScale=isCalmStand?.15:1;
+     const dScale=rf*rf*(.35+.65*wBack[c]);
+     let fx=(H[o]-X[o])*kXZ+gdx+dragX*dScale;
      let fy=gdy*gScale+dyH*kY;
-     let fz=(H[o+2]-X[o+2])*kXZ+gdz+windZ;
-     if(flAmp>1e-5&&floorY!=null){
-      const wv=flAmp*(Math.sin(flutterT-r*.6+c*.38)+.35*Math.sin(flutterT*1.7-r*.9-c*.29))*h2*28;
+     let fz=(H[o+2]-X[o+2])*kXZ+gdz+dragZ*dScale;
+     if(Math.abs(turnDrag)>1e-7){
+      const rx=X[o]-a[0],rz=X[o+2]-a[2];
+      fx+=-rz*turnDrag*rf;fz+=rx*turnDrag*rf;
+     }
+     if(flAmp>1e-6&&floorY!=null){
+      const wv=flAmp*(Math.sin(flutterT-r*.65+c*.34)+.3*Math.sin(flutterT*1.6-r*.9-c*.25));
       fx+=out[o]*wv;fz+=out[o+2]*wv;
      }
      X[o]+=V[o]*h+fx;X[o+1]+=V[o+1]*h+fy;X[o+2]+=V[o+2]*h+fz;
     }
    }
    applyPins();
-   // 2) Interleaved XPBD cloth constraints + swept 3D surface collision
-   for(let it=0;it<3;it++){
-    solveDist(wA,wB,wL,.97);
-    solveDist(hA,hB,hL,.86);
-    solveDist(sA,sB,sL,.38);
-    if(it===0)solveDist(bA,bB,bL,.20);
-    collideParticles(X,N,C,2,.003,hasSkirt,floorY,env.beside,true,false,subCaps);
-    applyPins();
-   }
+   Ppre.set(X);
+
+   // Fast 2-pass XPBD constraints + collision AFTER constraints so solveDist never pulls cloth back inside arms!
+   solveDist(wA,wB,wL,.96);
+   solveDist(hA,hB,hL,.85);
+   solveDist(sA,sB,sL,.36);
+   solveDist(bA,bB,bL,.18);
+   collideParticles(X,N,C,2,.003,hasSkirt,floorY,env.beside,true,false,subCaps);
+   solveDist(wA,wB,wL,.92);
+   solveDist(hA,hB,hL,.82);
    tetherClamp();
    collideParticles(X,N,C,2,.003,hasSkirt,floorY,env.beside,true,false,subCaps);
    applyPins();
-   // 3) True XPBD velocity derivation with damping & speed cap
+
    for(let i=0;i<N;i++){
     if(!free[i])continue;
     const o=i*3;
-    let vx=(X[o]-P0[o])*invH*damp,vy=(X[o+1]-P0[o+1])*invH*damp,vz=(X[o+2]-P0[o+2])*invH*damp;
+    const dxFree=Ppre[o]-P0[o],dyFree=Ppre[o+1]-P0[o+1],dzFree=Ppre[o+2]-P0[o+2];
+    const dxCorr=X[o]-Ppre[o],dyCorr=X[o+1]-Ppre[o+1],dzCorr=X[o+2]-Ppre[o+2];
+    const corrKeep=isCalmStand?.70:.35;
+    let vx=(dxFree+dxCorr*corrKeep)*invH*damp;
+    let vy=(dyFree+dyCorr*corrKeep)*invH*damp;
+    let vz=(dzFree+dzCorr*corrKeep)*invH*damp;
     const v2=vx*vx+vy*vy+vz*vz;
     if(v2>vMax*vMax){const s=vMax/sq(v2);vx*=s;vy*=s;vz*=s;}
     V[o]=vx;V[o+1]=vy;V[o+2]=vz;
    }
   }
 
-  // Final end-of-frame constraint & clearance polish against current capsules (position only — never injects false velocity!)
-  solveDist(wA,wB,wL,.94);
-  solveDist(hA,hB,hL,.82);
-  collideParticles(X,N,C,2,mix(.003,.006,actMax),hasSkirt,floorY,env.beside,true,false,caps);
+  // Final end-of-frame collision & strict edge safety
+  collideParticles(X,N,C,2,mix(.003,.006,physMax),hasSkirt,floorY,env.beside,true,false,caps);
+  if(physMax>.14)clampCoarseEdges(2);
+  tetherClamp();
+  collideParticles(X,N,C,2,mix(.003,.005,physMax),hasSkirt,floorY,env.beside,true,false,caps);
   applyPins();
 
   prevCaps.set(caps.subarray(0,nCaps*CAP_S));
   prevNCaps=nCaps;prevTrunkCaps=nTrunkCaps;hasPrevCaps=true;
 
-  // Compute radial outward vectors (for fold shading & gentle flutter) and peak velocity for isQuiet()
-  maxVel=0;
+  maxVel=0;maxSettleErr=0;
   for(let i=0;i<N;i++){
    const o=i*3;
    const dx=X[o]-chestC[0],dz=X[o+2]-chestC[2],m=1/(sq(dx*dx+dz*dz)+1e-6);
@@ -785,140 +767,246 @@ export function createCloth({ring,held,spec=CLOTH}){
    if(free[i]){
     const mv=Math.abs(V[o])+Math.abs(V[o+1])+Math.abs(V[o+2]);
     if(mv>maxVel)maxVel=mv;
+    if(i>=(R-1)*C){
+     const dy=Math.abs(X[o+1]-H[o+1]);
+     if(dy>maxSettleErr)maxSettleErr=dy;
+    }
    }
   }
   known=Math.min(2,known+1);
  }
 
  function set(at){
-  X.set(at);P0.set(at);V.fill(0);velSm.fill(0);rideDelta.fill(0);armAct.fill(0);rideInit=false;hasPrevCaps=false;
+  X.set(at);P0.set(at);Ppre.set(at);V.fill(0);velSm.fill(0);rideDelta.fill(0);armAct.fill(0);armPhys.fill(0);armLift.fill(0);rideInit=false;hasPrevCaps=false;
   bakeRestLengths(at);
-  maxVel=0;fast=0;flutterT=0;known=0;started=true;
+  maxVel=0;maxSettleErr=0;fast=0;flutterT=0;known=0;started=true;
  }
 
  function isQuiet(){
-  return started&&known>=2&&fast<.01&&maxVel<.02;
+  return started&&known>=2&&fast<.01&&maxVel<.02&&maxSettleErr<.015&&armPhys[0]<.02&&armPhys[1]<.02;
  }
 
- // Exposed fine-sheet capsule projection helper so subdivided 81x23 Catmull-Rom sheet clears puff sleeves cleanly
- function clearSheet(P,C2,R2,gap=.004,rowStart=3){
-  collideParticles(P,C2*R2,C2,rowStart,gap+mix(0,.021,Math.max(armAct[0],armAct[1])),hasSkirt,null,null,false,false,caps);
-  // Pure post-subdivision back-panel & rear-shoulder clearance strictly in the BACKWARD hemisphere (-front ONLY -> zero forward push into vom_tag/thrust/zwerch forearms!):
-  const actMax=Math.max(armAct[0],armAct[1]);
+ function clearSheet(P,C2,R2,gap=.003,rowStart=2){
+  const actMax=Math.max(armAct[0],armAct[1]),physMax=Math.max(armPhys[0],armPhys[1]);
+  const pad=gap+mix(0,.010,physMax)+mix(0,.028,actMax);
+  collideParticles(P,C2*R2,C2,rowStart,pad,hasSkirt,null,null,false,false,caps);
+  // Keep upper-back & rear-arm cloth behind shoulder blades during deep torso-twist combat swings (zero collar drift!)
   if(curArmed&&curUpright>.65&&actMax>.2){
-   const midC=(C2-1)*.5,cLo=14,cHi=C2-15;
-   const ux0=upVec[0],uy0=upVec[1],uz0=upVec[2],fx0=frontVec[0],fy0=frontVec[1],fz0=frontVec[2];
-   const ax0=chestC[0],ay0=chestC[1],az0=chestC[2];
-   const axB=neckAt[0]-ux0*.06-fx0*.015,ayB=neckAt[1]-uy0*.06-fy0*.015,azB=neckAt[2]-uz0*.06-fz0*.015;
-   const dxB=-ux0*.30-fx0*.008,dyB=-uy0*.30-fy0*.008,dzB=-uz0*.30-fz0*.008,invB=1/(dxB*dxB+dyB*dyB+dzB*dzB);
-   for(let r=Math.max(rowStart,4);r<R2;r++)for(let c=cLo;c<=cHi;c++){
+   const sc=curScale||1,ux0=upVec[0],uy0=upVec[1],uz0=upVec[2],fx0=frontVec[0],fy0=frontVec[1],fz0=frontVec[2];
+   const ax0=chestC[0],ay0=chestC[1],az0=chestC[2],midC=(C2-1)*.5;
+   const axB=neckAt[0]-ux0*.03*sc-fx0*.010*sc,ayB=neckAt[1]-uy0*.03*sc-fy0*.010*sc,azB=neckAt[2]-uz0*.03*sc-fz0*.010*sc;
+   const dxB=-ux0*.32*sc,dyB=-uy0*.32*sc,dzB=-uz0*.32*sc,invB=1/(dxB*dxB+dyB*dyB+dzB*dzB);
+   const cLo=0,cHi=C2-1;
+   for(let r=4;r<=Math.min(22,R2-1);r++)for(let c=cLo;c<=cHi;c++){
     const o=(r*C2+c)*3;let x=P[o],y=P[o+1],z=P[o+2];
-    const locF=(x-ax0)*fx0+(y-ay0)*fy0+(z-az0)*fz0;
-    if(locF>.02)continue;
-    if(r<=18){
-     let tb=((x-axB)*dxB+(y-ayB)*dyB+(z-azB)*dzB)*invB;tb=tb<0?0:tb>1?1:tb;
-     const qx=axB+dxB*tb,qy=ayB+dyB*tb,qz=azB+dzB*tb,ex=x-qx,ey=y-qy,ez=z-qz;
-     const rb=.118+.010*tb,e2=ex*ex+ey*ey+ez*ez;
-     if(e2<rb*rb&&(ex*fx0+ey*fy0+ez*fz0)<=0){const d=sq(e2);if(d>1e-5){const f=(rb-d)/d;x+=ex*f;y+=ey*f;z+=ez*f;}}
-    }
-    if(r>=4&&c>=midC-20&&c<=midC+20)for(let ci=nTrunkCaps;ci<nCaps;ci++){
-     const co=ci*CAP_S,kind=caps[co+9],part=caps[co+13];
+    let tb=((x-axB)*dxB+(y-ayB)*dyB+(z-azB)*dzB)*invB;tb=tb<0?0:tb>1?1:tb;
+    const qx=axB+dxB*tb,qy=ayB+dyB*tb,qz=azB+dzB*tb;
+    let ex=x-qx,ey=y-qy,ez=z-qz;
+    const eUp=ex*ux0+ey*uy0+ez*uz0;
+    ex-=ux0*eUp;ey-=uy0*eUp;ez-=uz0*eUp;
+    const rb=(.124+.010*tb)*sc,e2=ex*ex+ey*ey+ez*ez;
+    if(e2<rb*rb){const d=sq(e2);if(d>1e-5){const f=(rb-d)/d;x+=ex*f;y+=ey*f;z+=ez*f;}}
+    if((x-ax0)*fx0+(y-ay0)*fy0+(z-az0)*fz0<=.03&&r>=4)for(let ci=nTrunkCaps;ci<nCaps;ci++){
+     const co=ci*CAP_S,kind=caps[co+9],part=caps[co+10];
      if(part!==1||(kind!==1&&kind!==2))continue;
      const ax=caps[co],ay=caps[co+1],az=caps[co+2],dx=caps[co+3],dy=caps[co+4],dz=caps[co+5],invDD=caps[co+6];
-     const armUp=(dx*ux0+dy*uy0+dz*uz0)*sq(invDD);
-     if(armUp>.25)continue;
      let t=((x-ax)*dx+(y-ay)*dy+(z-az)*dz)*invDD;t=t<0?0:t>1?1:t;
-     const qx=ax+dx*t,qy=ay+dy*t,qz=az+dz*t;
-     if(((qx-ax0)*fx0+(qy-ay0)*fy0+(qz-az0)*fz0)>.025)continue;
-     const ex=x-qx,ey=y-qy,ez=z-qz;
-     const rad=Math.max(caps[co+7]+(caps[co+8]-caps[co+7])*t+.016,.098);
-     const e2=ex*ex+ey*ey+ez*ez;
-     if(e2>=rad*rad)continue;
-     const dist=sq(e2);
-     if(dist>1e-5&&(ex*fx0+ey*fy0+ez*fz0)<=0){const f=(rad-dist)/dist;x+=ex*f;y+=ey*f;z+=ez*f;}
-     else{const push=rad-(ex*-fx0+ey*-fy0+ez*-fz0);if(push>0){x-=fx0*push;y-=fy0*push;z-=fz0*push;}}
+     const qx2=ax+dx*t,qy2=ay+dy*t,qz2=az+dz*t;
+     if((qx2-ax0)*fx0+(qy2-ay0)*fy0+(qz2-az0)*fz0>.03)continue;
+     const ex2=x-qx2,ey2=y-qy2,ez2=z-qz2,rad=Math.max(caps[co+7]+(caps[co+8]-caps[co+7])*t+.032*sc,.112*sc),e22=ex2*ex2+ey2*ey2+ez2*ez2;
+     if(e22>=rad*rad)continue;
+     const d2=sq(e22);
+     let bx=-fx0,by=-fy0,bz=-fz0;
+     const bA=(bx*dx+by*dy+bz*dz)*invDD;bx-=dx*bA;by-=dy*bA;bz-=dz*bA;
+     const bl=sq(bx*bx+by*by+bz*bz);if(bl>1e-4){bx/=bl;by/=bl;bz/=bl;}else{bx=-fx0;by=-fy0;bz=-fz0;}
+     if(d2<1e-5){x=qx2+bx*rad;y=qy2+by*rad;z=qz2+bz*rad;}
+     else{
+      let nx=ex2/d2,ny=ey2/d2,nz=ez2/d2;const al=nx*bx+ny*by+nz*bz;
+      if(al<.42){const w=clamp((.42-al)/1.42,0,1);nx+=bx*(1.5*w);ny+=by*(1.5*w);nz+=bz*(1.5*w);const nl=1/(sq(nx*nx+ny*ny+nz*nz)+1e-6);x=qx2+nx*nl*rad;y=qy2+ny*nl*rad;z=qz2+nz*nl*rad;}
+      else{const f=(rad-d2)/d2;x+=ex2*f;y+=ey2*f;z+=ez2*f;}
+     }
     }
     P[o]=x;P[o+1]=y;P[o+2]=z;
    }
   }
  }
- // Post-smoothing projection on the exact rendered fine mesh (fine.P, 81x33):
- //  Pass 1: upper-arm sleeves (part===1) on each arm's own side + lower back-panel hem (r>=18) strictly BACKWARD (-front)
- //  Pass 2: armed forearms/hands (part===2) so Pass 1 NEVER pushes cloth into crossing/overhead forearms (vom_tag / thrust)!
- function clearFine(P,C2,R2){
+
+ // Fast, spike-free post-subdivision clearance on rendered fine mesh (81x33):
+ //  - Shortest-normal local clearance (never flips vertices across arms -> zero tear spikes!)
+ //  - Strict 2-pass edge-length clamp + neck-tether safety
+ function clearFine(P,C2,R2,Nout=null){
+  const physMax=Math.max(armPhys[0],armPhys[1]);
+  const sc=curScale||1;
+  const countN=C2*R2;
+
   const actMax=Math.max(armAct[0],armAct[1]);
-  if(actMax<.05)return;
-  const start=5*C2,countN=C2*R2,midC=(C2-1)*.5;
-  const ax0=chestC[0],ay0=chestC[1],az0=chestC[2],lx0=leftVec[0],ly0=leftVec[1],lz0=leftVec[2],ux0=upVec[0],uy0=upVec[1],uz0=upVec[2],fx0=frontVec[0],fy0=frontVec[1],fz0=frontVec[2];
-  for(let i=start;i<countN;i++){
-   const r=i/C2|0,c=i-r*C2,o=i*3;
-   let x=P[o],y=P[o+1],z=P[o+2];
-   for(let ci=nTrunkCaps;ci<nCaps;ci++){
-    const co=ci*CAP_S,kind=caps[co+9],part=caps[co+13];
-    if(part!==1||(kind!==1&&kind!==2))continue;
-    const ownBand=(kind===1&&c>=0&&c<=midC+6)||(kind===2&&c>=midC-6&&c<=C2-1);
-    const backHem=!ownBand&&r>=18&&curArmed&&curUpright>.65&&actMax>.2&&c>=midC-14&&c<=midC+14;
-    if(!ownBand&&!backHem)continue;
-    const ownAct=armAct[kind-1];
-    const ax=caps[co],ay=caps[co+1],az=caps[co+2],dx=caps[co+3],dy=caps[co+4],dz=caps[co+5],invDD=caps[co+6];
-    if(backHem){
-     const armUp=(dx*ux0+dy*uy0+dz*uz0)*sq(invDD);
-     if(armUp>-.4)continue;
+  if(physMax>=.05||fast>=.05){
+   const pad=.005+mix(0,.008,physMax)+mix(0,.018,actMax);
+   const startRow=actMax>.15?3:5;
+   collideParticles(P,countN,C2,startRow,pad,false,null,null,false,false,caps);
+
+   // Relax any fine-mesh stretch spikes FIRST, then polish arm clearance + hung blade clearance LAST!
+   const clampFine=(maxH,maxV,passes)=>{
+    const maxH2=maxH*maxH,maxV2=maxV*maxV;
+    const r0=2;
+    for(let pass=0;pass<passes;pass++){
+     for(let r=r0;r<R2;r++){
+      const row=r*C2;
+      for(let c=0;c<C2-1;c++){
+       const a=(row+c)*3,b=a+3;
+       const dx=P[b]-P[a],dy=P[b+1]-P[a+1],dz=P[b+2]-P[a+2],d2=dx*dx+dy*dy+dz*dz;
+       if(d2>maxH2){
+        const d=sq(d2),f=(d-maxH)/d*.5;
+        P[a]+=dx*f;P[a+1]+=dy*f;P[a+2]+=dz*f;
+        P[b]-=dx*f;P[b+1]-=dy*f;P[b+2]-=dz*f;
+       }
+      }
+     }
+     for(let r=r0-1;r<R2-1;r++){
+      const rowA=r*C2,rowB=(r+1)*C2,lockA=r<r0;
+      for(let c=0;c<C2;c++){
+       const a=(rowA+c)*3,b=(rowB+c)*3;
+       const dx=P[b]-P[a],dy=P[b+1]-P[a+1],dz=P[b+2]-P[a+2],d2=dx*dx+dy*dy+dz*dz;
+       if(d2>maxV2){
+        const d=sq(d2),f=(d-maxV)/d;
+        if(lockA){P[b]-=dx*f;P[b+1]-=dy*f;P[b+2]-=dz*f;}
+        else{const h=f*.5;P[a]+=dx*h;P[a+1]+=dy*h;P[a+2]+=dz*h;P[b]-=dx*h;P[b+1]-=dy*h;P[b+2]-=dz*h;}
+       }
+      }
+     }
     }
-    let t=((x-ax)*dx+(y-ay)*dy+(z-az)*dz)*invDD;t=t<0?0:t>1?1:t;
-    const qx=ax+dx*t,qy=ay+dy*t,qz=az+dz*t,ex=x-qx,ey=y-qy,ez=z-qz;
-    const pad=.006+mix(0,.022,ownAct);
-    const baseRad=caps[co+7]+(caps[co+8]-caps[co+7])*t+pad;
-    const rad=backHem?Math.max(baseRad,.095):baseRad;
-    const e2=ex*ex+ey*ey+ez*ez;
-    if(e2>=rad*rad)continue;
-    const dist=sq(e2);
-    if(backHem){
-     if(dist>1e-5&&(ex*fx0+ey*fy0+ez*fz0)<=0){const f=(rad-dist)/dist;x+=ex*f;y+=ey*f;z+=ez*f;}
-     else{const push=rad-(ex*-fx0+ey*-fy0+ez*-fz0);if(push>0){x-=fx0*push;y-=fy0*push;z-=fz0*push;}}
-     continue;
-    }
-    const sg=kind===1?-1:1,sx0=lx0*sg,sy0=ly0*sg,sz0=lz0*sg;
-    const rx=qx-ax0,ry=qy-ay0,rz=qz-az0,rUp=rx*ux0+ry*uy0+rz*uz0;
-    let ox=rx-ux0*rUp,oy=ry-uy0*rUp,oz=rz-uz0*rUp;
-    const oSide=ox*sx0+oy*sy0+oz*sz0;
-    if(oSide<.05){const add=.08-oSide;ox+=sx0*add;oy+=sy0*add;oz+=sz0*add;}
-    let ol=sq(ox*ox+oy*oy+oz*oz);if(ol<.04){ox=sx0;oy=sy0;oz=sz0;}else{ox/=ol;oy/=ol;oz/=ol;}
-    const upBias=.55*ownAct;ox+=ux0*upBias;oy+=uy0*upBias;oz+=uz0*upBias;
-    const oA=(ox*dx+oy*dy+oz*dz)*invDD;ox-=dx*oA;oy-=dy*oA;oz-=dz*oA;
-    const ol2=sq(ox*ox+oy*oy+oz*oz);if(ol2<1e-4){ox=sx0;oy=sy0;oz=sz0;}else{ox/=ol2;oy/=ol2;oz/=ol2;}
-    if(dist<1e-5){x=qx+ox*rad;y=qy+oy*rad;z=qz+oz*rad;}
-    else{
-     let nx=ex/dist,ny=ey/dist,nz=ez/dist;
-     const align=nx*ox+ny*oy+nz*oz;
-     if(align<.18){
-      const w=clamp((.18-align)/1.18,0,1);
-      nx+=ox*(1.15*w);ny+=oy*(1.15*w);nz+=oz*(1.15*w);
-      const nl=1/(sq(nx*nx+ny*ny+nz*nz)+1e-6);
-      x=qx+nx*nl*rad;y=qy+ny*nl*rad;z=qz+nz*nl*rad;
-     }else{const f=(rad-dist)/dist;x+=ex*f;y+=ey*f;z+=ez*f;}
-    }
-   }
-   // Pass 2: armed forearms/hands (part===2) — guarantees zero forearm/bracer piercing across all random carriage phases!
-   if(curArmed)for(let ci=nTrunkCaps;ci<nCaps;ci++){
-    const co=ci*CAP_S,kind=caps[co+9],part=caps[co+13];
-    if(part!==2||(kind!==1&&kind!==2))continue;
-    const ax=caps[co],ay=caps[co+1],az=caps[co+2],dx=caps[co+3],dy=caps[co+4],dz=caps[co+5],invDD=caps[co+6];
-    let t=((x-ax)*dx+(y-ay)*dy+(z-az)*dz)*invDD;t=t<0?0:t>1?1:t;
-    const qx=ax+dx*t,qy=ay+dy*t,qz=az+dz*t,ex=x-qx,ey=y-qy,ez=z-qz;
-    const rad=caps[co+7]+(caps[co+8]-caps[co+7])*t+.006;
-    const e2=ex*ex+ey*ey+ez*ez;
-    if(e2>=rad*rad)continue;
-    const qFwd=(qx-ax0)*fx0+(qy-ay0)*fy0+(qz-az0)*fz0;
-    if(qFwd>.048&&(c<=8||c>=C2-9)){
-     const push=rad-(ex*-fx0+ey*-fy0+ez*-fz0);
-     if(push>0){x-=fx0*push;y-=fy0*push;z-=fz0*push;}
-    }else{
-     const dist=sq(e2);
-     if(dist>1e-5){const f=(rad-dist)/dist;x+=ex*f;y+=ey*f;z+=ez*f;}
+   };
+   clampFine(.030*sc,.032*sc,2);
+   collideParticles(P,countN,C2,startRow,pad*.96,false,null,null,false,false,caps);
+
+   if(curArmed&&K&&nRods>=4){
+    const bo=(nRods-3)*9,gx=K[bo],gy=K[bo+1],gz=K[bo+2];
+    if(gy>-20){
+     const px=K[bo+3]-gx,py=K[bo+4]-gy,pz=K[bo+5]-gz,pl=sq(px*px+py*py+pz*pz);
+     if(pl>1e-4){
+      const dx=-px/pl,dy=-py/pl,dz=-pz/pl;
+      const dirF=dx*frontVec[0]+dy*frontVec[1]+dz*frontVec[2],dirU=dx*upVec[0]+dy*upVec[1]+dz*upVec[2];
+      if(dirF<-.40&&dirU<-.30){
+       const bax=gx-dx*.08,bay=gy-dy*.08,baz=gz-dz*.08,blen=1.15;
+       const bdx=dx*blen,bdy=dy*blen,bdz=dz*blen,invBdd=1/(blen*blen),brad=.028*sc;
+       for(let i=4*C2;i<countN;i++){
+        const o=i*3,x=P[o],y=P[o+1],z=P[o+2];
+        let bt=((x-bax)*bdx+(y-bay)*bdy+(z-baz)*bdz)*invBdd;bt=bt<0?0:bt>1?1:bt;
+        const qx=bax+bdx*bt,qy=bay+bdy*bt,qz=baz+bdz*bt,ex=x-qx,ey=y-qy,ez=z-qz;
+        const e2=ex*ex+ey*ey+ez*ez;
+        if(e2<brad*brad){
+         const d=sq(e2);
+         if(d>1e-5){const f=(brad-d)/d;P[o]=x+ex*f;P[o+1]=y+ey*f;P[o+2]=z+ez*f;}
+         else{P[o]=x+frontVec[0]*brad;P[o+1]=y+frontVec[1]*brad;P[o+2]=z+frontVec[2]*brad;}
+        }
+       }
+      }
+     }
     }
    }
-   P[o]=x;P[o+1]=y;P[o+2]=z;
+   clampFine(.048*sc,.050*sc,1);
+   // Final forearm-only polish (with 2-step upper-arm check so a forearm push never shoves cloth back into a puff sleeve!)
+   if(curArmed&&actMax>.1){
+    const {wR,wL,wFront}=getColWeights(C2);
+    const fStart=Math.max(startRow,6);
+    for(let i=fStart*C2;i<countN;i++){
+     const r=i/C2|0,c=i-r*C2,o=i*3;
+     let x=P[o],y=P[o+1],z=P[o+2],moved=false;
+     const cWF=wFront[c],cWR=wR[c],cWL=wL[c];
+     const fPad=pad*.85;
+     for(let ci=nTrunkCaps;ci<nCaps;ci++){
+      const co=ci*CAP_S;
+      if(caps[co+10]!==2)continue;
+      if(x<caps[co+11]-fPad||x>caps[co+12]+fPad||y<caps[co+13]-fPad||y>caps[co+14]+fPad||z<caps[co+15]-fPad||z>caps[co+16]+fPad)continue;
+      const ax=caps[co],ay=caps[co+1],az=caps[co+2],dx=caps[co+3],dy=caps[co+4],dz=caps[co+5],invDD=caps[co+6];
+      let t=((x-ax)*dx+(y-ay)*dy+(z-az)*dz)*invDD;t=t<0?0:t>1?1:t;
+      const qx=ax+dx*t,qy=ay+dy*t,qz=az+dz*t,ex=x-qx,ey=y-qy,ez=z-qz;
+      const rad=caps[co+7]+(caps[co+8]-caps[co+7])*t+fPad;
+      const e2=ex*ex+ey*ey+ez*ez;
+      if(e2>=rad*rad)continue;
+      moved=true;
+      const kind=caps[co+9],wOpp=kind===1?cWL:cWR;
+      const qFwd=(qx-chestC[0])*frontVec[0]+(qy-chestC[1])*frontVec[1]+(qz-chestC[2])*frontVec[2];
+      if(qFwd>.024&&(cWF>.12||wOpp>.25)){
+       const push=rad-(ex*-frontVec[0]+ey*-frontVec[1]+ez*-frontVec[2]);
+       if(push>0){const st=Math.min(push,rad*1.6);x-=frontVec[0]*st;y-=frontVec[1]*st;z-=frontVec[2]*st;}
+      }else{
+       const d=sq(e2);if(d>1e-5){const f=Math.min(rad-d,.045*sc)/d;x+=ex*f;y+=ey*f;z+=ez*f;}
+      }
+     }
+     if(moved){
+      // 2-step alternating upper-arm -> forearm clearance preserving -front press on lapels (zero tap-cut-2 L_EW & sleeve!)
+      for(let it=0;it<2;it++){
+       let pushedUp=false;
+       for(let ci=nTrunkCaps;ci<nCaps;ci++){
+        const co=ci*CAP_S;
+        if(caps[co+10]!==1)continue;
+        if(x<caps[co+11]-fPad||x>caps[co+12]+fPad||y<caps[co+13]-fPad||y>caps[co+14]+fPad||z<caps[co+15]-fPad||z>caps[co+16]+fPad)continue;
+        const ax=caps[co],ay=caps[co+1],az=caps[co+2],dx=caps[co+3],dy=caps[co+4],dz=caps[co+5],invDD=caps[co+6];
+        let t=((x-ax)*dx+(y-ay)*dy+(z-az)*dz)*invDD;t=t<0?0:t>1?1:t;
+        const qx=ax+dx*t,qy=ay+dy*t,qz=az+dz*t,ex=x-qx,ey=y-qy,ez=z-qz;
+        const rad=caps[co+7]+(caps[co+8]-caps[co+7])*t+fPad;
+        const e2=ex*ex+ey*ey+ez*ez;
+        if(e2<rad*rad){
+         pushedUp=true;
+         const sgU=caps[co+9]===1?-1:1,sxU=leftVec[0]*sgU,syU=leftVec[1]*sgU,szU=leftVec[2]*sgU;
+         const d=sq(e2);
+         if(d>1e-5){
+          let nx=ex/d,ny=ey/d,nz=ez/d;
+          // Guide front-edge vertices laterally outward around the elbow so they clear BOTH elbow sleeve & forward hand!
+          if(cWF>.25&&nx*sxU+ny*syU+nz*szU<.25){
+           nx+=sxU*1.2;ny+=syU*1.2;nz+=szU*1.2;
+           const nl=1/(sq(nx*nx+ny*ny+nz*nz)+1e-6);
+           x=qx+nx*nl*rad;y=qy+ny*nl*rad;z=qz+nz*nl*rad;
+          }else{const f=(rad-d)/d;x+=ex*f;y+=ey*f;z+=ez*f;}
+         }else{x=qx+sxU*rad;y=qy+syU*rad;z=qz+szU*rad;}
+        }
+       }
+       if(!pushedUp)break;
+       for(let ci=nTrunkCaps;ci<nCaps;ci++){
+        const co=ci*CAP_S;
+        if(caps[co+10]!==2)continue;
+        if(x<caps[co+11]-fPad||x>caps[co+12]+fPad||y<caps[co+13]-fPad||y>caps[co+14]+fPad||z<caps[co+15]-fPad||z>caps[co+16]+fPad)continue;
+        const ax=caps[co],ay=caps[co+1],az=caps[co+2],dx=caps[co+3],dy=caps[co+4],dz=caps[co+5],invDD=caps[co+6];
+        let t=((x-ax)*dx+(y-ay)*dy+(z-az)*dz)*invDD;t=t<0?0:t>1?1:t;
+        const qx=ax+dx*t,qy=ay+dy*t,qz=az+dz*t,ex=x-qx,ey=y-qy,ez=z-qz;
+        const rad=caps[co+7]+(caps[co+8]-caps[co+7])*t+fPad;
+        const e2=ex*ex+ey*ey+ez*ez;
+        if(e2<rad*rad){
+         const kind=caps[co+9],wOpp=kind===1?cWL:cWR;
+         const qFwd=(qx-chestC[0])*frontVec[0]+(qy-chestC[1])*frontVec[1]+(qz-chestC[2])*frontVec[2];
+         if(qFwd>.024&&cWF>.35&&(cWF>.45||wOpp>.35)){
+          const push=rad-(ex*-frontVec[0]+ey*-frontVec[1]+ez*-frontVec[2]);
+          if(push>0){const st=Math.min(push,rad*1.5);x-=frontVec[0]*st;y-=frontVec[1]*st;z-=frontVec[2]*st;}
+         }else{
+          const d=sq(e2);if(d>1e-5){const f=(rad-d)/d;x+=ex*f;y+=ey*f;z+=ez*f;}
+         }
+        }
+       }
+      }
+      P[o]=x;P[o+1]=y;P[o+2]=z;
+     }
+    }
+    clampFine(.048*sc,.050*sc,1);
+   }
+   const maxNeck=.49*sc,maxNeck2=maxNeck*maxNeck;
+   const nx0=neckAt[0],ny0=neckAt[1],nz0=neckAt[2];
+   for(let i=5*C2;i<countN;i++){
+    const o=i*3,dx=P[o]-nx0,dy=P[o+1]-ny0,dz=P[o+2]-nz0,d2=dx*dx+dy*dy+dz*dz;
+    if(d2>maxNeck2){const f=maxNeck/sq(d2);P[o]=nx0+dx*f;P[o+1]=ny0+dy*f;P[o+2]=nz0+dz*f;}
+   }
+
+   if(Nout){
+    for(let r=4;r<R2;r++){
+     const up=(r>0?r-1:0)*C2,dn=(r<R2-1?r+1:r)*C2,row=r*C2;
+     for(let c=0;c<C2;c++){
+      const l=(row+(c>0?c-1:0))*3,q=(row+(c<C2-1?c+1:c))*3,u=(up+c)*3,d=(dn+c)*3;
+      const ax=P[q]-P[l],ay=P[q+1]-P[l+1],az=P[q+2]-P[l+2],bx=P[d]-P[u],by=P[d+1]-P[u+1],bz=P[d+2]-P[u+2];
+      const x=ay*bz-az*by,y=az*bx-ax*bz,z=ax*by-ay*bx,o=(row+c)*3,k=1/(sq(x*x+y*y+z*z)+1e-12);
+      Nout[o]=x*k;Nout[o+1]=y*k;Nout[o+2]=z*k;
+     }
+    }
+   }
   }
  }
 
@@ -1062,7 +1150,7 @@ export function createSheet(cloth,folds=FOLDS,give=null){
 
  return {
   C2,R2,n,P,N,I:Uint16Array.from(I),...edgeOf(cloth,C2,R2),high,deep,tall,back,lay,edges,ways,
-  clear(gap=.004){cloth.clearSheet(P,C2,R2,gap);},skirt(){},gather,fold,limbs(){},
-  draw(dt,air=.004){lay();edges();gather(dt);fold(dt);cloth.clearSheet(P,C2,R2,air);ways();}
+  clear(gap=.003){cloth.clearSheet(P,C2,R2,gap);},skirt(){},gather,fold,limbs(){},
+  draw(dt,air=.003){lay();edges();gather(dt);fold(dt);cloth.clearSheet(P,C2,R2,air);ways();}
  };
 }

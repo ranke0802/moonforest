@@ -16,11 +16,10 @@ export function createFine({sheet,hood}){
  const {C2,R2}=sheet,rows=[];for(let r=0;r<R2;r++){rows.push(r);if(r>=FINE.from&&r<FINE.to)rows.push(r+.5);}const R=rows.length,s=FINE.calm,down=sums(R2,rows,r=>ramp(s[0],s[1],r)*(1-ramp(s[2],s[3],r)));
  const n0=C2*R,n=n0,P=new Float32Array(n*3),N=new Float32Array(n*3),marks=new Float32Array(n*4);
  // the sheet: whole rows at a time. A row that is made of one alone is copied; from afar the rows between are not drawn: only their ends, for the ribbon along the front edges
- const m=C2*3,ends=[0,m-6],lay=(from,to,whole)=>{for(let j=0;j<R;j++){const {from:a,w}=down[j],o=j*m,n=w.length;if(n===1){to.set(from.subarray(a*m,a*m+m),o);continue;}
-   if(!whole&&rows[j]%1){for(const b of ends)for(let i=b;i<b+6;i++){let x=0;for(let k=0;k<n;k++)x+=w[k]*from[(a+k)*m+i];to[o+i]=x;}continue;}
+ const m=C2*3,lay=(from,to)=>{for(let j=0;j<R;j++){const {from:a,w}=down[j],o=j*m,n=w.length;if(n===1){to.set(from.subarray(a*m,a*m+m),o);continue;}
    for(let k=0;k<n;k++){const x=w[k],p=(a+k)*m;if(k)for(let i=0;i<m;i++)to[o+i]+=x*from[p+i];else for(let i=0;i<m;i++)to[o+i]=x*from[p+i];}}};
  // its ways out are the reckoned ones (they look at the places round them already): copied, and halfway between for the rows between
- const face=(from,to,whole)=>{for(let j=0;j<R;j++){const v=rows[j],p=Math.floor(v)*m,o=j*m;if(!(v%1))to.set(from.subarray(p,p+m),o);else if(whole)for(let i=0;i<m;i++)to[o+i]=(from[p+i]+from[p+m+i])*.5;else for(const b of ends)for(let i=b;i<b+6;i++)to[o+i]=(from[p+i]+from[p+m+i])*.5;}};
+ const face=(from,to)=>{for(let j=0;j<R;j++){const v=rows[j],p=Math.floor(v)*m,o=j*m;if(!(v%1))to.set(from.subarray(p,p+m),o);else for(let i=0;i<m;i++)to[o+i]=(from[p+i]+from[p+m+i])*.5;}};
  // marks (index.js): way from the cloth's edge and along it stay as they are; how deep in a hollow and how much gathered come anew each time
  const blend=(L,j,c)=>{const v=rows[j],r=Math.floor(v),q=r*C2+c;return v>r?(L[q]+L[q+C2])/2:L[q];};for(let j=0;j<R;j++)for(let c=0;c<C2;c++){const o=(j*C2+c)*4;marks[o]=blend(sheet.E,j,c);marks[o+1]=blend(sheet.L,j,c);}
  const I=[],net=(rs,cs,at,flip)=>{for(let r=0;r<rs.length-1;r++)for(let c=0;c<cs.length-1;c++){const a=at(rs[r],cs[c]),b=at(rs[r],cs[c+1]),d=at(rs[r+1],cs[c]),e=at(rs[r+1],cs[c+1]);if(flip&&!((r+c)&1))I.push(a,e,d,a,b,e);else I.push(a,b,d,b,e,d);}},all=(m,by=1)=>Array.from({length:Math.ceil(m/by)},(_,i)=>i*by),S=(r,c)=>r*C2+c;

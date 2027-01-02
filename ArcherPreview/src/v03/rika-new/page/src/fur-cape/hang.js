@@ -25,10 +25,10 @@ export function createHang(names,base,C,R,down,spec=HANG){
  const aLineRadius=(drop,d,s,v)=>{
   const t=clamp((drop-.040)/.314,0,1);
   // Straight A-line cone snug at shoulders (<=0.39m) and monotonically widening outside both elbows (<=0.555m)
-  let r=drop<=.040?mix(.092,.104,clamp(drop/.040,0,1)):mix(.104,.184,t);
+  let r=drop<=.040?mix(.092,.104,clamp(drop/.040,0,1)):mix(.104,.204,t);
   const sideArm=smooth(3,7,d)*(1-smooth(13,18,d));
   if(s===0){
-   r+=sideArm*.004*smooth(.22,.88,t);
+   r+=sideArm*.028*smooth(.22,.88,t);
   }else{
    r+=sideArm*(v>=1?.022:.008)*smooth(.20,.88,t);
   }

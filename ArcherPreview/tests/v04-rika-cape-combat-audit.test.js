@@ -251,3 +251,124 @@ test('rendered fine fur-cape clears arms cleanly across all 5 guards (3s), trans
 
  p.dispose();
 });
+
+test('16fps sprinting, sharp turns, far LOD and combat stay free of vertex spikes, torn edges, shoulder bunching and CPU spikes', async t => {
+ forgetCloak();
+ chooseCloak('fur');
+ const st = newRikaStage();
+ t.after(() => { forgetCloak(); st.release(); });
+ const p = await newRikaPlayer(st, {newRika: true});
+ p.taps = true;
+ const {rika} = p.played, {cloak} = rika;
+ for (let i = 0; i < 400 && !cloak.ready; i++) await new Promise(r => setTimeout(r, 10));
+ assert.ok(cloak.ready, 'fur cape ready');
+
+ const made = () => cloak.cape.made;
+ let maxNeckM = 0, maxEdgeM = 0, maxTriEdgeM = 0, maxRightCrossLM = -9, maxLeftCrossRM = -9;
+ let costSum = 0, costCount = 0, maxCostMs = 0;
+
+ const inspectFrame = (checkBunch) => {
+  const m = made(), black = m.meshes[0], fp = black.getVerticesData('position'), fi = black.getIndices();
+  const C2 = m.sheet.C2, R2 = m.sheet.R2, pose = m.env.pose;
+  const nx = pose.at[0], ny = pose.at[1], nz = pose.at[2];
+  for (let i = 0; i < fp.length; i += 3) {
+   const d = Math.hypot(fp[i] - nx, fp[i + 1] - ny, fp[i + 2] - nz);
+   if (d > maxNeckM) maxNeckM = d;
+  }
+  // Measure actual adjacent 1-step grid edges (near LOD) AND rendered subMesh triangle edges (may span 2 rows on far LOD)
+  let adjMax = 0;
+  for (let r = 0; r < R2; r++) {
+   for (let c = 0; c < C2; c++) {
+    const a = (r * C2 + c) * 3;
+    if (c + 1 < C2) {
+     const b = a + 3;
+     const d = Math.hypot(fp[b] - fp[a], fp[b + 1] - fp[a + 1], fp[b + 2] - fp[a + 2]);
+     if (d > adjMax) adjMax = d;
+    }
+    if (r + 1 < R2) {
+     const b = ((r + 1) * C2 + c) * 3;
+     const d = Math.hypot(fp[b] - fp[a], fp[b + 1] - fp[a + 1], fp[b + 2] - fp[a + 2]);
+     if (d > adjMax) adjMax = d;
+    }
+   }
+  }
+  if (adjMax > maxEdgeM) maxEdgeM = adjMax;
+  const sm = black.subMeshes[0], i0 = sm ? sm.indexStart : 0, i1 = sm ? i0 + sm.indexCount : fi.length;
+  for (let k = i0; k < i1; k += 3) {
+   const a = fi[k] * 3, b = fi[k + 1] * 3, c = fi[k + 2] * 3;
+   const d1 = Math.hypot(fp[b] - fp[a], fp[b + 1] - fp[a + 1], fp[b + 2] - fp[a + 2]);
+   const d2 = Math.hypot(fp[c] - fp[b], fp[c + 1] - fp[b + 1], fp[c + 2] - fp[b + 2]);
+   const d3 = Math.hypot(fp[a] - fp[c], fp[a + 1] - fp[c + 1], fp[a + 2] - fp[c + 2]);
+   if (d1 > maxTriEdgeM) maxTriEdgeM = d1;
+   if (d2 > maxTriEdgeM) maxTriEdgeM = d2;
+   if (d3 > maxTriEdgeM) maxTriEdgeM = d3;
+  }
+  if (checkBunch) {
+   // Right flank (cols 6..18) must stay on right side (local left <= 0.04m); left flank (cols C2-19..C2-7) on left side (local left >= -0.04m)
+   let sumR = 0, cntR = 0, sumL = 0, cntL = 0;
+   for (let r = Math.floor(R2 * 0.45); r < R2; r += 2) {
+    for (let c = 6; c <= 18; c += 3) {
+     const o = (r * C2 + c) * 3;
+     sumR += (fp[o] - nx) * pose.left[0] + (fp[o + 1] - ny) * pose.left[1] + (fp[o + 2] - nz) * pose.left[2];
+     cntR++;
+    }
+    for (let c = C2 - 19; c <= C2 - 7; c += 3) {
+     const o = (r * C2 + c) * 3;
+     sumL += (fp[o] - nx) * pose.left[0] + (fp[o + 1] - ny) * pose.left[1] + (fp[o + 2] - nz) * pose.left[2];
+     cntL++;
+    }
+   }
+   const avgR = sumR / cntR, avgL = sumL / cntL;
+   if (avgR > maxRightCrossLM) maxRightCrossLM = avgR;
+   if (-avgL > maxLeftCrossRM) maxLeftCrossRM = -avgL;
+  }
+  const cMs = cloak.cape.cost?.most || 0;
+  if (cMs > maxCostMs) maxCostMs = cMs;
+ };
+
+ // Warm up & reset cost counters so we measure actual 16fps sprinting + turns + combat CPU
+ for (let i = 0; i < 16; i++) newRikaStep(st, [p], 1 / 30);
+ const ms0 = cloak.cape.cost.ms, f0 = cloak.cape.cost.frames;
+ cloak.cape.cost.most = 0;
+ const lowDt = 1 / 16;
+ // Real world sprinting + sharp 180deg turns at 16fps (reproduces S23 224959 video stress)
+ p.controller.setSprintHeld(true, 1);
+ const dirs = [[0, 1], [1, 0.3], [0, -1], [-1, 0.3], [0.7, -0.7], [-0.7, 0.7]];
+ for (const [mx, my] of dirs) {
+  p.move.x = mx; p.move.y = my;
+  for (let f = 0; f < 8; f++) {
+   newRikaStep(st, [p], lowDt);
+   if (f % 2 === 1) inspectFrame(true);
+  }
+ }
+ // Also toggle far LOD via camera distance (25m away) and verify zero stray origin vertices
+ const cam = st.scene.activeCamera;
+ const prevCamPos = cam.position.clone();
+ cam.position.set(p.played.rika.root.position.x, p.played.rika.root.position.y + 5, p.played.rika.root.position.z - 25);
+ newRikaStep(st, [p], lowDt);
+ inspectFrame(true);
+ cam.position.copyFrom(prevCamPos);
+
+ // Armed 4-hit combo at 16fps
+ p.controller.setSprintHeld(false); p.move.x = 0; p.move.y = 0;
+ for (let h = 0; h < 4; h++) {
+  p.attack();
+  for (let f = 0; f < 7; f++) {
+   newRikaStep(st, [p], lowDt);
+   if (f % 2 === 1) inspectFrame(false);
+  }
+ }
+
+ const dFrames = Math.max(1, cloak.cape.cost.frames - f0);
+ const avgCostMs = (cloak.cape.cost.ms - ms0) / dFrames;
+ maxCostMs = cloak.cape.cost.most;
+ t.diagnostic(`16fps stress: maxNeck=${(maxNeckM * 100).toFixed(1)}cm maxAdjEdge=${(maxEdgeM * 100).toFixed(1)}cm maxTriEdge=${(maxTriEdgeM * 100).toFixed(1)}cm maxRCross=${(maxRightCrossLM * 100).toFixed(1)}cm maxLCross=${(maxLeftCrossRM * 100).toFixed(1)}cm avgCost=${avgCostMs.toFixed(2)}ms maxCost=${maxCostMs.toFixed(2)}ms`);
+ assert.ok(maxNeckM <= 0.56, `stray/exploded vertex found at ${(maxNeckM * 100).toFixed(1)}cm from neck (>56cm)`);
+ assert.ok(maxEdgeM <= 0.095, `torn adjacent cape edge ${(maxEdgeM * 100).toFixed(1)}cm (>9.5cm)`);
+ assert.ok(maxTriEdgeM <= 0.16, `torn rendered cape triangle edge ${(maxTriEdgeM * 100).toFixed(1)}cm (>16cm)`);
+ assert.ok(maxRightCrossLM < 0.04, `right flank collapsed onto left shoulder (avg left=${(maxRightCrossLM * 100).toFixed(1)}cm)`);
+ assert.ok(maxLeftCrossRM < 0.04, `left flank collapsed onto right shoulder (avg right=${(maxLeftCrossRM * 100).toFixed(1)}cm)`);
+ assert.ok(avgCostMs < 5.5, `cloth CPU regressed to ${avgCostMs.toFixed(2)}ms avg (expected <5.5ms)`);
+
+ p.dispose();
+});

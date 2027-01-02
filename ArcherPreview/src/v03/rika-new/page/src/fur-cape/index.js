@@ -82,7 +82,7 @@ export function createFurCape({scene,rika,shadows=null,sheath=()=>null,sword=()=
   // With true 3D physical cloth clearing trunk & arms cleanly, only forearms/hands/sword past the elbow hem
   // receive matching minimal depth pull (FULL = 1.4cm) so true 3D depth order governs every camera angle.
   function before(){const p=env.pose;for(let q=0;q<2;q++){const i=q*3;over[i]=FULL;over[i+1]=1.22;over[i+2]=.24;}over[6]=inHand?FULL:0;nape[0]=p.at[0];nape[1]=p.at[1];nape[2]=p.at[2];}
-  function shown(dt){before();sheet.draw(dt);trim.update(dt,cloth.pin,yoke,closure,M,chest*12,env);fine.fill();cloth.clearFine?.(fine.P,fine.sheet.C2,fine.sheet.R2);fresh=true;}
+  function shown(dt){before();sheet.draw(dt);trim.update(dt,cloth.pin,yoke,closure,M,chest*12,env);fine.fill();cloth.clearFine?.(fine.P,fine.sheet.C2,fine.sheet.R2,fine.N);fresh=true;}
   // ---- what is drawn
   const node=new TransformNode('rika fur cape',scene),make=(name,vs,fs,attributes,uniforms)=>{const [V,F]=paint?.text(name,vs,fs)??[vs,fs],m=new ShaderMaterial(name,scene,{vertexSource:V,fragmentSource:F},{attributes,uniforms:['world','viewProjection','lamp','ahead','eyeAt','nape','pullMost',...uniforms,...paint?.uniforms??[]]});m.backFaceCulling=false;return m;},mesh=(name,m,P,N,I,moving)=>{const q=new Mesh(name,scene),v=new VertexData();v.positions=P;v.normals=N;v.indices=I;v.applyToMesh(q,moving);q.parent=node;q.material=m;q.isPickable=false;q.alwaysSelectAsActiveMesh=true;q.receiveShadows=false;q.metadata={characterStyleGroup:'player'};return q;},mark=(q,L,size)=>q.setVerticesBuffer(new VertexBuffer(scene.getEngine(),L,'mark',false,false,size));
   const fine=createFine({sheet,hood:trim.hood}),marks=fine.marks;
