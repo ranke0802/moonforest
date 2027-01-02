@@ -88,6 +88,7 @@ export function createRide({scene,rig,root,poser:p,hull,riding,fingers=()=>null}
  function keep(X,first,count){
   if(what!=='climb'&&what!=='sit'||!saddle)return;const horse=riding(),t=what==='sit'?1:horse?.climbing??1,w=1-smooth(...FREE,t);if(w>0)bring(X,first,count,w);if(w<1&&back_.of(horse?.root??null,saddle)&&back_.read())rest(X,first,count,1-w);
  }
+ keep.active=()=>((what==='climb'||what==='sit')&&!!saddle);
  // What comes down on the horse's back lies on it: from where it meets coat or saddle it goes on along them, away from her, as long as it is. first: so many places are in a row of the net (one row under the other, cloth.js);
  // its first LIES rows go with her chest. Up and down it follows the back in the same picture; along it it slides softly (slid: how far each place lies from where it would hang, to her left and ahead), as wool does on a coat.
  let slid=new Float64Array(0),asked=0,laidAt=-9,passed=0;const NEAR=.018,SOFT=.10;

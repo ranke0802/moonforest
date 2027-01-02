@@ -20,6 +20,7 @@ import {castSpec,createDirectCastWorld} from './cast-direct.js';
 import {createCastLife} from './cast-life.js';
 import {createEyes} from './eye-line.js';
 import {lightenCast} from './cast-lighter.js';
+import {fastOn} from '../fast-switch.js';
 import {STANCES,createStance} from './villager-stance.js';
 import {createRunStep} from './cast-run.js';
 import {blockBodies} from './body-block.js';
@@ -489,7 +490,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    // His jaw's line goes with his chin (face-care.js); the lighter copies are made of the net as it is then: made before her jaw was given to her head (cast-life.js
    // firmJaw), Jena's kept the weights that were thrown away with it, and beyond seven metres nothing of her was drawn (user 2026-12-26: "제나가 안보이다가 아주 가까이 가야 나타남").
    if(line?.mesh&&rec?.encounter?.asset)shapeFace(key,rec.encounter.asset.meshes.filter(mesh=>mesh.getTotalVertices?.()&&mesh.skeleton),[line.mesh]);
-   if(rec?.encounter?.asset)lighter=lightenCast(getWorld(),rec,spec.height??1.7,{key:assetId,cull:direct?true:'villager'});
+   if(rec?.encounter?.asset)lighter=lightenCast(getWorld(),rec,spec.height??1.7,{key:assetId,cull:direct?true:'villager',...(fastOn('smalllod')?{smallest:2500}:{})});
    rec?.living?.lead?.();
   }).catch(swapToBlock).finally(()=>{pendingSpawn=null;});
   // Resolves once the model stands there (its textures uploaded) or the block took its place.

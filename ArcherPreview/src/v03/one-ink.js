@@ -36,6 +36,7 @@ export const oneInkCounts={groups:0,mergedShells:0,drawsSaved:0,vertsBefore:0,ve
 let on=fastSwitch('oneink',value=>{on=value;},oneInkCounts);
 let yieldHeroNet=fastSwitch('heronetink',value=>{yieldHeroNet=value;});
 let heroNetOneInk=fastSwitch('heronetoneink',value=>{heroNetOneInk=value;});
+let hybridInk=fastSwitch('hybridink',value=>{hybridInk=value;});
 export const oneInkOn=()=>on;
 export function setOneInk(value){on=!!value;}
 
@@ -180,6 +181,23 @@ function discoverTiers(parts){
   if(seen.has(sig))continue;
   seen.add(sig);
   tiers.push({tag:`lod${d}`,lods,ranges:null});
+  if(useHn&&hybridInk){
+   const hasBase=lods.some((m,i)=>m===parts[i].mesh);
+   if(hasBase){
+    const seenH=new Set();
+    for(let lvl=1;lvl<hnLen;lvl++){
+     const ranges=parts.map((p,i)=>{
+      if(lods[i]!==p.mesh)return null;
+      const h=p.mesh.metadata.heroNetInk;return {start:h.starts[lvl],count:h.counts[lvl],all:h.all};
+     });
+     if(ranges.some(r=>r&&(!(r.count>0)||r.start+r.count>r.all.length)))continue;
+     const hsig=ranges.map(r=>r?`${r.start}:${r.count}`:'lod').join(',');
+     if(seenH.has(hsig))continue;
+     seenH.add(hsig);
+     tiers.push({tag:`lod${d}-hn${lvl}`,lods,ranges});
+    }
+   }
+  }
  }
  return tiers;
 }
@@ -270,7 +288,7 @@ export function* packingInk(parts,{hasArm=false}={}){
     triangles[n++]=own;
    }
   }
-  packedTiers.push({tag:tier.tag,expectedLods:tier.lods,expectedRanges:tier.ranges?tier.ranges.map(r=>({start:r.start,count:r.count})):null,triangles});
+  packedTiers.push({tag:tier.tag,expectedLods:tier.lods,expectedRanges:tier.ranges?tier.ranges.map(r=>r?{start:r.start,count:r.count}:null):null,triangles});
  }
 
  const use16=corners<65536;
@@ -356,8 +374,11 @@ class OneInk{
    const exp=tiers[t].expectedLods,expR=tiers[t].expectedRanges;let same=true;
    for(let i=0;i<parts.length;i++){
     if(exp[i]!==chosenLods[i]){same=false;break;}
-    if(expR){if(expR[i].start!==chosenStarts[i]||expR[i].count!==chosenCounts[i]){same=false;break;}}
-    else if(allowRanges&&(chosenStarts[i]!==0||chosenCounts[i]!==parts[i].indices.length)){same=false;break;}
+    if(expR){
+     const er=expR[i];
+     if(er&&(er.start!==chosenStarts[i]||er.count!==chosenCounts[i])){same=false;break;}
+     if(!er&&!hybridInk){same=false;break;}
+    }else if(allowRanges&&(hybridInk?exp[i]===parts[i].mesh:true)&&(chosenStarts[i]!==0||chosenCounts[i]!==parts[i].indices.length)){same=false;break;}
    }
    if(same){matched=tiers[t].mesh;break;}
   }

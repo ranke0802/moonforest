@@ -13,6 +13,8 @@ import {CreateCylinderVertexData} from '@babylonjs/core/Meshes/Builders/cylinder
 import {Color3} from '@babylonjs/core/Maths/math.color.js';
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {dressProp,loadPropModel} from '../prop-models.js';
+import {lightenCast} from '../cast-lighter.js';
+import {fastOn} from '../../fast-switch.js';
 import {BELL,RACK} from '../data/militia.js';
 
 // axis: from the grip to the point, in the model's own space; edge: which way its edge (a hammer's face) looks; grip: what lies in
@@ -83,13 +85,14 @@ export function layAlong(spec,a,e){const from=frame(Vector3.FromArray(spec.axis)
 export function seatOf(spec,a,e,grip,unit=1){
  const turn=layAlong(spec,a,e),place=Vector3.FromArray(spec.grip).scaleInPlace(-spec.size).applyRotationQuaternionInPlace(turn).addInPlace(grip);return {turn,place:place.scaleInPlace(unit),size:spec.size*unit};
 }
-export function createArms({scene,wanted=null,rack=RACK,bell=BELL,heightAt=()=>0,load,prepare=true}={}){
- const controller=new AbortController(),assets=[],weapons=new Map(),signal=controller.signal;let disposed=false,stand=null,rope=null;
+export function createArms({scene,world=null,wanted=null,rack=RACK,bell=BELL,heightAt=()=>0,load,prepare=true}={}){
+ const controller=new AbortController(),assets=[],lighters=[],weapons=new Map(),signal=controller.signal;let disposed=false,stand=null,rope=null;
  async function bring(id){
   const spec=WEAPONS[id];let asset;
   if(spec.model)asset=await loadPropModel(scene,spec.model,{signal,load,prepare,...(MODELS[spec.model]?{spec:MODELS[spec.model]}:{})});else{asset=buildShape(scene,'v04-arms-'+id,SHAPES[spec.shape]());await dressProp(scene,asset,{outline:'sword',pixels:.4},{signal,prepare});}
   if(disposed){asset.dispose();return;}
   assets.push(asset);const node=new TransformNode('v04-arms-'+id,scene);node.rotationQuaternion=new Quaternion();for(const root of asset.rootNodes)root.parent=node;node.setEnabled(false);
+  if(world&&MODELS[spec.model]&&fastOn('smalllod'))lighters.push(lightenCast(world,{encounter:{asset,actor:node}},spec.reach||1,{key:'arms-'+spec.model,cull:false,smallest:2500}));
   weapons.set(id,createWeapon(id,spec,node));
  }
  // One weapon and the seat it has now. It never hangs from a body's joints (a body that goes would take it along): it is set where
@@ -141,7 +144,7 @@ export function createArms({scene,wanted=null,rack=RACK,bell=BELL,heightAt=()=>0
   ready,weapons,get:id=>weapons.get(id)??null,get stand(){return stand;},get rope(){return rope;},
   // Back to its place in the rack (one that has none there is out of sight).
   store(id,options){const weapon=weapons.get(id),seat=stand&&rackSeat(id);if(!weapon)return;if(seat)weapon.put('rack',seat,options);else weapon.loose();},
-  dispose(){if(disposed)return;disposed=true;controller.abort();for(const asset of assets)asset.dispose();for(const {node} of weapons.values())node.dispose(true);weapons.clear();assets.length=0;stand?.dispose(true);rope?.dispose(true);stand=rope=null;},
+  dispose(){if(disposed)return;disposed=true;controller.abort();for(const l of lighters.splice(0))l.dispose();for(const asset of assets)asset.dispose();for(const {node} of weapons.values())node.dispose(true);weapons.clear();assets.length=0;stand?.dispose(true);rope?.dispose(true);stand=rope=null;},
  };
  return api;
 }
