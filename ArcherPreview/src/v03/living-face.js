@@ -27,7 +27,7 @@ export const BREATH=Object.freeze({rate:.26,fast:.62,chest:.011,chestFast:.024,s
 export const GLANCE=Object.freeze({wait:5.5,spread:8,hold:1.3,holdSpread:2.2,yaw:.26,pitch:.07,ease:4.2,neck:.55,blink:.7});
 // Looking at somebody. yaw, up, down: how far the face turns from where the body looks; back: behind this it stays over the shoulder it went to;
 // neck: its share of the turn; nod/spine1/spine2/neckDownMax: downward gaze is shared across upper back, neck (capped so the head never juts forward off the shoulders), and head.
-export const WATCH=Object.freeze({yaw:1.05,up:.52,down:.66,back:2.5,neck:.45,nod:.16,spine1:.25,spine2:.30,neckDownMax:.10,ease:5.2,mix:3.6,rate:4.2,start:16});
+export const WATCH=Object.freeze({yaw:1.05,up:.52,down:.66,back:2.5,neck:.45,nod:.35,nodStart:.18,spine1:.25,spine2:.30,neckDownMax:.10,ease:5.2,mix:3.6,rate:4.2,start:16});
 
 // A mouth that speaks (face-sheet.js vowels): seconds a vowel stands (from, spread) and the lips meet (rest), and how often they do.
 export const SPEECH=Object.freeze({vowel:.085,spread:.07,rest:.055,meet:.34});
@@ -201,16 +201,16 @@ export function createLiving({scene,nodes,root,eyes:place=null,lids=null,id=lids
    const k=1-Math.exp(-seconds*WATCH.ease),most=WATCH.rate*seconds,far=swing*seconds;faceYaw+=Math.max(-far,Math.min(far,gap*k));facePitch+=Math.max(-most,Math.min(most,(down-facePitch)*k));
   }
   const aside=neck?share:0,nodded=neck?WATCH.nod:0,turnBy=(faceYaw-nowYaw)*follow,nodBy=(facePitch-nowPitch+(speech.phrased?deepest*nodding(tilted):0))*follow;
-  // Distribute downward nod across upper back (Spine1/Spine2), neck (strictly capped), and head so the neck never cranes forward off the shoulders.
+  // Distribute real downward bows (> ~10 deg) across upper back (Spine1/Spine2), capped neck, and head so the neck never cranes forward off the shoulders while preserving tiny eye-level glances bit-for-bit.
   let nPitch=nodBy*nodded,hPitch=nodBy*(1-nodded);
-  if(nodBy>0&&(spine1||chest)){
-   const fwdAlign=Math.max(.25,Math.cos(faceYaw));
-   const s1=spine1?nodBy*WATCH.spine1*fwdAlign:0,s2=chest?nodBy*WATCH.spine2*fwdAlign:0;
+  if(nodBy>WATCH.nodStart&&(spine1||chest)){
+   const blend=Math.min(1,(nodBy-WATCH.nodStart)/.16),fwdAlign=Math.max(.25,Math.cos(faceYaw));
+   const s1=spine1?nodBy*WATCH.spine1*fwdAlign*blend:0,s2=chest?nodBy*WATCH.spine2*fwdAlign*blend:0;
    if(s1){lean(spine1,side,s1);chest?.node.markAsDirty();}
    if(s2){lean(chest,side,s2);}
    if(s1||s2){left?.node.markAsDirty();right?.node.markAsDirty();neck?.node.markAsDirty();head.node.markAsDirty();}
-   const rem=Math.max(0,nodBy-s1-s2);
-   nPitch=neck?Math.min(rem*.26,WATCH.neckDownMax):0;
+   const rem=Math.max(0,nodBy-s1-s2),baseN=rem*nodded,capN=Math.min(rem*.26,WATCH.neckDownMax);
+   nPitch=neck?baseN+(capN-baseN)*blend:0;
    hPitch=rem-nPitch;
   }
   // the nod about the axis of the way he faces by then
