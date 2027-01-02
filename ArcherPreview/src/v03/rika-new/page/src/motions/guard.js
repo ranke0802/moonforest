@@ -14,7 +14,7 @@ export function create({kit,rig}){
  const J=kit.J,top=(()=>{let n=rig.joints[0].node;while(n.parent)n=n.parent;return n;})();
  const feet=['Left','Right'].map((s,i)=>{const f=J(s+'Foot'),t=J(s+'ToeBase'),d=t.restP.subtract(f.restP);
   return {s,limb:s+'UpLeg',out:i?-1:1,hip:J(s+'UpLeg'),knee:J(s+'Leg'),f,t,front:[J(s+'UpLeg'),J(s+'Leg')].map(j=>Z.clone().applyRotationQuaternionInPlace(Quaternion.Inverse(j.restQ))),unF:Quaternion.Inverse(f.restQ),unT:Quaternion.Inverse(t.restQ),toBall:d,toHeel:new Vector3(0,-f.restP.y,-.051),toSole:new Vector3(0,-t.restP.y,0),toTip:new Vector3(0,-t.restP.y,.073),yaw:Math.atan2(d.x,d.z),tilt:Math.atan2(-d.y,Math.hypot(d.x,d.z)),long:d.length(),high:f.restP.y,ball:t.restP.y,tip:.073,at:null,raw:null,hop:0};});
- let w=0,loose=0,went=null,held=false,place=null,pace=0,most=0;const q=new Quaternion(),r=new Quaternion();
+ let w=0,loose=0,went=null,held=false,place=null,pace=0,paceEma=0,most=0,walks=false;const q=new Quaternion(),r=new Quaternion();
  const stand=(yaw,pitch,rest)=>{Quaternion.RotationAxisToRef(Y,yaw,q);Quaternion.RotationAxisToRef(X,pitch,r);return q.multiply(r).multiply(rest).normalize();};
  // model space <-> the meadow
  const out=v=>v.scale(top.scaling.y).applyRotationQuaternionInPlace(top.rotationQuaternion).addInPlace(top.position),home=v=>v.subtract(top.position).applyRotationQuaternionInPlace(Quaternion.Inverse(top.rotationQuaternion)).scaleInPlace(1/top.scaling.y);
@@ -34,12 +34,12 @@ export function create({kit,rig}){
   const to=new Vector3(o.f.p.x,mix(o.f.p.y,floor+up+ankle,w),o.f.p.z),fq=Quaternion.Slerp(o.f.q,stand(yaw-o.yaw,sole,o.f.restQ),w),tq=Quaternion.Slerp(o.t.q,stand(yaw-o.yaw,toe,o.t.restQ),w);to.y+=Math.max(0,floor-lowest(o,to,fq,tq))*smooth(0,.12,w);lay(o,to,fq,tq,yaw,w);
  }
  // does a borrowed foot leap (its way or its turn in this frame quite another than in the last)?
- function leaps(dt,still){let hit=false;for(const o of feet){const p=out(o.f.p),yaw=Math.atan2(o.t.p.x-o.f.p.x,o.t.p.z-o.f.p.z),b=o.raw,n={p,yaw,v:null,w:0};if(b&&dt>0){n.v=p.subtract(b.p);n.w=Math.atan2(Math.sin(yaw-b.yaw),Math.cos(yaw-b.yaw));if(b.v&&(Math.hypot(n.v.x-b.v.x,n.v.z-b.v.z)>STEP.leap*dt*60||Math.abs(n.w-b.w)>STEP.twist))hit=true;}if(n.v&&!still&&Math.hypot(n.v.x,n.v.z)>STEP.creep*dt&&loose<=0)hit=true;o.raw=n;}return hit;}
+ function leaps(dt,still){let hit=false;const cap=Math.max(1,dt*60);for(const o of feet){const p=out(o.f.p),yaw=Math.atan2(o.t.p.x-o.f.p.x,o.t.p.z-o.f.p.z),b=o.raw,n={p,yaw,v:null,w:0};if(b&&dt>0){n.v=p.subtract(b.p).scaleInPlace(1/dt);n.w=Math.atan2(Math.sin(yaw-b.yaw),Math.cos(yaw-b.yaw))/dt;if(b.v&&(Math.hypot(n.v.x-b.v.x,n.v.z-b.v.z)*dt>STEP.leap*cap||Math.abs(n.w-b.w)*dt>STEP.twist*cap))hit=true;}if(n.v&&!still&&Math.hypot(n.v.x,n.v.z)>STEP.creep&&loose<=0)hit=true;o.raw=n;}return hit;}
  // the lowest point of a boot: heel, ball, tip
  const lowest=(o,p,fq,tq)=>{const f=fq.multiply(o.unF),t=tq.multiply(o.unT),y=(q,v)=>v.clone().applyRotationQuaternionInPlace(q).y,b=p.y+y(f,o.toBall);return Math.min(p.y+y(f,o.toHeel),b+y(t,o.toSole),b+y(t,o.toTip));};
  function step(dt,own){
   const T=top.rotationQuaternion,now=feet.map(o=>({p:out(o.f.p),q:T.multiply(o.f.q),t:T.multiply(o.t.q),k:pole(o,Math.atan2(o.t.p.x-o.f.p.x,o.t.p.z-o.f.p.z),0).normalize().applyRotationQuaternionInPlace(T)}));
-  if(loose>0&&feet.every(o=>o.at)&&dt>0){loose-=dt;const k=loose<=0?1:1-Math.exp(-dt*STEP.rate*STEP.s/loose),gap=feet.map((o,i)=>Math.hypot(now[i].p.x-o.at.p.x,now[i].p.z-o.at.p.z)),both=gap[0]+gap[1]+1e-6;
+  if(loose>0&&feet.every(o=>o.at)&&dt>0){const went_=STEP.s-loose;loose-=dt;const ramp=.38+.62*smooth(0,.16,went_+dt*.5),k=loose<=0?1:1-Math.exp(-dt*STEP.rate*ramp*STEP.s/loose),gap=feet.map((o,i)=>Math.hypot(now[i].p.x-o.at.p.x,now[i].p.z-o.at.p.z)),both=gap[0]+gap[1]+1e-6;
    const back=Quaternion.Inverse(T),ground=(rig.body.ground-top.position.y)/(top.scaling.y||1),next=feet.map((o,i)=>{const n=now[i],A=o.at;Vector3.LerpToRef(A.p,n.p,k,A.p);Quaternion.SlerpToRef(A.q,n.q,k,A.q);Quaternion.SlerpToRef(A.t,n.t,k,A.t);Vector3.LerpToRef(A.k,n.k,k,A.k);
     const hop=Math.min(STEP.high,gap[i]*(1-k)*STEP.lift)*smooth(.25,.7,gap[i]/both)*smooth(0,.12,loose);o.hop+=(hop-o.hop)*(1-Math.exp(-dt*26));const p=home(A.p),fq=back.multiply(A.q),tq=back.multiply(A.t);p.y+=o.hop;return {p,fq,tq,low:lowest(o,p,fq,tq)-ground};});
    // one of them bears her, neither goes into the ground
@@ -62,8 +62,8 @@ export function create({kit,rig}){
   const back=Quaternion.Inverse(chest.q),here=v=>v.clone().applyRotationQuaternionInPlace(back),model=v=>v.clone().applyRotationQuaternionInPlace(chest.q);
   for(const o of arms){
    const p=here(o.W.p.subtract(chest.p)),q=back.multiply(o.W.q),d=o.W.p.subtract(o.S.p).normalize(),side=across(o.E.p.subtract(o.S.p),d);
-   if(on&&o.was&&dt>0){const v=p.subtract(o.was.p),n=v.subtract(o.was.v).length();
-    if(!(o.left>0)&&(edge&&!o.i||n>LET.leap*dt*60&&!edge)){o.left=LET.s[o.i];o.fresh=true;}o.was.v=v;}
+   if(on&&o.was&&dt>0){const v=p.subtract(o.was.p).scaleInPlace(1/dt),n=o.was.v?v.subtract(o.was.v).length()*dt:0;
+    if(!(o.left>0)&&(edge&&!o.i||n>LET.leap*Math.max(1,dt*60)&&!edge)){o.left=LET.s[o.i];o.fresh=true;}o.was.v=v;}
    let outP=p,outQ=q,to=side;
    if(on&&o.was&&o.left>0&&dt>0){const k=1-Math.exp(-dt*LET.rate[o.i]*LET.s[o.i]/o.left);o.left=Math.max(0,o.left-dt);
     if(o.i){// (the sword hand turns about the hilt in its palm)
@@ -72,15 +72,15 @@ export function create({kit,rig}){
     // the elbow's side goes along with the arm and turns from there to where it is asked
     Quaternion.FromUnitVectorsToRef(model(o.was.d),d2,c);const had=across(model(o.was.side).applyRotationQuaternionInPlace(c),d2),want=across(side,d2);to=want.applyRotationQuaternionInPlace(Quaternion.RotationAxis(d2,turnOf(want,had,d2)*(1-k)));
     kit.reach(o.s+'Arm',W,{pole:to,keep:false});kit.set(o.W,chest.q.multiply(outQ));kit.read();}
-   o.was={p,v:o.was?.v??new Vector3(),out:outP,outQ,side:here(to),d:here(model(outP).addInPlace(chest.p).subtractInPlace(o.S.p).normalize())};
+   o.was={p,v:o.was?.v??null,out:outP,outQ,side:here(to),d:here(model(outP).addInPlace(chest.p).subtractInPlace(o.S.p).normalize())};
   }
  }
- return {rest(){w=loose=bent.left=0;for(const t of trunk)t.was=t.off=null;for(const o of arms){o.was=null;o.left=0;}held=false;went=place=null;for(const o of feet)o.at=o.raw=null;},get w(){return w;},get loose(){return loose;},
+ return {rest(){w=loose=bent.left=0;for(const t of trunk)t.was=t.off=null;for(const o of arms){o.was=null;o.left=0;}held=false;went=place=null;pace=paceEma=most=0;walks=false;for(const o of feet)o.at=o.raw=null;},get w(){return w;},get loose(){return loose;},
   update(dt,s){
    w+=((s.ring&&!s.airborne?1:0)-w)*(1-Math.exp(-dt*FOOT.back));if(w<.004)w=0;
    const cut=s.ring&&(s.guardT<(s.tap?.82:.68)||s.strikeT!=null&&s.strikeT<.78),busy=s.airborne||s.state==='dodge'||s.attackT!=null;// (cuts and thrusts have their own way over the ground: cut.js)
    // (s.moving is false in a guard: the ring of guards walks her itself)
-   const walks=!!place&&dt>0&&(pace=Math.hypot(top.position.x-place.x,top.position.z-place.z)/dt,most=Math.max(pace,most*(1-3*dt)),pace>Math.max(.2,most*.88));(place??=new Vector3()).copyFrom(top.position);
+   pace=place&&dt>0?Math.hypot(top.position.x-place.x,top.position.z-place.z)/dt:0;if(pace*dt>1.5){pace=paceEma=0;walks=false;}paceEma+=(pace-paceEma)*(dt>0?1-Math.exp(-dt*14):1);most=Math.max(paceEma,most*Math.exp(-3*dt));walks=!cut&&!s.tap&&(walks?paceEma>Math.max(.14,most*.62):paceEma>Math.max(.24,most*.88)&&pace>.18);(place??=new Vector3()).copyFrom(top.position);
    if(!w&&!loose&&!s.ring){for(const o of feet)o.at=o.raw=null;held=false;went=null;for(const o of arms){o.was=null;o.left=0;}return;}
    if(w&&!s.planted)for(const o of feet)ground(o,w);/* (s.planted: lead.js has put them on the meadow already) */
    if(cut||busy||s.planted)loose=0;else if(s.ring?went!=null&&went!==walks||leaps(dt,walks):held)loose=STEP.s;

@@ -9,7 +9,7 @@ export const STANCE=Object.freeze({
  back:34*D,              // chest against pelvis, about the upright
  out:[-5*D,40*D],        // a knee against the pelvis: inwards, outwards
  foot:36*D,              // the most a foot is turned on its ball for it
- k:13,on:8,off:12,
+ k:13,on:8,off:7.5,
  share:[.64,.30],
  in:15});                // when the ring of guards takes her out of a run or a draw the borrowed legs are somewhere else in one frame (18 cm): they go there from where they were, this fast (1/s)      // how much of the pelvis' turn is still in the low and the middle back
 // How she turns to the hilt (author, 12-30, a guard seen from above: "사람 어깨가 이렇게 될 순 없지 않나?"). The borrowed trunk looked ahead and let the arms do the reaching: in the left Ochs her right upper arm lay 61 degrees
@@ -47,9 +47,9 @@ export function create({kit,rig}){
  const was={on:false,hips:new Vector3(),way:new Vector3(),off:new Vector3(),feet:legs.map(()=>({p:new Vector3(),v:new Vector3(),q:new Quaternion(),t:new Quaternion(),off:new Vector3(),oq:new Quaternion(),ot:new Quaternion(),side:new Vector3(),from:new Vector3()})),t:9,ring:false};
  // which way the knee stands out from the line hip-foot; a leg that goes from the run into the guard must not swing its knee round in one picture
  const kneeSide=(o,r)=>{const a=o.f.p.subtract(o.u.p),l=a.length()||1;a.scaleInPlace(1/l);o.k.p.subtractToRef(o.u.p,r);r.subtractInPlace(a.scale(Vector3.Dot(r,a)));const n=r.length();return n>.004?r.scaleInPlace(1/n):r;};
- function note(dt){kit.read();const seen=was.on&&dt>0;was.way.copyFrom(hips.p).subtractInPlace(was.hips);if(!seen)was.way.setAll(0);was.hips.copyFrom(hips.p);legs.forEach((o,i)=>{const b=was.feet[i];b.v.copyFrom(o.f.p).subtractInPlace(b.p);if(!seen)b.v.setAll(0);b.p.copyFrom(o.f.p);b.q.copyFrom(o.f.q);b.t.copyFrom(o.t.q);kneeSide(o,b.side);});was.on=true;}
+ function note(dt){kit.read();const seen=was.on&&dt>0;if(seen)was.way.copyFrom(hips.p).subtractInPlace(was.hips).scaleInPlace(1/dt);else was.way.setAll(0);was.hips.copyFrom(hips.p);legs.forEach((o,i)=>{const b=was.feet[i];if(seen)b.v.copyFrom(o.f.p).subtractInPlace(b.p).scaleInPlace(1/dt);else b.v.setAll(0);b.p.copyFrom(o.f.p);b.q.copyFrom(o.f.q);b.t.copyFrom(o.t.q);kneeSide(o,b.side);});was.on=true;}
  function comeIn(dt,s){
-  if(s.ring&&!was.ring&&was.on&&dt>0){was.t=0;was.off.copyFrom(was.hips).addInPlace(was.way).subtractInPlace(hips.p);legs.forEach((o,i)=>{const b=was.feet[i];b.off.copyFrom(b.p).addInPlace(b.v).subtractInPlace(o.f.p);b.from.copyFrom(b.side);b.q.multiplyToRef(inv(o.f.q),b.oq);b.t.multiplyToRef(inv(o.t.q),b.ot);for(const q of [b.oq,b.ot])if(q.w<0)q.scaleInPlace(-1);});}
+  if(s.ring&&!was.ring&&was.on&&dt>0){const stepDt=Math.min(dt,1/30);was.t=0;was.off.copyFrom(was.hips).addInPlace(was.way.scale(stepDt)).subtractInPlace(hips.p);legs.forEach((o,i)=>{const b=was.feet[i];b.off.copyFrom(b.p).addInPlace(b.v.scale(stepDt)).subtractInPlace(o.f.p);b.from.copyFrom(b.side);b.q.multiplyToRef(inv(o.f.q),b.oq);b.t.multiplyToRef(inv(o.t.q),b.ot);for(const q of [b.oq,b.ot])if(q.w<0)q.scaleInPlace(-1);});}
   was.ring=!!s.ring;if(was.t>.5)return;was.t+=dt;const x=STANCE.in*was.t,k=(1+x)*Math.exp(-x);if(k<.004){was.t=9;return;}
   const now=legs.map((o,i)=>{const b=was.feet[i];return {p:o.f.p.add(b.off.scale(k)),q:Quaternion.Slerp(Quaternion.Identity(),b.oq,k).multiply(o.f.q).normalize(),t:Quaternion.Slerp(Quaternion.Identity(),b.ot,k).multiply(o.t.q).normalize(),side:Vector3.Lerp(kneeSide(o,new Vector3()),b.from,k)};});
   const over=was.off.scale(k);kit.shift(over);goes(over,s);kit.read();legs.forEach((o,i)=>{const n=now[i];kit.reach(o.limb,n.p,{pole:n.side,keep:false});kit.set(o.f,n.q);kit.set(o.t,n.t);kit.read();});}
