@@ -9,6 +9,7 @@ import {ASSET_CATALOG} from '../src/asset-catalog.js';
 import {loadingArtResources} from '../src/loading-art.js';
 import {applyMinimapArrivalPose} from '../src/minimap-travel.js';
 import {CAST_CACHE,fetchCastBytes} from '../src/v03/cast-buffers.js';
+import {setFast} from '../src/fast-switch.js';
 
 // The heroine's own files are on the line before there is a world, what the placed props are made of comes with the first download, and the
 // first plan is made for the view the load ends with (2026-12-30).
@@ -121,5 +122,8 @@ test('immutable content-hashed cast models reuse persistent Cache Storage on rev
   assert.equal(calls,3,'unhashed files bypass immutable cast cache');
   await assert.rejects(fetchCastBytes(new URL('https://moon.test/ArcherPreviewSite/assets/missing-a1b2c3d4.glb'),{get}),/404/);
   assert.equal(store.size,1,'404 failure is never cached');
- }finally{globalThis.caches=beforeCaches;}
+  setFast('load',false);
+  const bypassed=await fetchCastBytes(hashed,{get});
+  assert.equal(bypassed.byteLength,8);assert.equal(calls,5,'?fast-load=0 bypasses cast Cache Storage');
+ }finally{setFast('load',true);globalThis.caches=beforeCaches;}
 });

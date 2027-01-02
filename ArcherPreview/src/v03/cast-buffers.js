@@ -1,10 +1,11 @@
 // One-shot hand-off of prefetched cast GLB buffers: taken once by loadOwnedModel (owned-model.js) so a pair started behind the logo is never downloaded twice; unclaimed entries expire so nothing is retained.
 // Also caches immutable content-hashed cast models/textures (.glb/.ktx2/.bin/.json with 8-char hash) in Cache Storage ('moonforest-cast-0.4-v1') so mobile revisits skip 20+ MB of redundant network transfers (?fast-load=0 disables).
-import {fastOn} from '../fast-switch.js';
+import {fastSwitch} from '../fast-switch.js';
 export const PREFETCH_TTL_MS=30000;
 export const CAST_CACHE='moonforest-cast-0.4-v1';
 const CAST_CACHE_MAX=40;
 const HASHED_CAST=/\/assets\/(?:rika-r1\/)?[^/]+-[A-Za-z0-9_-]{8}\.(?:glb|ktx2|bin|json)$/;
+let loadCacheOn=fastSwitch('load',value=>{loadCacheOn=value;});
 export const prefetchedCast=new Map();
 export function takeCastBuffer(url){
  const key=typeof url==='string'?url:url?.href;if(!key)return null;
@@ -13,7 +14,7 @@ export function takeCastBuffer(url){
  return entry.promise;
 }
 function cacheableCastHref(url){
- if(!fastOn('load')||typeof globalThis.caches==='undefined')return null;
+ if(!loadCacheOn||typeof globalThis.caches==='undefined')return null;
  try{
   const parsed=typeof url==='string'?new URL(url,globalThis.location?.href??'http://localhost/'):new URL(url.href);
   parsed.search='';parsed.hash='';
