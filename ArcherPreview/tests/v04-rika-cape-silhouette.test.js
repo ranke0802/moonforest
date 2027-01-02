@@ -54,7 +54,7 @@ function capeBoundsLocal(rika, made) {
 // Measure genuine radial protrusion of Rika's skinned body/arms & scabbard through the covered cape
 // envelope (m): at matching local height y and azimuth around her spine, a covered body/scabbard vertex
 // protrudes only if its radial distance from her torso axis exceeds the cape surface at that angle.
-function worstRealProtrusion(rika, made) {
+function worstRealProtrusion(rika, made, {upperOnly = false} = {}) {
  const {sheet, env} = made;
  const {C2, R2, P} = sheet;
  const pos = rika.root.position;
@@ -126,7 +126,9 @@ function worstRealProtrusion(rika, made) {
    if (a >= 0) {
     const s = a >= 10 ? 1 : 0;
     const posAlong = a >= 10 ? a - 10 : a;
-    if (env.pose.cut[s] < 3.95 && posAlong >= env.pose.cut[s] - 0.15) continue;
+    // Never skip upper arm / white puff sleeve vertices (posAlong < 1.15); only forearm bracer & hand may emerge in front.
+    if (upperOnly && posAlong >= 1.15) continue;
+    if (env.pose.cut[s] < 3.95 && posAlong >= Math.max(1.15, env.pose.cut[s] - 0.15)) continue;
     if (posAlong > 2.2) continue;
    }
    const wx = pd[i] * bm[0] + pd[i + 1] * bm[4] + pd[i + 2] * bm[8] + bm[12];
@@ -222,11 +224,25 @@ test('standing fur cape hugs shoulders, stays below max width cap, does not bell
  assert.ok(afterStop.maxWidth <= 0.58, `after stopping, cape must settle back under 0.58m (got ${afterStop.maxWidth.toFixed(3)}m)`);
  assert.ok(afterStop.lowerWidth <= 0.50, `after stopping, lower cape must settle back under 0.50m (got ${afterStop.lowerWidth.toFixed(3)}m)`);
  runMove('draw-and-attack', 100, () => { p.attack(); });
- // FIX4 C-09: while holding the sword, arm-over depth pull must start past the shoulder cap (>=0.58)
- // so Rika's white right puff sleeve never punches through the dark cape shoulder yoke.
- assert.ok(made.over[0] > 0 && made.over[1] >= 0.575, `drawn sword right-arm depth-pull start ${made.over[1].toFixed(3)} must stay >=0.58 below shoulder yoke`);
+ // Upper arm and white puff sleeve (armAt < 1.15) must never be depth-pulled ahead of the dark cape during attacks;
+ // only forearm bracer, wrist, hand and sword past the elbow hem may pull ahead.
+ assert.ok(made.over[0] > 0 && made.over[1] >= 1.15, `drawn sword right-arm depth-pull start ${made.over[1].toFixed(3)} must stay >=1.15 below puff sleeve`);
  runMove('roll', 90, () => { p.move.y = 1.0; p.dodge(); });
  runMove('settle', 75, () => { p.move.y = 0; });
+ // Also verify full 4-hit combo (hits 1, 2, 3, 4) upper-arm / puff-sleeve protrusion (previously untested!).
+ for (const hit of [1, 2, 3, 4]) {
+  p.attack();
+  let worstUpper = 0;
+  for (let i = 0; i < 42; i++) {
+   newRikaStep(st, [p], 1 / 60);
+   if (i % 7 === 6) {
+    const ov = worstRealProtrusion(rika, made, {upperOnly: true});
+    worstUpper = Math.max(worstUpper, ov.body);
+   }
+  }
+  t.diagnostic(`combo-hit-${hit}: maxUpperArmProtrude=${(worstUpper * 1000).toFixed(1)}mm`);
+  assert.ok(worstUpper < 0.015, `combo-hit-${hit}: upper arm/puff sleeve protruded ${(worstUpper * 1000).toFixed(1)}mm`);
+ }
 
  p.dispose();
 });
