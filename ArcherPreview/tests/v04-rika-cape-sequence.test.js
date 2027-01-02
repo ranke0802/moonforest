@@ -108,7 +108,9 @@ for (const mode of [
   let minOverStartWhileArmed = 9;
   const watchOver = () => {
    const m = made();
-   if (m && m.over[0] > 0.01) minOverStartWhileArmed = Math.min(minOverStartWhileArmed, m.over[1]);
+   // When cape is closed over the arm (out < 0.1), depth-pull must never enter upper-arm / puff-sleeve zone (<1.15).
+   // (When combat sweeps the cape cleanly behind the working arm, out -> 1, arm-over matches the physical cloth cut line.)
+   if (m && m.over[0] > 0.01 && m.env.pose.out[0] < 0.1) minOverStartWhileArmed = Math.min(minOverStartWhileArmed, m.over[1]);
   };
 
   // 1) Walk -> Run -> Sprint

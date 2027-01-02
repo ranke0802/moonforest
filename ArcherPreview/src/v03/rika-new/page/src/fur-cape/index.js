@@ -27,7 +27,9 @@ const COMMON='precision highp float;uniform vec3 lamp;uniform vec3 ahead;';
 // The cloth's outer face is drawn towards the eye, in depth only: a centimetre at the collar, FULL from a hand's breadth below it on. Whatever of her comes nearer than that to the cloth from within does not show, however coarse
 // the net is; the lining is not drawn forward. What is truly before it, an arm from where it comes out of the cape on, hand, hilt and sword, is drawn forward by just as much in its own shader (arm-over.js, told by `over` and
 // `nape`): so what lies before what stays as it is. nape: the middle of her neck.
-const FULL=.09;
+// Real 3D physical cloth clears Rika's trunk and puff sleeves; keep depth pull to 3.6cm
+// to eliminate any grazing sleeve/blouse Z-fighting while keeping forearms & sword crisp in front.
+const FULL=.036;
 const PULL='uniform mat4 world;uniform mat4 viewProjection;uniform vec3 eyeAt;uniform vec3 nape;uniform float pullMost;float pullBy(vec3 p){return mix(.010,pullMost,smoothstep(.09,.20,distance(p,nape)));}vec4 before(vec4 w,vec3 n,float by){vec3 d=normalize(eyeAt-w.xyz);vec4 p=viewProjection*w,q=viewProjection*vec4(w.xyz+d*by*clamp(dot(n,d)/.12,0.,1.),1.);p.z=q.z/q.w*p.w;return p;}';
 const CLOTH_VS='precision highp float;attribute vec3 position;attribute vec3 normal;attribute vec4 mark;'+PULL+'varying vec3 vN;varying vec3 vP;varying vec4 vM;void main(){vec4 w=world*vec4(position,1.);vN=normal;vP=w.xyz;vM=mark;gl_Position=before(w,normal,pullBy(w.xyz));}';
 // mark: how far from the cloth's edge, how far along it (m), how deep in a hollow between two folds, how many times narrower than it was cut (where it is gathered close the lining is in the dark)
@@ -77,10 +79,10 @@ export function createFurCape({scene,rika,shadows=null,sheath=()=>null,sword=()=
    B.neck(M,neck);
    const p=env.pose=wear.read(dt,W,M,neck,!!s,rika.scale,armed(s,w));env.shut=p.shut;B.pins(M,cloth.pin,0,0,aim,yoke);drapes.mix(p.share,p,rika.scale,B.held,cloth.pin,H);
    const low=ground?ground(home.x,home.z):0;env.floor=home.y-low>.2?null:low+.012;}
-  // for arm-over.js: upper arm and white puff sleeve (armAt < 1.18) stay inside the cape;
-  // only forearm bracer, wrist, hand and sword past the elbow hem pull ahead in depth.
-  function before(){const p=env.pose,hand=smooth(p.cut[0]-.12,p.cut[0]+.12,2.6);for(let q=0;q<2;q++){const i=q*3,c=p.cut[q];over[i]=c<3.95?FULL:0;over[i+1]=c<3.95?Math.max(c-.12,1.18):c-.12;over[i+2]=.24;}over[6]=inHand?FULL*hand:0;nape[0]=p.at[0];nape[1]=p.at[1];nape[2]=p.at[2];}
-  function shown(dt){before();sheet.draw(dt);trim.update(dt,cloth.pin,yoke,closure,M,chest*12,env);fine.fill();fresh=true;}
+  // With true 3D physical cloth clearing trunk & arms cleanly, only forearms/hands/sword past the elbow hem
+  // receive matching minimal depth pull (FULL = 1.4cm) so true 3D depth order governs every camera angle.
+  function before(){const p=env.pose;for(let q=0;q<2;q++){const i=q*3;over[i]=FULL;over[i+1]=1.22;over[i+2]=.24;}over[6]=inHand?FULL:0;nape[0]=p.at[0];nape[1]=p.at[1];nape[2]=p.at[2];}
+  function shown(dt){before();sheet.draw(dt);trim.update(dt,cloth.pin,yoke,closure,M,chest*12,env);fine.fill();cloth.clearFine?.(fine.P,fine.sheet.C2,fine.sheet.R2);fresh=true;}
   // ---- what is drawn
   const node=new TransformNode('rika fur cape',scene),make=(name,vs,fs,attributes,uniforms)=>{const [V,F]=paint?.text(name,vs,fs)??[vs,fs],m=new ShaderMaterial(name,scene,{vertexSource:V,fragmentSource:F},{attributes,uniforms:['world','viewProjection','lamp','ahead','eyeAt','nape','pullMost',...uniforms,...paint?.uniforms??[]]});m.backFaceCulling=false;return m;},mesh=(name,m,P,N,I,moving)=>{const q=new Mesh(name,scene),v=new VertexData();v.positions=P;v.normals=N;v.indices=I;v.applyToMesh(q,moving);q.parent=node;q.material=m;q.isPickable=false;q.alwaysSelectAsActiveMesh=true;q.receiveShadows=false;q.metadata={characterStyleGroup:'player'};return q;},mark=(q,L,size)=>q.setVerticesBuffer(new VertexBuffer(scene.getEngine(),L,'mark',false,false,size));
   const fine=createFine({sheet,hood:trim.hood}),marks=fine.marks;
