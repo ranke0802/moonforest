@@ -1227,13 +1227,13 @@ export function createV03Remaster({
       if(prefs.enabled===next)return;
       prefs.enabled=next;writeRemasterPrefs(storage,prefs);
       world.weather?.mapChanged?.();
-      apply();notify();
+      apply({instantWeather:true});world.look?.syncOptions?.();notify();
     },
     setTime(value){
       const next=REMASTER_TIMES.includes(value)?value:'auto';
       if(prefs.time===next)return;
       prefs.time=next;writeRemasterPrefs(storage,prefs);
-      apply();notify();
+      apply({instantWeather:true});world.look?.syncOptions?.();notify();
     },
     get hour(){return effectiveHour();},
     // A told chapter has an hour of its own for every step (party/chapter-stage.js): its clock stands meanwhile. Until 2026-12-24 it ran
@@ -1281,7 +1281,7 @@ export function createV03Remaster({
       const next=value===true;
       if(prefs.bgOutlines===next)return;
       prefs.bgOutlines=next;writeRemasterPrefs(storage,prefs);
-      apply();notify();
+      apply();world.look?.syncOptions?.();notify();
     },
     onMapChanged(){
       if(!world?.cave)sound?.prepare?.();
@@ -1292,7 +1292,7 @@ export function createV03Remaster({
       weatherFx?.onMapChanged?.();
       caveSanctuary?.onMapChanged?.();
       cavePlatforms?.onMapChanged?.();
-      apply();
+      apply({instantWeather:true});
     },
     onGroundReady(){
       meadow?.bindGroundTexture?.();
@@ -1301,6 +1301,7 @@ export function createV03Remaster({
     },
     onWeatherChanged(){
       apply({instantWeather:weatherSetting()!=='auto'});
+      world.look?.syncOptions?.();
     },
     inspectClock:()=>({
       hour:+effectiveHour().toFixed(2),

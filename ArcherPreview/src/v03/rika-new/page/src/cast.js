@@ -10,6 +10,7 @@ import {OWN,SKIRT,TASSET} from '../../../../v03/skirt-legs.js';
 import {createPoseMemory,createRetarget,readPose,readRig} from '../../../../v03/party/party-rig.js';
 import {createShirt} from '../shirt.js';
 import {shadeSkin} from '../shirt-shade.js';
+import {reshapeRikaBustMesh} from '../../bust-shape.js';
 import {createArmLimits} from '../arm-limits.js';
 import {createSkirtFit} from '../skirt-fit.js';
 import {createCarriage} from './carriage.js';
@@ -122,7 +123,7 @@ export async function addElena(world){
  record.living?.lead();record.cloth?.lead();return actor({id:'elena',record,scale:HEIGHT.elena/spec.height,height:HEIGHT.elena});
 }
 export async function addRika(world){
- const meta=JSON.parse(text('rika.json')),model=await loadModel(world.scene,'rika.glb'),size=bound(model),native=size.hi-Math.min(0,size.lo);
+ const meta=JSON.parse(text('rika.json')),model=await loadModel(world.scene,'rika.glb');reshapeRikaBustMesh(model);const size=bound(model),native=size.hi-Math.min(0,size.lo);
  const skirt=measureSkirt(model);if(skirt)OWN.noRoom=nodes=>nodes.some(n=>model.transformNodes.includes(n));OWN.skirt=nodes=>model.transformNodes.includes(nodes.find(n=>n.name==='cloth_sk0A'))?skirt:null;
  const faces=has('rika-faces.webp')&&has('rika-faces.json')?true:null,lids=!faces&&has('lids.webp')&&globalThis.RIKA_LIDS?{id:'rika',url:dataUrl('lids.webp')}:null;
  const spec={id:meta.id??'moonforest-rika-new',url:'rika.glb',height:native,size:HEIGHT.rika/native,look:meta.standin?DIRECT_CAST.joachim.look:PAINTED_LOOK,...(meta.clips?{clips:meta.clips}:{}),...(lids?{lids}:{})};

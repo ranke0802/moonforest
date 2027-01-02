@@ -175,6 +175,8 @@ export function createSkyLight({scene,camera,map}){
   low,
   // Snow (winter, 2026-12-30). falls(0..1): so thick it shall fall from now on. lay(0..1, at once): so deep it shall lie, within a second and a half or at once; after that it goes on by itself.
   snow:{get bare(){return snow.bare;},get lie(){return snow.lie;},get fall(){return snow.fall;},get asked(){return snow.ask;},get winter(){return snow.winter;},get depth(){return snowDepth(snow.lie);},falls(v,at=false){snow.ask=clamp(v);if(at)snow.fall=snow.ask;},lay},
+  // Snap snow fall rate to the current active weather immediately (used on initial title/map arrival and live option changes).
+  snapFall(){snow.fall=clamp(Math.max(snow.ask,scene.metadata?.v03Remaster?.snowIntensity??0));fresh=true;},
   // While the look is taken off, its programs are still those of the scenery: exposure 0 leaves their new light out, and both pictures stay named. A sampler without its own picture reads whatever lies in its place,
   // and where that is a shadow map the graphics chip refuses the whole drawing (fences and carts were gone in "지금 게임", 2026-12-30).
   resting:{bind(effect){if(effect._lookFrame!==-1){effect._lookFrame=-1;effect.setFloat4('lkOut',0,0,0,0);}effect.setTexture('lkTile',tile);effect.setTexture('lkShade',white);}},

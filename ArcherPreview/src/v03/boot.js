@@ -1137,7 +1137,7 @@ export function setupV03(api){
   if(api.thermalGuard)mountThermalSettings({doc,host,guard:api.thermalGuard,t});
   mountCameraTurnSettings({doc,host,t});mountGuideLightSettings({doc,host,t});mountAttackTrailSettings({doc,host,t});
   mountSwordsmanshipSettings({doc,host,t});
-  mountLegStyleSetting({doc,host,t});
+  mountLegStyleSetting({doc,host,t,onChange:()=>api.refreshView?.()});
   hudBlur.mount({host:dialog.querySelector('#frame-diagnostics-options'),t});mountRikaLookSetting({host:dialog.querySelector('#frame-diagnostics-options'),t});
   loadTrace.mount({host:dialog.querySelector('#frame-diagnostics-options'),t,context:()=>api.loadTraceContext?.()??null,onRunBench:()=>{dialog.close?.();api.wake?.();return startBench('orbit');}});
   const credits=dialog.querySelector('#v03-audio-credits');
@@ -1227,11 +1227,12 @@ export function setupV03(api){
    api.resetStage(gameState().mapId===state.returnPose?.map?(state.returnPose??undefined):undefined);
    if(!chapterOneTold())await needHero(true); // the title is hers: a game begun in chapter 2 comes back to it, and the page may have gone straight there
    state.ambush=false;state.sinceSave=0;state.trailScene=false;
-   state.titleStageStarted=true;state.titleStageDone=false;state.stagingTitle=true;state.stageUnseen=false;
+   state.revealed=false;state.titleStageStarted=true;state.titleStageDone=false;state.stagingTitle=true;state.stageUnseen=false;
+   title.setSceneReady(false);
    screen('title');title.setEnabled('load',canLoad());title.show();
    const staged=startAttract({behindVeil:true}).finally(()=>{state.titleStageDone=true;state.stagingTitle=false;});
    await Promise.race([staged,wait(4000)]);
-   state.stagingTitle=false;
+   state.stagingTitle=false;state.revealed=true;title.setSceneReady(true);
    await opening.release();
    return true;
   }catch(error){console.warn('[MoonForest 0.4] could not return to the title on this page',error);return false;}
@@ -1728,11 +1729,11 @@ export function setupV03(api){
      if(state.titleStageDone&&!state.stageDoneAt)state.stageDoneAt=nowMs;
      const postStageElapsed=state.titleStageDone&&state.stageDoneAt>0?(nowMs-state.stageDoneAt)/1000:0;
      const framed=!state.attract||attractCtrl.stagedPictures>=2||postStageElapsed>=.4;
+     const cloakReady=state.pair||api.cloakReady?.()!==false;
      const settled=state.quietTime>=REVEAL_QUIET||postStageElapsed>=REVEAL_LIMIT;
-     const readyToReveal=(state.titleStageDone&&framed&&settled)||wallElapsed>=TITLE_STAGE_LIMIT;
+     const readyToReveal=(state.titleStageDone&&framed&&settled&&cloakReady)||wallElapsed>=TITLE_STAGE_LIMIT;
      if(readyToReveal){
-      const reason=wallElapsed>=TITLE_STAGE_LIMIT?'stage-limit':state.quietTime>=REVEAL_QUIET?'quiet':'limit';
-      api.titleProbe?.('stop',reason);
+      api.titleProbe?.('stop',state.pairTitle?'curtain':state.quietTime>=REVEAL_QUIET?'quiet':'limit');
       state.stagingTitle=false;state.stageUnseen=false;title.setCurtain(false);uncoverTitle();
       state.revealed=true;title.setSceneReady(true);loadTrace.finish(api.loadTraceContext?.()??null);
       if(state.pairTitle)loadTrace.after('title:two');

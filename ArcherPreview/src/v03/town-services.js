@@ -13,7 +13,7 @@ import {SMITHY} from './village-works.js';
 
 // random: the economy's dice (temper wear, blessed crafting); tests fix it.
 export function setupTownServices({root,world,wallet,legacy,player,battle,controls,appearance,getWarriorMeshes,canInteract,onPause,notify,sound,usePotion,canOpenPotionPicker,onPotionLayout,onLevelUp=null,random=Math.random}){
- const economy=createTownEconomy(wallet,legacy(),{random}),win=root.ownerDocument.defaultView;
+ const economy=createTownEconomy(wallet,{...legacy(),...(world.gameplayV03?{cloak:cloakChoice()}:null)},{random}),win=root.ownerDocument.defaultView;
  const healthHud=root.querySelector('#player-hud'),durabilityHud=healthHud?createWeaponConditionHud(healthHud):null;
  const xpBar=healthHud?root.ownerDocument.createElement('progress'):null;
  if(xpBar){xpBar.id='player-experience';xpBar.max=1;xpBar.value=0;healthHud.append(xpBar);}

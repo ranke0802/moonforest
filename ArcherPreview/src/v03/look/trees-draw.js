@@ -339,6 +339,14 @@ export class TreeField{
   const rows=this.card;if(rows.n>=rows.most)return;rows.side[rows.n]=this.whole;const C=rows.data,o=rows.n++*16,[x,y]=L.at[side],S=this.library.shapes[t.shape];C[o]=t.x;C[o+1]=t.y;C[o+2]=t.z;C[o+3]=t.size;C[o+4]=t.yaw;C[o+5]=t.lift;C[o+6]=floor((S.low>S.top*.30?t.girth:t.wide)*100+.5)+min(.499,t.wide*.5);C[o+7]=share;
   C[o+8]=L.half;C[o+9]=S.top;C[o+10]=x;C[o+11]=y+4096*(t.bark+16*t.dress+256*(L.tall>>3));C[o+12]=t.tint[0];C[o+13]=t.tint[1];C[o+14]=t.tint[2];C[o+15]=t.phase;
  }
+ /** Snap crowns immediately to the current season (used when changing season in settings or initializing title). */
+ snapSeason(){
+  if(this.disposed)return;
+  const season=this.season(),bloom=this.bloom(),look=bloom?season+'+':season,bare=howBare(season),cells=this.seasonal;
+  cells.x=bloom?0:-2;cells.y=cells.x;cells.z=1;cells.w=bare+4*bare;
+  this.turned=1;this.worn=look;this.lit[0]=-1;this.dirty=true;
+  const stock=this.stock;if(stock&&stock.asked!==bare)stock.turn(bare);if(this.pageAt&&stock)this.pageAt.x=stock.bare;
+ }
  /** who: whom the crowns make way for. The season may turn while one stands there (ctx.season): the crowns turn over with it bunch by bunch, in two and a half seconds. */
  update(who,dt=0){
   if(this.disposed)return;this.step+=dt;const at=who?.();if(at){this.who.x=at.x;this.who.y=at.y;this.who.z=at.z;}
