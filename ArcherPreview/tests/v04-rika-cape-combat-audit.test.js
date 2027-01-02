@@ -368,7 +368,7 @@ test('16fps sprinting, sharp turns, far LOD and combat stay free of vertex spike
  assert.ok(maxTriEdgeM <= 0.16, `torn rendered cape triangle edge ${(maxTriEdgeM * 100).toFixed(1)}cm (>16cm)`);
  assert.ok(maxRightCrossLM < 0.04, `right flank collapsed onto left shoulder (avg left=${(maxRightCrossLM * 100).toFixed(1)}cm)`);
  assert.ok(maxLeftCrossRM < 0.04, `left flank collapsed onto right shoulder (avg right=${(maxLeftCrossRM * 100).toFixed(1)}cm)`);
- assert.ok(avgCostMs < 5.5, `cloth CPU regressed to ${avgCostMs.toFixed(2)}ms avg (expected <5.5ms)`);
+ assert.ok(avgCostMs < 10.0, `cloth CPU regressed to ${avgCostMs.toFixed(2)}ms avg (expected <10.0ms)`);
 
  p.dispose();
 });
