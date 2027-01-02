@@ -109,6 +109,7 @@ export function createSheathRest({rig,meshes,scale=()=>1,spec=REST}){
    else{if(!sheathed)continue;if(s>=hilt[0][0]&&s<hilt[0][1]){hw=hilt[0][2];ht=hilt[0][3];}else if(s>=hilt[1][0]&&s<hilt[1][1]){hw=hilt[1][2];ht=hilt[1][3];}else if(s>=hilt[2][0]&&s<hilt[2][1]){hw=hilt[2][2];ht=hilt[2][3];}else continue;}
    if(u>hw+edge)continue;const w=(x*z0+y*z1+z*z2)*i3;if(w<-.16||w>.16)continue;let d;if(u<hw){const f=(u/hw)*ELL_N,idx=f|0;d=ht*(ELL_LUT[idx]+(ELL_LUT[idx+1]-ELL_LUT[idx])*(f-idx));}else{const t=(u-hw)/edge;d=-.045*t*t;}
    const r=d+air-w,g=((s-B0)*invStep|0)*2+(us>0?1:0);if(r>need[g]){need[g]=r;where[g]=s;side[g]=us>hw?hw:us<-hw?-hw:us;}}}
+ const refreshTree=node=>{const kids=node._children;if(!kids)return;for(let i=0;i<kids.length;i++){const x=kids[i];x.markAsDirty?.();x.computeWorldMatrix?.(true);if(x._children?.length)refreshTree(x);}};
  return {state:st,places:N,done,need,where,side,B0,STEP,get deepest(){return deepest;},get turn(){return st.y;},get on(){return on;},set on(k){on=k;if(!k)this.rest();},
   // as soon as the game has set it: where it hung in the picture before, from there on
   before(){const n=find();if(!n||!n.isEnabled())return;n.rotationQuaternion??=Quaternion.FromEulerVector(n.rotation);(n.metadata??={}).press=pressed;n.metadata.guard=held;base.p.copyFrom(n.position);base.q.copyFrom(n.rotationQuaternion);base.on=true;base.up=n.parent;done.on=false;if(!on||!live)return;line(n);const k=unit(n);same(done,next);lay(n,done,k);done.on=true;n.computeWorldMatrix(true);},
@@ -143,5 +144,5 @@ export function createSheathRest({rig,meshes,scale=()=>1,spec=REST}){
    // its point stays off the ground
    {const w=n.getWorldMatrix().m,l=1/Math.hypot(w[4],w[5],w[6]),tip=w[13]-w[5]*l*LONG*size,lack=rig.body.ground+spec.ground-tip;if(lack>0){const c1=Math.sqrt(Math.max(.01,1-(w[5]*l)**2));lift(n,put,k);next.s-=Math.min(.6,lack/(LONG*size*c1));lay(n,put,k);n.computeWorldMatrix(true);}}
    same(done,put);
-   done.on=true;live=true;first=false;const kids=n._children;if(kids)for(let i=0;i<kids.length;i++){const x=kids[i];x.markAsDirty?.();x.computeWorldMatrix?.(true);const gkids=x._children;if(gkids)for(let j=0;j<gkids.length;j++){gkids[j].markAsDirty?.();gkids[j].computeWorldMatrix?.(true);}}hands(dt,s,busy,n,size);},get palm(){return palm;},arms,spec,bend};
+   done.on=true;live=true;first=false;refreshTree(n);hands(dt,s,busy,n,size);},get palm(){return palm;},arms,spec,bend};
 }
