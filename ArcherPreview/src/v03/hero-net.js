@@ -51,7 +51,7 @@ function kept({skeleton},{positions:places,joints,weights},low,metre,eyes){
 // fine: face and hands, 0: whole, or that share of the error; care: HERO_NET.hull or .shell.
 // after: so many seconds of play (plays(dt)) before anything is read of her; 0: at once, all of it.
 // steady(mesh): the corners of this one may be written anew and still it keeps its shape (a chin that goes down with the mouth, by millimetres, beside a face that is whole). Else a mesh whose corners are written is whole.
-export function createHeroNet({scene,root,meshes,height,key=null,closed=()=>false,eyes=null,fine=asked()==='2'?1/3:0,care=HERO_NET.hull,steady=()=>false,after=0,errors=HERO_NET.errors,pause=HERO_NET.pause}){
+export function createHeroNet({scene,root,meshes,height,key=null,closed=()=>false,eyes=null,fine=asked()==='2'?1/3:0,care=HERO_NET.hull,steady=()=>false,after=0,errors=HERO_NET.errors,inkErrors=null,pause=HERO_NET.pause}){
  const engine=scene.getEngine(),sets=[];let level=0,gone=false,held=null,played=0,turn=null;
  // The next small thing: when she has been played long enough, and some pictures after the one before it.
  const next=()=>after>0&&!gone?new Promise(done=>{turn=done;}):null;
@@ -99,13 +99,13 @@ export function createHeroNet({scene,root,meshes,height,key=null,closed=()=>fals
   for(const mesh of meshes){if(!usable(mesh)||mesh.getTotalIndices()/3<HERO_NET.smallest)continue;const first=shapes.get(mesh.geometry);if(!first||isInk(first)&&!isInk(mesh))shapes.set(mesh.geometry,mesh);}
   const jobs=[];for(const [geometry,mesh] of shapes){
    // A hull of the model is ink and nothing else; the ink over a skin (character-outlines.js) is drawn from the skin's own corners, under lists of its own.
-   const hull=geometry.meshes.every(isInk),shell=!hull&&geometry.meshes.some(isRuntimeOutline),name=key&&[key,jobs.length,mesh.getTotalIndices(),hull,shell,fine,errors.join(','),...Object.values(care)].join('#');jobs.push({geometry,mesh,hull,shell,name,lists:known.get(name)});
+   const hull=geometry.meshes.every(isInk),shell=!hull&&geometry.meshes.some(isRuntimeOutline),name=key&&[key,jobs.length,mesh.getTotalIndices(),hull,shell,fine,errors.join(','),inkErrors?inkErrors.join(','):'',...Object.values(care)].join('#');jobs.push({geometry,mesh,hull,shell,name,lists:known.get(name)});
   }
   const use=({geometry,mesh,hull,shell,lists})=>{if(!geometry.isDisposed()&&geometry.meshes.length)join(geometry,mesh,hull?null:lists.slice(0,errors.length),hull||shell?lists.slice(-errors.length):null);};
   if(jobs.every(job=>job.lists)){jobs.forEach(use);return;}
   // How tall she is in her own measure, and where her eyes are in it.
-  await next();if(gone)return;for(const mesh of meshes)if(usable(mesh)&&mesh.skeleton&&!isInk(mesh)){const p=mesh.getVerticesData(VertexBuffer.PositionKind);for(let i=1;i<p.length;i+=3){if(p[i]<low)low=p[i];if(p[i]>high)high=p[i];}}
-  const body=(high-low)/height;if(!(body>0))return;const eye=typeof eyes==='function'?eyes():eyes;
+  await next();if(gone)return;const hasSkin=jobs.some(job=>job.mesh.skeleton);for(const mesh of meshes)if(usable(mesh)&&mesh.skeleton&&!isInk(mesh)){const p=mesh.getVerticesData(VertexBuffer.PositionKind);for(let i=1;i<p.length;i+=3){if(p[i]<low)low=p[i];if(p[i]>high)high=p[i];}}
+  const body=hasSkin?(high-low)/height:1;if(hasSkin&&!(body>0))return;const eye=typeof eyes==='function'?eyes():eyes;
   // (while somebody draws only a part of a shape, her skirt by itself in a roll, it waits)
   for(const job of jobs)if(job.lists||await work(job,low,body,eye)){let n=0;do await next();while(!gone&&!drawnWhole(job.geometry)&&++n<600);if(gone)return;use(job);}
  }
@@ -116,7 +116,7 @@ export function createHeroNet({scene,root,meshes,height,key=null,closed=()=>fals
   const metre=mesh.skeleton?body:1/Math.cbrt(Math.abs(mesh.computeWorldMatrix(true).determinant()));
   for(const [part,kind] of [['positions',VertexBuffer.PositionKind],['normals',VertexBuffer.NormalKind],['uvs',VertexBuffer.UVKind],['joints',VertexBuffer.MatricesIndicesKind],['weights',VertexBuffer.MatricesWeightsKind]]){await next();if(!there())return false;const data=mesh.getVerticesData(kind);shape[part]=data?new Float32Array(data):null;}
   await next();if(!there())return false;shape.indices=new Uint32Array(mesh.getIndices());shape.keep=hull?null:kept(mesh,shape,low,metre,eye);
-  job.lists=await lighterNets(shape,[...hull?[]:errors.map(error=>({error:error*metre,shade:care.shade,fine})),...hull||shell?errors.map(error=>({error:error*metre*care.ink,shade:care.line,ink:true})):[]]);if(name)known.set(name,job.lists);return there();
+  job.lists=await lighterNets(shape,[...hull?[]:errors.map(error=>({error:error*metre,shade:care.shade,fine})),...hull||shell?errors.map((error,idx)=>({error:(inkErrors?inkErrors[idx]:error*care.ink)*metre,shade:care.line,ink:true})):[]]);if(name)known.set(name,job.lists);return there();
  }
  const settled=make().catch(error=>console.warn('[MoonForest 0.4] hero net',error));
  const net={settled,look,show:put,plays,get level(){return level;},get points(){return points();},
