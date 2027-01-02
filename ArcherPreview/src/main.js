@@ -1317,7 +1317,7 @@ const openHerFiles=()=>import('./v03/rika-new/files.js').then(files=>files.openR
 const placedFiles=async()=>versionRoute.edition==='moonforest-0.4'&&fastOn('overlap')?authoredMapResources(world,{storage:journeyStorage}):[];
 // 0.4: the first map is built while its files are still coming (?fast-overlap=0: first everything is fetched, then it is built).
 const overlapStart=()=>versionRoute.edition==='moonforest-0.4'&&fastOn('overlap')&&isVillage()&&!villageReviewEnabled;
-const firstPlanKey=()=>[character,mapSpawn().x,mapSpawn().z,...world.camera.getViewMatrix().m,...world.camera.getProjectionMatrix().m].join();
+const firstPlanKey=()=>fastOn('earlytitle')?[character,Math.round(mapSpawn().x),Math.round(mapSpawn().z),Math.round(world.camera.alpha*4),Math.round(world.camera.beta*4),Math.round(world.camera.radius/2),twoOnTitle?1:0].join():[character,mapSpawn().x,mapSpawn().z,...world.camera.getViewMatrix().m,...world.camera.getProjectionMatrix().m].join();
 // setTarget reads the angles from where the camera stood: placed twice it looks elsewhere, and the plan would be another one. The load goes back first.
 function holdCamera(){const c=world.camera,angles=[c.alpha,c.beta,c.radius],target=c.target.clone(),stood=c.position.clone();return()=>{c.setTarget(target,false,true,true);[c.alpha,c.beta,c.radius]=angles;c.position.copyFrom(stood);};}
 // 0.4: the plan is made for the view the load ends with (?fast-firstview=0: as before). Until 2026-12-30 it looked from 13 m beside her past the road,
@@ -1447,6 +1447,7 @@ async function loadCharacter() {
       // 0.4: the new land is made from here on, while the figure is still loading; the first picture waits for it below (v03/look).
       world.look?.arrive();
       world.destruction?.enter({after:world.firstPicture?menuStands():null});loadMark('load:world-entered');
+      if(world.firstPicture&&fastOn('earlytitle'))world.v03?.warmTitleActors?.();
       // 0.3 has no practice scarecrow (user, 2026-11-29): its model is not loaded either.
       if(!world.gameplayV03){const {loadVillageTrainingTarget}=await import('./village-training.js');await loadVillageTrainingTarget(world,training);}
     }
