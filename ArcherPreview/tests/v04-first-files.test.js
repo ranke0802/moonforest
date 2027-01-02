@@ -8,6 +8,7 @@ import {placedSources} from '../src/authored-placement-runtime.js';
 import {ASSET_CATALOG} from '../src/asset-catalog.js';
 import {loadingArtResources} from '../src/loading-art.js';
 import {applyMinimapArrivalPose} from '../src/minimap-travel.js';
+import {CAST_CACHE,fetchCastBytes} from '../src/v03/cast-buffers.js';
 
 // The heroine's own files are on the line before there is a world, what the placed props are made of comes with the first download, and the
 // first plan is made for the view the load ends with (2026-12-30).
@@ -100,4 +101,25 @@ test('the first plan looks where the load ends: her back on the way she faces, o
   make(true,{yaw:.4,camera:{alpha:2,beta:1.1,radius:9}},true)();assert.deepEqual([camera.alpha,camera.beta,camera.radius],[besideFight(.4),1.1,9]);
   assert.match(text,/const turnToTwo=\(camera,yaw\)=>\{if\(twoOnTitle&&world\.firstPicture&&Number\.isFinite\(yaw\)\)camera\.alpha=besideFight\(yaw\);\};/);assert.match(text,/restoreMapCamera\(\);turnToTwo\(world\.camera,actor\.rotation\.y\);/,'and so the load ends');
  }finally{scene.dispose();engine.dispose();}
+});
+
+test('immutable content-hashed cast models reuse persistent Cache Storage on revisit and never cache 404s or unhashed paths',async()=>{
+ const store=new Map(),opened=[],beforeCaches=globalThis.caches;
+ globalThis.caches={open:async name=>{opened.push(name);return {match:async k=>store.get(String(k))?.clone(),put:async(k,r)=>{store.set(String(k),new Response(await r.arrayBuffer(),{status:r.status}));},keys:async()=>[...store.keys()].map(url=>({url})),delete:async k=>store.delete(String(k))};}};
+ let calls=0;
+ const payload=new Uint8Array([1,2,3,4,5,6,7,8]).buffer;
+ const get=async url=>{calls++;if(String(url).includes('missing'))return new Response('',{status:404});return new Response(payload.slice(0),{status:200,headers:{'Content-Type':'model/gltf-binary'}});};
+ try{
+  const hashed=new URL('https://moon.test/ArcherPreviewSite/assets/rika-r1/rika-a1b2c3d4.glb');
+  const first=await fetchCastBytes(hashed,{get});
+  assert.equal(first.byteLength,8);assert.equal(calls,1);assert.equal(opened[0],CAST_CACHE);
+  await new Promise(r=>setTimeout(r,5));
+  const second=await fetchCastBytes(hashed,{get});
+  assert.equal(second.byteLength,8);assert.equal(calls,1,'second load hits Cache Storage with zero network calls');
+  const unhashed=new URL('https://moon.test/ArcherPreviewSite/assets/plain.glb');
+  await fetchCastBytes(unhashed,{get});await fetchCastBytes(unhashed,{get});
+  assert.equal(calls,3,'unhashed files bypass immutable cast cache');
+  await assert.rejects(fetchCastBytes(new URL('https://moon.test/ArcherPreviewSite/assets/missing-a1b2c3d4.glb'),{get}),/404/);
+  assert.equal(store.size,1,'404 failure is never cached');
+ }finally{globalThis.caches=beforeCaches;}
 });
