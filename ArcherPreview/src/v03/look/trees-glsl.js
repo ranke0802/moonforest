@@ -10,6 +10,8 @@ import {CELL} from './trees-grow.js';
 import {BARK_HIGH} from './trees-wood.js';
 import {CARDS_CUT,CUT_GLSL,ROOT} from './trees-cut.js';
 import {SNOW_GLSL} from './ground-snow-glsl.js';
+import {fastOn} from '../../fast-switch.js';
+const foliageVs=()=>fastOn('foliagevs');
 export const LEAF_BLOCK=32,WOOD_BLOCK=6,TONES=5,DRESSES=12,BARKS=7;
 // Steps of the far card from its foot to its top (it is raised and sways as the tree does).
 export const FAR_STEPS=8;
@@ -67,7 +69,7 @@ flat varying highp ivec2 vKind;  // dress, share of the tree that is drawn (0..6
 vec3 trSky(vec3 n){return clamp(lkSky(n)/max(lkSkyA.rgb,vec3(.02)),vec3(.65),vec3(1.4));}
 vec2 trLit;vec3 trSnowy(vec3 n){n=normalize(n*.55+vec3(0.,.75,0.));return lkSnowLight(n,dot(n,lkToward.xyz)-lkToward.y,0.,trLit.x,trLit.y);}
 void main(void){
- trCs=vec2(cos(world1.x),sin(world1.x));
+${foliageVs()?' if(position.z>=world2.x-.5){gl_Position=vec4(2.,2.,2.,1.);return;}\n':''} trCs=vec2(cos(world1.x),sin(world1.x));
  int id=int(world1.w+.5)+int(position.z+.5);ivec2 at=ivec2((id&255)<<2,id>>8);
  vec4 a=texelFetch(trCards,at,0),b=texelFetch(trCards,at+ivec2(1,0),0),c=texelFetch(trCards,at+ivec2(2,0),0),d=texelFetch(trCards,at+ivec2(3,0),0);
  float size=world0.w,on=position.z<world2.x-.5?1.:0.;bool wintry=world2.w>15.5;float dress=wintry?world2.w-16.:world2.w;
@@ -77,7 +79,7 @@ void main(void){
  {float how=own<trSeason.z?floor(trSeason.w*.25):mod(trSeason.w,4.);if(trSheds(dress)){float bare=trBare(dress,how);on*=wintry?bare:1.-bare;}
   // (what a cherry has kept in autumn is gone in winter)
   if(wintry&&!twig&&dress>5.5&&dress<6.5&&how>1.5)on=0.;}
- float worn=own<trSeason.z?trSeason.y:trSeason.x;if(layer>${CELL['bloom-a']-1}.5&&layer<${CELL['bloom-b']}.5)layer+=worn;${cut?`int nth=int(position.x+.5);
+${foliageVs()?' if(on<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}\n':''} float worn=own<trSeason.z?trSeason.y:trSeason.x;if(layer>${CELL['bloom-a']-1}.5&&layer<${CELL['bloom-b']}.5)layer+=worn;${cut?`int nth=int(position.x+.5);
  // (a card that stays whole: a spray is narrow at its root already, and snow lies above the outline of a fan)
  bool one=twig||fir&&lkSnow.x>0.;vec2 me=one&&!twig?vec2(nth==1||nth==2?1.:-1.,nth>1?1.:-1.):trCorner(int(layer+.5),nth);`:'vec2 me=position.xy;'}bool rosy=!wintry&&dress>5.5&&dress<6.5&&worn>-.5;
  // (a spray of twigs has its place at its root, and its root on a limb: it goes where the wood goes, woodVertex)
@@ -94,7 +96,7 @@ void main(void){
  vec3 v=normalize(eye-w);
  // a bunch on the far side of its cushion is not drawn: one never sees it
  float facing=dot(look,v),seen=turn>.5&&!kept?smoothstep(-.58,-.22,facing):1.;
- vec3 face=normalize(mix(look*(facing<0.&&!hangs?(turn>.5&&!kept?0.:-1.):1.),v,turn));
+${foliageVs()?' if(!twig&&seen<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}\n':''} vec3 face=normalize(mix(look*(facing<0.&&!hangs?(turn>.5&&!kept?0.:-1.):1.),v,turn));
  float flutter=kept?0.:sin(t*(4.2+3.*own)+ph*3.)*(.03+.085*gust*lkWind.z);
  vec3 right=normalize(cross(grow,face)),up=turn<.3||kept?grow:cross(face,right);
  if(twig){

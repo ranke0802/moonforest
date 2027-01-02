@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DirectionalLight,FreeCamera,HemisphericLight,MeshBuilder,NullEngine,Scene,ShadowGenerator,StandardMaterial,Vector3} from '@babylonjs/core';
 import {SceneLighting,installShadowCasterCulling,setShadowSplit} from '../src/scene-lighting.js';
-import {StillCasters,markStaticShadowCaster,setStaticShadowSplit} from '../src/static-shadow-cache.js';
+import {StillCasters,markStaticShadowCaster,setIosShadowBlit,setStaticShadowSplit,staticShadowCacheAllowed} from '../src/static-shadow-cache.js';
 import {setCasterTable} from '../src/shadow-caster-table.js';
 import {VillageActiveCandidates} from '../src/village-active-candidates.js';
 
@@ -130,4 +130,15 @@ test('shadowsplit reduces static shadow redraw cadence while keeping exact texel
   assert.equal(sc.sort([m1], true, 200), true);
   assert.equal(sc.sort([m1, m2], false, 201), false);
   assert.equal(sc.sort([m1, m2], false, 241), true, 'restores 40-frame wait when off');
+});
+
+test('iosshadowblit enables iOS static shadow cache only when WebGL2 blitFramebuffer is available and respects toggle', t => {
+  t.after(() => setIosShadowBlit(true));
+  const noGl = {isWebGPU: false, webGLVersion: 2, _features: {supportDepthStencilTexture: true}};
+  const withBlit = {isWebGPU: false, webGLVersion: 2, _features: {supportDepthStencilTexture: true}, _gl: {blitFramebuffer() {}}};
+  setIosShadowBlit(true);
+  assert.equal(staticShadowCacheAllowed(noGl, {touch: true, v03: true, ios: true}), false, 'without _gl.blitFramebuffer iOS stays disabled');
+  assert.equal(staticShadowCacheAllowed(withBlit, {touch: true, v03: true, ios: true}), true, 'with WebGL2 blitFramebuffer iOS static shadow cache enables');
+  setIosShadowBlit(false);
+  assert.equal(staticShadowCacheAllowed(withBlit, {touch: true, v03: true, ios: true}), false, '?fast-iosshadowblit=0 disables iOS blit cache');
 });

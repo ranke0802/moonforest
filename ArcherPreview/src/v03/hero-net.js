@@ -14,7 +14,7 @@ import {VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
 import {isRuntimeOutline} from '../character-outlines.js';
 import {lighterNets} from '../mesh-simplify.js';
 
-export const HERO_NET=Object.freeze({errors:Object.freeze([.002,.003,.006]),most:.25,back:1.1,smallest:1500,after:15,pause:.2,
+export const HERO_NET=Object.freeze({errors:Object.freeze([.002,.003,.006]),most:.25,back:1.1,smallest:1500,after:5,pause:.2,
  // Beside the place of her surface: shade: how much the normals of skin and clothes count against it; line: the same for the ink, which is pushed out along them; ink: its error against that
  // of the skin. hull: the older one (thin pale ink that came with the model, many small plates); shell: the new one (dark ink a point wide, drawn over her skin, smooth shapes).
  // Both sets were chosen by pictures (8.5 m, 540 lines): they change less than moving her by a tenth of a point does. The older one's two hulls were not in those pictures.

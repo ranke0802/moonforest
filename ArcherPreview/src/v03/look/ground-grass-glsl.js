@@ -2,6 +2,8 @@
 // ground), how tall, which colour (the ground's own), whether the sun falls on it. A pixel has nothing left to do.
 import {SITE_GLSL,STAND_GLSL} from './ground-glsl.js';
 import {KNEE,NECK,PART,WIDE} from './ground-blades.js';
+import {fastOn} from '../../fast-switch.js';
+const foliageVs=fastOn('foliagevs');
 const f=n=>Number.isInteger(n)?n+'.':String(n);
 export const TURN_GLSL=`
 // one square in eight turns
@@ -28,14 +30,23 @@ float lgLuck(vec2 mid,vec2 own){
 // i: which blade of the square (lgTile: three rows, and a fourth that ground-pick.js reads), corner: 0,1 foot, 2,3 knee, 4,5 neck, 6 tip, tile: middle of the square and its turn
 void lgBlade(int i,int corner,vec3 tile){
  gl_Position=vec4(2.,2.,2.,1.);vCol=vec3(0.);
- vec4 A=texelFetch(lgTile,ivec2(i,0),0),B=texelFetch(lgTile,ivec2(i,1),0),C=texelFetch(lgTile,ivec2(i,2),0);
+${foliageVs?` vec4 A=texelFetch(lgTile,ivec2(i,0),0),C=texelFetch(lgTile,ivec2(i,2),0);
+ vec2 at=tile.xy+lgTurn(A.xy,tile.z);
+ float d=length(vec3(at.x,lkEye.y-1.4,at.y)-lkEye.xyz),many=lgMany(d),rank=C.w,kind=C.z,seed=C.y;
+ if(rank>=many||d>lgThin.z)return;
+ // --- what lies here
+ vec2 tuft=tile.xy+lgTurn(A.zw,tile.z),uv=lgAt(tuft);if(max(abs(uv.x-.5),abs(uv.y-.5))>.5)return;
+ vec4 plc=texture(lgPlace,uv);if(plc.w<=.12)return;
+ float crown=plc.y,damp=plc.z,foot=lgFoot(texture(lgPlace,lgAt(at)).x);if(foot<=.015)return;
+ vec4 way=texture(lgWay,uv);
+ vec4 nA=lgOn.x>0.?mix(LG_FLAT,texture(lgNoise,lgFar(tuft)),lgOn.x):LG_FLAT,nB=lgOn.x>0.?mix(LG_FLAT,texture(lgNoise,lgMid(tuft)),lgOn.x):LG_FLAT,nC=lgOn.x>0.?mix(LG_FLAT,texture(lgNoise,lgFine(tuft)),lgOn.x):LG_FLAT;`:` vec4 A=texelFetch(lgTile,ivec2(i,0),0),B=texelFetch(lgTile,ivec2(i,1),0),C=texelFetch(lgTile,ivec2(i,2),0);
  vec2 at=tile.xy+lgTurn(A.xy,tile.z),tuft=tile.xy+lgTurn(A.zw,tile.z);
  float d=length(vec3(at.x,lkEye.y-1.4,at.y)-lkEye.xyz),many=lgMany(d),rank=C.w,kind=C.z,seed=C.y;
  if(rank>=many||d>lgThin.z)return;
  // --- what lies here
  vec2 uv=lgAt(tuft);if(max(abs(uv.x-.5),abs(uv.y-.5))>.5)return;
  vec4 way=texture(lgWay,uv),plc=texture(lgPlace,uv);float crown=plc.y,damp=plc.z,foot=lgFoot(texture(lgPlace,lgAt(at)).x);
- vec4 nA=mix(LG_FLAT,texture(lgNoise,lgFar(tuft)),lgOn.x),nB=mix(LG_FLAT,texture(lgNoise,lgMid(tuft)),lgOn.x),nC=mix(LG_FLAT,texture(lgNoise,lgFine(tuft)),lgOn.x);
+ vec4 nA=mix(LG_FLAT,texture(lgNoise,lgFar(tuft)),lgOn.x),nB=mix(LG_FLAT,texture(lgNoise,lgMid(tuft)),lgOn.x),nC=mix(LG_FLAT,texture(lgNoise,lgFine(tuft)),lgOn.x);`}
  vec4 br=lgBareness(way,plc.w,crown,damp,nA,nB,nC.y);float worn=br.y,lush=lgLush(nA.x,nB.y,nC.x);
  // the meadow is closed; it opens only under crowns and where the road begins, and there one tussock steps farther out over the earth than the other, a few stand alone a step before the hem, hardly one in the middle of the way. None out of a stone or a trunk
  float luck=lgLuck(tile.xy,A.zw),step_=.56+.62*nC.z+(.55*smoothstep(.62,.74,luck)*smoothstep(-1.25,-.35,br.w)+.6*step(.985,luck)),grow=(1.-smoothstep(step_-.16,step_+.10,br.x))*smoothstep(.015,.06,foot)*mix(.74,1.,smoothstep(.28,.50,nC.x*.55+nB.x*.45))*(1.-.50*crown)*smoothstep(.12,.5,plc.w);
@@ -44,7 +55,7 @@ void lgBlade(int i,int corner,vec3 tile){
  // clover keeps to the trodden border (what would be clover farther in is turf there), stalks with seed to where nobody walks
  float clover=kind>2.5?smoothstep(.20,.70,worn):0.;bool stalk=kind>1.5&&kind<2.5;if(stalk)grow*=(1.-smoothstep(.05,.5,worn))*smoothstep(.47,.62,nA.y);
  float place=rank/max(grow,.0001);if(place>=1.||place>=many)return;
- // --- Nothing grows before one's eyes. Where one is just near enough to tell this blade from the one it was part of, it lies on it with every corner; over the next third of the way it comes out of it to its own place, and only from
+${foliageVs?' vec4 B=texelFetch(lgTile,ivec2(i,1),0);\n':''} // --- Nothing grows before one's eyes. Where one is just near enough to tell this blade from the one it was part of, it lies on it with every corner; over the next third of the way it comes out of it to its own place, and only from
  // there it is a blade of its own. A stalk, higher than all others and thin, is there from where it is as broad as a pixel.
  float own=smoothstep(1.,${f(PART)},many/place),a=seed*37.7,fold=lgFold(seed,kind),tint=(fract(seed*5.3)-.5)*.07;int of=int(B.w);vec2 bow=B.xy,look=vec2(cos(a),sin(a));float h=B.z,broad=C.x;
  if(own<1.&&of>=0){
