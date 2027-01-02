@@ -1733,9 +1733,9 @@ export function setupV03(api){
      const settled=state.quietTime>=REVEAL_QUIET||postStageElapsed>=REVEAL_LIMIT;
      const readyToReveal=(state.titleStageDone&&framed&&settled&&cloakReady)||wallElapsed>=TITLE_STAGE_LIMIT;
      if(readyToReveal){
-      state.stagingTitle=false;state.stageUnseen=false;title.setCurtain(false);
-      api.titleProbe?.('stop',state.pairTitle?'curtain':state.quietTime>=REVEAL_QUIET?'quiet':'limit');state.revealed=true;title.setSceneReady(true);loadTrace.finish(api.loadTraceContext?.()??null);
-      uncoverTitle();
+      api.titleProbe?.('stop',state.pairTitle?'curtain':state.quietTime>=REVEAL_QUIET?'quiet':'limit');
+      state.stagingTitle=false;state.stageUnseen=false;title.setCurtain(false);uncoverTitle();
+      state.revealed=true;title.setSceneReady(true);loadTrace.finish(api.loadTraceContext?.()??null);
       if(state.pairTitle)loadTrace.after('title:two');
       api.startEnded?.();
       if(state.chaptersDue){const slot=state.chaptersDue;state.chaptersDue=null;void handle('load',slot);}
