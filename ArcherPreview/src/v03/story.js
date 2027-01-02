@@ -1480,7 +1480,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  // a record that is opened, or behind the dark a scene opens with (dark:true). The clock stands until the step is over. Somebody who
  // chose a time of day in the settings keeps it (remaster-theme.js).
  let hourStep=null,hourHeld=false;
- function setHour(step){const sky=api.world?.v03Remaster;if(!sky?.setHour)return;hourStep=step;sky.setHour(step.hour);}
+ function setHour(step){const sky=api.world?.v03Remaster;if(!sky?.setHour)return;hourStep=step;holdHour(true);sky.setHour(step.hour);}
  function hourOn(id,covered){const step=log.step();if(content.PARTY||step?.hour==null||step.map!==id||!covered&&(step.dark||step===hourStep)||step.dark&&step.at)return;setHour(step);}
  function holdHour(on){if(on===hourHeld)return;hourHeld=on;api.world?.v03Remaster?.holdHour?.(on);}
  // A scene of another hour (the letter at night): the light goes, the hour turns, and its first picture is up as the light comes back.
@@ -2559,6 +2559,19 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   get sceneActive(){return scene.active;},speaks,
   // The season the land wears now (v03/look): spring blossom, the green of summer, autumn. A told picture may have one of its own, winter too (party/stage-director.js cue `season`).
   landSeason(){const own=told?.stage?.season;if(own)return own==='bloom'?'spring':own==='green'?'summer':own;return content.leaves?.(log)==='autumn'?'autumn':content.season?.(log)==='green'?'summer':'spring';},
+  // Season explicitly dictated by the running story/scene (overrides player season preference without mutating saved settings).
+  // Returns null on the title screen, after chapter completion (#end free roam), or in chapters without prescribed seasonal progression.
+  scenarioSeason(){
+   const own=told?.stage?.season;
+   if(own)return own==='bloom'?'spring':own==='green'?'summer':own;
+   if(!started||disposed||log.finished)return null;
+   if(typeof content.leaves==='function'||typeof content.season==='function'){
+    return content.leaves?.(log)==='autumn'?'autumn':content.season?.(log)==='green'?'summer':'spring';
+   }
+   return null;
+  },
+  // Lock/unlock story-prescribed hour for staged Chapter 1 scenes (e.g. M13/letter night scene when user fixed time='morning').
+  holdSceneHour(on){if(on){hourStep=log.step();holdHour(true);}else{hourStep=null;holdHour(false);}},
   // The camera stands before somebody: a talk's shot, people gathered for one, a told picture.
   get nearPicture(){return gather.shotUp||shots.active||told?.stage?.active===true;},
   // True while a new game's opening scene has not been able to start yet.

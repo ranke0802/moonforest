@@ -121,6 +121,10 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   if(now?.from&&now.at===(quest?.id+'/'+step?.id)){if(!step?.map||!api.world?.mapId||api.world.mapId===step.map)put(now.from);else if(step.carry)landing=now;}
   score(now?.music??null);
   paintSky();
+  const look=api.world?.look;
+  if(look?.look&&(now?.at==='#end'||look.look.ctx?.season!==(story.scenarioSeason?.()??look.look.ctx?.season))){
+   look.syncOptions?.();
+  }
  }
  // Where the story carries them to: set down there behind the trip's cover (landing: the row that says where).
  let landing=null;

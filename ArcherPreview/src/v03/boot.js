@@ -626,7 +626,7 @@ export function setupV03(api){
  const sickbed=createSickbed({member:id=>story?.member?.(id)??null});
  // A page asked for with ?qa: its pictures of chapter 2 can be set up by hand (party/stage-lab.js: globalThis.moonforestStage).
  const QA_STAGE=/[?&]qa\b/.test(globalThis.location?.search??'');if(QA_STAGE)void import('./party/stage-lab.js').then(lab=>{globalThis.moonforestStage=lab.createStageLab({story:()=>story,director:()=>director,world:()=>api.world});});
- const director=createStageDirector({...(import.meta.env?.DEV||QA_STAGE?{sets:globalThis.moonforestStageSets??={...STAGE_SETS}}:{}),doc,api,party,member:id=>id==='rika'?stage2?.rival?.member??null:story.member(id),rehome:member=>story.rehome(member),others:()=>story.people,carriage:()=>story.carriage,sound:stageSound,sky:cue=>{if(cue.hour!=null&&!party.on)api.world?.v03Remaster?.setHour?.(cue.hour);stage2?.cueSky(cue);},cot:sickbed,hidden:()=>opening.covering===true,makeFilm:()=>createSpringFilm({api,doc,hidden:()=>opening.covering===true,hours:hour=>{stage2?.cueSky?.({hour});api.world?.v03Remaster?.setHour?.(hour);}})});
+ const director=createStageDirector({...(import.meta.env?.DEV||QA_STAGE?{sets:globalThis.moonforestStageSets??={...STAGE_SETS}}:{}),doc,api,party,member:id=>id==='rika'?stage2?.rival?.member??null:story.member(id),rehome:member=>story.rehome(member),others:()=>story.people,carriage:()=>story.carriage,sound:stageSound,sky:cue=>{if(cue.hour!=null&&!party.on){story.holdSceneHour?.(true);api.world?.v03Remaster?.setHour?.(cue.hour);}stage2?.cueSky(cue);},cot:sickbed,hidden:()=>opening.covering===true,makeFilm:()=>createSpringFilm({api,doc,hidden:()=>opening.covering===true,hours:hour=>{stage2?.cueSky?.({hour});api.world?.v03Remaster?.setHour?.(hour);}})});
  const partyChat=createPartyChat({doc,host:root,onSay:(who,text)=>story?.speaks?.(who,text)});
  stage2=createChapterStage({api,story,party,director,bed:sickbed,makeTorches:spots=>createWatchTorches({world:api.world,spots,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0}),makeHorde:()=>createHordeLights({scene:api.world.scene,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0,sound:(cue,options)=>api.playSound?.(cue,options)}),chat:partyChat,content:sharedStory,sound:stageSound,makeTurn:()=>createElenaTurnPlay({api,doc,t,party,line:(id,i)=>sharedStory.DIALOGUES?.[id]?.[i]?.text??'',tell:(who,text)=>story.tellCut?.(who,text),ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0}),makeRival:()=>createPartyRival({api,doc,host:root,incoming:foe=>party.incoming(foe),gathering:()=>!!party.gathering,name:speaker('리카'),sound:(cue,options)=>api.playSound?.(cue,options)})});
  // The village's own fighters (0.4, user 2026-12-24): both chapters. Wounds are kept per chapter, beside the chapter's record.
@@ -841,7 +841,7 @@ export function setupV03(api){
   // Chapter 2: the companions stand ready before the cover goes.
   // So does the place, as on a trip (arrival): its people, the wagon, the marks and the blossom road were built in the first seconds of play when a record
   // was opened on the map of the title (S23 record 2026-12-26: seven stops of 56 to 821 ms in three seconds).
-  stage2.sync();let covered=true;const area=gameState().mapId,here=resume&&!state.arriving,place=here?[story.arrive?.(area),api.world?.chapterResidents?.enter?.(area),warmFoes(area,()=>covered)].filter(Boolean):[],release=place.length?coverPreparation():null;
+  stage2.sync();api.world?.look?.syncOptions?.();let covered=true;const area=gameState().mapId,here=resume&&!state.arriving,place=here?[story.arrive?.(area),api.world?.chapterResidents?.enter?.(area),warmFoes(area,()=>covered)].filter(Boolean):[],release=place.length?coverPreparation():null;
   try{
    if(party.on&&!state.arriving)await Promise.race([party.prepare(),wait(20000)]);
    // Flush any non-colliding authored props deferred behind the title screen (e.g. story wagon) before play/cutscene begins.
@@ -1219,7 +1219,7 @@ export function setupV03(api){
    const at=api.getPlayer()?.position;state.returnPose=at&&Number.isFinite(at.x)&&Number.isFinite(at.z)?{x:at.x,z:at.z,map:gameState().mapId}:null;
    // What still waits to be shown belongs to this record: "the next story: Chapter 2", cut short on the way home, came up in the middle of chapter 2.
    rewards.clear();
-   playerCombatLock.reset();story.stop();api.stopWorld();state.worldStarted=false;
+   playerCombatLock.reset();story.stop();api.world?.look?.syncOptions?.();api.stopWorld();state.worldStarted=false;
    if(gameState().character!=='warrior-plains'&&typeof api.travel==='function'){
     const moved=await api.travel('warrior-plains');
     if(!moved||state.disposed)return false;

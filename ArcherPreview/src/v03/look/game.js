@@ -16,7 +16,7 @@ if(typeof Worker==='function')readBeside(()=>new Worker(new URL('./wet-body-work
 export function installLook({world,engine,touch=false,edition=world.edition,focus=()=>null,tall=()=>1.7,foes=()=>null,onChange=null}){
  if(edition!=='moonforest-0.4'||!lookOn()||!finalPossible(engine))return null;
  let told=null,lay=0;   // what a told scene has said, and how deep snow lay before it
- const at={x:0,y:0,z:0},scene=world.scene,season=()=>{if(told?.season)return told.season;const own=landSeason();return own!=='auto'?own:world.v03?.story?.landSeason?.()??'spring';};
+ const at={x:0,y:0,z:0},scene=world.scene,season=()=>{if(told?.season)return told.season;const storySeason=world.v03?.story?.scenarioSeason?.();if(storySeason)return storySeason;const own=landSeason();return own!=='auto'?own:world.v03?.story?.landSeason?.()??'spring';};
  // Whom she talks to: the game tells its own rule for crowns (tree-occlusion.js setPartner), the new one listens to the same word.
  const other={x:0,z:0},partner=()=>{const o=world.treeOcclusion;if(!o?.partner)return null;other.x=o.partnerX;other.z=o.partnerZ;return other;};
  // Whom she fights: no crown and no rock stands between him and the lens either.
@@ -48,6 +48,7 @@ export function installLook({world,engine,touch=false,edition=world.edition,focu
   syncOptions(){
    if(!here)return;
    look.turn(true);
+   world.v03Remaster?.apply?.({instantWeather:true});
    look.ctx.light.snapFall?.();
    look.update(0);
    onChange?.();
