@@ -124,7 +124,9 @@ export function lightenCast(world,record,height,{key=null,cull=true,drawn:pictur
   if(gone||world.scene?.isDisposed)joined.dispose();else oneInks=joined;
  }
  const settled=(castLighterFor(world)?copies().catch(error=>console.warn('[MoonForest 0.4] cast copies',error)):Promise.resolve()).then(()=>joinOutlines().catch(error=>console.warn('[MoonForest 0.4] one-ink',error)));
+ let inkChain=settled;
  return {settled,get made(){return made.length;},get joined(){return ones?.made.length??0;},get joinedInk(){return oneInks?.made.length??0;},
+  rejoinInk(){inkChain=inkChain.then(()=>{if(gone)return;oneInks?.dispose();oneInks=null;return joinOutlines().catch(error=>console.warn('[MoonForest 0.4] one-ink rejoin',error));});return inkChain;},
   // on: the model itself at every distance. The copies are lists over the corners as they stand; cloth laid out another way (ride-cloth.js) would be cut across.
   entire(on){if(on===entire)return;entire=on;for(const [drawn,level,from] of levels){level.distanceOrScreenCoverage=on?1e9:from;drawn._sortLODLevels();}for(const [mesh,copy] of shades)mesh.metadata.shadowStandIn=on?null:copy;},
   // on: for the picture alone the model itself at every distance; its shadow stays the copy's. (A part of the net is drawn by itself for a moment: the new Rika's skirt in a roll, beside the skirt of the copy.)

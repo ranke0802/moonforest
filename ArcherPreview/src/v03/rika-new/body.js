@@ -120,7 +120,7 @@ export async function createNewRika({world,scene=world.scene,container,actor,car
  function throwAway(){for(const m of asset.meshes)try{world.shadows?.removeShadowCaster?.(m,false);}catch{/* it was none */}stockings?.dispose?.();stockings=null;shirtClean?.dispose?.();shirtClean=null;rika.cape?.dispose?.();rika.straps?.dispose();sheath?.dispose();rika.bust?.veil?.dispose();rika.line?.dispose();record.living?.dispose();record.cloth?.dispose();rika.fit?.wrap?.dispose();rika.fit?.lining?.dispose?.();asset.dispose();root.dispose();}
  const bare=n=>{const s=scabbard?.()??null;puppet.carry({sword,anchor:s?.scabbardAnchor??null,harness:s?.beltHarnessMesh??null,shields});sheath?.hang(puppet.body.anchor);marks();return n;};
  const api={
-  rika,record,root,rig,puppet,get meshes(){return all();},release,footing,cloak,straps,sheath,over,height:RIKA_HEIGHT,scale:rika.scale,ready:Promise.resolve(true),old,
+  rika,record,root,rig,puppet,get meshes(){return all();},release,footing,cloak,straps,sheath,over,height:RIKA_HEIGHT,scale:rika.scale,ready:Promise.resolve(true),old,rejoinInk:()=>lighter?.rejoinInk?.(),
   joint:name=>rika.joint(name),get worn(){return worn;},get shown(){return root.isEnabled();},get plain(){return !!plain;},
   // in the picture or not (she is hidden, somebody else is played); the old skin stays hidden as long as this body is worn
   show(on){if(on===shown)return;shown=on;root.setEnabled(on);cloak?.show(on);if(!on)seen=false;},
