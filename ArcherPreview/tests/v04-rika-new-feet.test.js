@@ -30,3 +30,40 @@ test('in every guard her feet stand apart, flat or on the ball, no ankle bent to
  t.diagnostic(`ankles across/ahead, cm: ${said.slice(0,9).join(', ')}; most a standing foot slides ${(slid[0]*100).toFixed(1)} cm (${slid[1]}); a knee turns at most ${turned[0].toFixed(0)} degrees a picture (${turned[1]}); an ankle at most ${bent[0].toFixed(0)} (${bent[1]}); both knees at once ${folds[0].toFixed(0)} (${folds[1]}); her hips at most ${(sinks[0]*100).toFixed(1)} cm under where they stand (${sinks[1]}); the sheath ${(deep[0]*1000).toFixed(1)} mm in her; the feint went ${went.toFixed(1)} m, her feet at most ${far.toFixed(2)} m from under her`);
  assert.ok(slid[0]<.03,`a foot slides ${(slid[0]*100).toFixed(1)} cm: ${slid[1]}`);assert.ok(turned[0]<45,`${turned[1]}: ${turned[0].toFixed(0)} degrees`);assert.ok(bent[0]<48,`${bent[1]}: ${bent[0].toFixed(0)}`);assert.ok(folds[0]<98,`both knees fold to ${folds[0].toFixed(0)} degrees: ${folds[1]}`);assert.ok(sinks[0]<.07,`her hips sink by ${(sinks[0]*100).toFixed(1)} cm: ${sinks[1]}`);assert.ok(deep[0]<.012,`the sheath is ${(deep[0]*1000).toFixed(1)} mm in her: ${deep[1]}`);assert.ok(far<.85,`a foot stays ${far.toFixed(2)} m behind`);p.dispose();
 });
+
+test('at uneven 25-35 fps, walking in guard does not flicker between planted and walking legs, and releasing a guard does not snap feet in one frame',async t=>{
+ const st=newRikaStage();t.after(()=>st.release());const p=await newRikaPlayer(st,{newRika:true}),{rig,root,rika}=p.played.rika;
+ const lMod=rika.motions.list.find(m=>m.name==='lead');
+ const line=n=>{const up=[];for(let k=n;k?.computeWorldMatrix;k=k.parent)up.push(k);while(up.length)up.pop().computeWorldMatrix(true);return n.getAbsolutePosition().clone();};
+ const rel=name=>line(rig.joint(name).node).subtract(root.position);
+ for(let i=0;i<40;i++)newRikaStep(st,[p],1/60);
+ p.attack();for(let i=0;i<80;i++)newRikaStep(st,[p],1/60);
+ let seed=4242,fi=0;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+ const jdt=()=>++fi%17===0?.082:.025+rnd()*.030;
+
+ // 1) Walk + steer + switch guards under 25-35fps jitter: no rapid lead<->guard toggle flickering (was 15 toggles, now <=6)
+ p.guard('pflug_right');for(let i=0;i<30;i++)newRikaStep(st,[p],1/60);
+ let leadToggles=0,prevLead=null;
+ for(let i=0;i<100;i++){
+  p.move.x=Math.sin(i*.08)*.6;p.move.y=i<70?.85:0;
+  if(i===35)p.guard('ochs_left');if(i===75)p.guard('alber');
+  newRikaStep(st,[p],jdt(),()=>{const lo=!!lMod.info.on;if(prevLead!==null&&lo!==prevLead)leadToggles++;prevLead=lo;});
+ }
+ p.move.x=0;p.move.y=0;
+ assert.ok(leadToggles<=6,`walk+guard toggled lead ${leadToggles} times under 25-35fps jitter`);
+
+ // 2) Releasing ochs_left -> idle under 25-35fps jitter must ease feet smoothly without a 150-164mm single-frame snap
+ p.guard('ochs_left');for(let i=0;i<40;i++)newRikaStep(st,[p],1/60);
+ let prevL=null,prevR=null,maxL=0,maxR=0;
+ newRikaStep(st,[p],1/60,()=>{prevL=rel('LeftFoot');prevR=rel('RightFoot');});
+ p.loose();
+ for(let i=0;i<24;i++){
+  let curL=null,curR=null;
+  newRikaStep(st,[p],jdt(),()=>{curL=rel('LeftFoot');curR=rel('RightFoot');});
+  maxL=Math.max(maxL,curL.subtract(prevL).length());maxR=Math.max(maxR,curR.subtract(prevR).length());
+  prevL=curL;prevR=curR;
+ }
+ assert.ok(maxL<.11,`left foot snapped ${(maxL*1000).toFixed(0)} mm on guard release`);
+ assert.ok(maxR<.12,`right foot snapped ${(maxR*1000).toFixed(0)} mm on guard release`);
+ p.dispose();
+});
