@@ -16,6 +16,7 @@ import {applyHitFlash} from './hit-feedback.js';
 import {isRuntimeOutline} from './character-outlines.js';
 import {ACTOR_DEFINITIONS,getActorDefinition,validateActorSpawn} from './actor-definitions.js';
 import {installMonsterTerritory} from './monster-territory.js';
+import {skelCleanOn} from './v03/skel-clean-fast.js';
 
 const encounters={wolf:WolfEncounter,bear:BossEncounter,goblin:GoblinEncounter,elena:ElenaEncounter,mourning:MourningElenaEncounter,npc:GoblinEncounter};
 const positionOf=value=>value instanceof Vector3?value.clone():new Vector3(value.x,value.y??0,value.z);
@@ -158,6 +159,7 @@ export function createActorEncounterFactory({world,battle,getPlayer=()=>battle.c
       encounter.life?.dispose();encounter.life=null;encounter.animator?.dispose();encounter.spell?.dispose();encounter.contact?.dispose();
       if(encounter.ring&&!encounter.ring.isDisposed()){encounter.ring.material?.dispose();encounter.ring.dispose();}
       if(encounter.actor&&!encounter.actor.isDisposed())encounter.actor.dispose(false,false);
+      encounter.setSkeletonSceneActive?.(true);
       const sourceManagers=new Set(entry.library.container?.meshes?.map(mesh=>mesh.morphTargetManager).filter(Boolean));
       for(const asset of ownedAssets){
         for(const group of asset.animationGroups??[])group.dispose();
@@ -179,6 +181,7 @@ export function createActorEncounterFactory({world,battle,getPlayer=()=>battle.c
         warming=encounter.prepareHidden({preparation}).then(asset=>{
           check();if(isCurrent&&!isCurrent())throw bossPreparationCancelled();
           encounter.animator.retainBindings=true;
+          if(skelCleanOn())encounter.animator.retainBindingsMax=4;
           for(const mesh of asset.meshes)if(mesh.material?.metadata?.moonforestMonsterToon&&!isRuntimeOutline(mesh))entry.derivedMaterials.add(mesh.material);
           estimate=assetEstimate(asset,definition.population.estimatedBytes);return asset;
         }).finally(()=>{warming=null;encounter.actorPreparation=null;});
@@ -225,12 +228,12 @@ export function createActorEncounterFactory({world,battle,getPlayer=()=>battle.c
           encounter.storyNpcId=definition.npc?.interactionId;world.storyNpcs?.syncEncounter(encounter);
         }else{
           battle.applyAttackSettings?.(encounter);
-          if(value.staged===true)encounter.actor.setEnabled(false);
+          if(value.staged===true){encounter.actor.setEnabled(false);encounter.setSkeletonSceneActive?.(false);}
           else{if(!battle.encounters.includes(encounter))battle.encounters.push(encounter);battle.active=true;}
         }
         return adapter;
       },
-      reveal(){if(!active||definition.category==='npc'||encounter.actor.isDisposed())return false;encounter.actor.setEnabled(true);if(!battle.encounters.includes(encounter))battle.encounters.push(encounter);battle.active=true;return true;},
+      reveal(){if(!active||definition.category==='npc'||encounter.actor.isDisposed())return false;encounter.setSkeletonSceneActive?.(true);encounter.actor.setEnabled(true);if(!battle.encounters.includes(encounter))battle.encounters.push(encounter);battle.active=true;return true;},
       update(dt){
         if(!active||definition.category!=='npc'||encounter.storyNpcSuppressed)return;
         encounter.animator.update(dt); // combat actors update only in BossBattle

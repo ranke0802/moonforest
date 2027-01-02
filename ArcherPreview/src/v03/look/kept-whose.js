@@ -10,15 +10,17 @@
 // scene: the joints of all who are in it (joints) and the nodes that carry them (above); many, last: for which list of bones that holds.
 const known=new WeakMap();
 function bonesOf(scene){
- const all=scene.skeletons,last=all.length?all[all.length-1].uniqueId:-1;let k=known.get(scene);if(k!==undefined&&k.many===all.length&&k.last===last)return k;
- known.set(scene,k={many:all.length,last,joints:new WeakSet(),above:new WeakSet()});
- for(const {bones} of all)for(const bone of bones){const joint=bone.getTransformNode();if(!joint)continue;k.joints.add(joint);for(let n=joint.parent;n&&!k.above.has(n)&&!k.joints.has(n);n=n.parent)k.above.add(n);}
+ const all=scene.skeletons,extra=scene._detachedSkeletons,extraSize=extra?.size??0,last=all.length?all[all.length-1].uniqueId:-1;let k=known.get(scene);if(k!==undefined&&k.many===all.length&&k.last===last&&k.extra===extraSize)return k;
+ known.set(scene,k={many:all.length,last,extra:extraSize,joints:new WeakSet(),above:new WeakSet()});
+ const addSkel=sk=>{for(const bone of sk.bones){const joint=bone.getTransformNode();if(!joint)continue;k.joints.add(joint);for(let n=joint.parent;n&&!k.above.has(n)&&!k.joints.has(n);n=n.parent)k.above.add(n);}};
+ for(const sk of all)addSkel(sk);
+ if(extra)for(const sk of extra)addSkel(sk);
  return k;
 }
 /** Does this one bear the mark of the played one, of a beast or a foe? */
 export const marked=node=>{const mark=node.metadata?.characterStyleGroup;return mark!==undefined&&mark!=='npc';};
 /** Is this somebody's: a body, or anything he wears, holds or carries? */
 export function somebodys(mesh){
- for(let n=mesh;n;n=n.parent)if(n.skeleton||marked(n))return true;
+ for(let n=mesh;n;n=n.parent)if(n.skeleton||marked(n)||n.metadata?.hangsOn)return true;
  if(!mesh.parent)return false;const {joints,above}=bonesOf(mesh.getScene());for(let n=mesh.parent;n;n=n.parent)if(joints.has(n)||above.has(n))return true;return false;
 }

@@ -1,6 +1,7 @@
 import {devControlsHidden,devToolsWanted} from './v03/dev-controls.js';
 import {combatReturnPoint} from './combat-return.js';
 import {createTitleProbe} from './v03/title-probe.js';
+import {skelCleanOn} from './v03/skel-clean-fast.js';
 import {careForClips} from './v03/joint-care.js';import {careOnce,clipKey,keptClips} from './v03/kept-clips.js';
 import {seatShield} from './v03/shield-seat.js';
 import {createJudgedShield} from './v03/shield-judge.js';
@@ -1586,7 +1587,7 @@ async function loadCharacter() {
     const wear=async()=>{let made=null;try{
       const {playNewRika}=await import('./v03/rika-new/frame.js');made=await playNewRika({world,actor,container,sword:swordNode,shield:shieldNode,get:{result:()=>combatResult,controller:()=>controller,scabbard:()=>warriorScabbard,longsword:()=>world.v03Longsword,moved:()=>lastMoveDistance,roll:()=>rollDirection,dt:()=>meleeAimDt,gaze:()=>playerGaze,animator:()=>animator,other:()=>!!world.v03?.party?.on,fight:()=>boss?.combatCount>0||!!world.villageDoppelganger?.active,scene:()=>!!(world.v03?.story?.sceneActive||world.v03?.story?.dialogueOpen)}});
       // (with her scenes, or not at all: half of her would stop the load)
-      if(made){const {attachScenes}=await import('./v03/rika-new/stage.js');if(container===body){attachScenes({world,actor,container,played:made});world.newRika=made;if(actor.metadata)actor.metadata.rikaNewPending=false;world.v03?.rebindPlayerAuras?.();return;}}
+      if(made){const {attachScenes}=await import('./v03/rika-new/stage.js');if(container===body){attachScenes({world,actor,container,played:made});world.newRika=made;if(skelCleanOn())animator?.stripTargets?.(/^DEF-Cloth\./);if(actor.metadata)actor.metadata.rikaNewPending=false;world.v03?.rebindPlayerAuras?.();return;}}
       made?.dispose();
       if(actor.metadata?.rikaNewPending)actor.metadata.rikaNewPending=false;
       world.v03?.rebindPlayerAuras?.();

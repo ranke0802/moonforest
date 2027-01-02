@@ -1,6 +1,7 @@
 import {Animatable,Animation,AnimationGroup,Quaternion,RuntimeAnimation,Vector3} from '@babylonjs/core';
 import {clipRowsOn,layGroup,layGroups,rowsHold,rowsOfGroup,sameJoints} from './clip-rows.js';
 import './v03/live-animatables.js';
+import {skelCleanStats} from './v03/skel-clean-fast.js';
 // group.goToFrame(frame,true) without Babylon's new Quaternion/Vector3 per LINEAR channel and frame (Quaternion.Slerp,
 // Vector3.Lerp): the same *ToRef math into one module scratch per type. RuntimeAnimation.setValue copies the value
 // into the runtime's own currentValue (or blends from it) before returning, so no channel keeps the scratch.
@@ -206,7 +207,13 @@ function stepActiveEntry(entry,state){
   const step=activeDt/Math.max(.001,entry.blendDuration);
   entry.weight=entry.target>entry.weight?Math.min(entry.target,entry.weight+step):Math.max(entry.target,entry.weight-step);
   if(entry.weight<=0&&entry.target===0){
-    if(activeOwner.retainBindings){if(entry.appliedWeight!==0){entry.group.setWeightForAllAnimatables(0);entry.appliedWeight=0;}}
+    if(activeOwner.retainBindings){
+      if(entry.appliedWeight!==0){entry.group.setWeightForAllAnimatables(0);entry.appliedWeight=0;}
+      if(!entry._idleAt)entry._idleAt=++activeOwner._idleSeq;
+      if(activeOwner.retainBindingsMax<Infinity&&activeOwner.active.size>activeOwner.retainBindingsMax+1){
+        activeOwner._evictRetained();
+      }
+    }
     else{if(!activeOwner.cacheBindings(state,entry))entry.group.stop();activeOwner.active.delete(state);}
     return;
   }
@@ -238,6 +245,9 @@ export class CharacterAnimator {
     this.bindingCacheSize=Math.min(Object.keys(names).length,Math.max(0,Math.floor(bindingCacheSize)||0));
     this.bindingCache=new Map();
     this.bindingCounts={created:0,reused:0,evicted:0,prewarmed:0};
+    this.retainBindingsMax=Infinity;
+    this._idleSeq=0;
+    this._strippedPattern=null;
     for (const [state, name] of Object.entries(names)) {
       const group = groups.find(g => g.name === name);
       if (!group) throw new Error(`필수 동작을 찾지 못했습니다: ${name}`);
@@ -300,7 +310,14 @@ export class CharacterAnimator {
   // cache and is warmed now; any other one switches the cache off on its first use (transition).
   addClip(state,group){
     if(!group||this.clips[state])return false;
-    group.stop();this.clips[state]=group;
+    group.stop();
+    if(this._strippedPattern&&Array.isArray(group._targetedAnimations)){
+      const arr=group._targetedAnimations;
+      for(let i=arr.length-1;i>=0;i--){
+        if(this._strippedPattern.test(arr[i]?.target?.name??'')){arr.splice(i,1);skelCleanStats.strippedTargets++;}
+      }
+    }
+    this.clips[state]=group;
     const fps=group.targetedAnimations[0]?.animation.framePerSecond||60;
     this.durations[state]=(group.to-group.from)/fps;
     if(!this.bindingCacheCompatible||!this.bindingCacheOwners)return true;
@@ -390,6 +407,7 @@ export class CharacterAnimator {
     }
     if(this.retainBindings&&previous===null)entry.weight=1;
     entry.target = 1;
+    entry._idleAt = 0;
     entry.loop = loop;
     entry.actionId = actionId;
     entry.timeScale = timeScale;
@@ -499,6 +517,87 @@ export class CharacterAnimator {
       if(!layGroups(ROWS,FRAMES,WEIGHTS,seeking)){for(let i=0;i<seeking;i++)recordEntry(HELD[i],FRAMES[i],touched,touchedRef);finalizeBlends(touched,touchedRef);}
       for(let i=0;i<seeking;i++)HELD[i]=ROWS[i]=null;
     }else if(directBlend)finalizeBlends(touched,touchedRef);
+  }
+  _evictRetained(keepMax=this.retainBindingsMax){
+    if(!(keepMax>=0)||keepMax===Infinity)return 0;
+    let inactive=0;
+    for(const [state,entry] of this.active)if(state!==this.current&&entry.weight<=0&&entry.target===0)inactive++;
+    let evicted=0;
+    while(inactive>keepMax){
+      let oldestState=null,oldestEntry=null,oldestSeq=Infinity;
+      for(const [state,entry] of this.active){
+        if(state===this.current||entry.weight>0||entry.target!==0)continue;
+        const seq=entry._idleAt||0;
+        if(seq<oldestSeq){oldestSeq=seq;oldestState=state;oldestEntry=entry;}
+      }
+      if(!oldestState)break;
+      oldestEntry.group.stop(true);
+      oldestEntry._slots=null;oldestEntry._slotFirst=null;oldestEntry._rows=undefined;oldestEntry._rowsLead=null;
+      this.active.delete(oldestState);
+      inactive--;evicted++;skelCleanStats.evictedRetained++;
+    }
+    return evicted;
+  }
+  pruneInactiveBindings(keepMax=0){
+    return this._evictRetained(keepMax);
+  }
+  stripTargets(pattern){
+    if(!pattern||this._strippedPattern===pattern)return 0;
+    this._strippedPattern=pattern;
+    const hadCache=this.bindingCache.size>0||this.bindingCounts.prewarmed>0;
+    const live=[];
+    for(const [state,entry] of this.active){
+      if(entry.weight>0||entry.target>0||state===this.current){
+        live.push({state,clipTime:entry.clipTime,loop:entry.loop,timeScale:entry.timeScale,actionId:entry.actionId,controlled:entry.controlled,freezeOnExit:entry.freezeOnExit});
+      }
+    }
+    const prevCurrent=this.current,prevActionId=this.actionId;
+    for(const group of this.bindingGroups())group.stop(true);
+    for(const entry of this.active.values()){entry._slots=null;entry._slotFirst=null;entry._rows=undefined;entry._rowsLead=null;}
+    for(const entry of this.bindingCache.values()){entry._slots=null;entry._slotFirst=null;entry._rows=undefined;entry._rowsLead=null;}
+    this.active.clear();this.bindingCache.clear();this._slotMap?.clear();this._rowsLike=null;
+    let removed=0;
+    const seen=new Set();
+    for(const group of Object.values(this.clips)){
+      if(!group||seen.has(group))continue;seen.add(group);
+      const arr=group._targetedAnimations;
+      if(!Array.isArray(arr))continue;
+      for(let i=arr.length-1;i>=0;i--){
+        if(pattern.test(arr[i]?.target?.name??'')){arr.splice(i,1);removed++;skelCleanStats.strippedTargets++;}
+      }
+    }
+    if(this.bindingCacheSize>0){
+      const clips=Object.values(this.clips);
+      this.bindingCacheCompatible=clips.length>0&&clips.every(g=>g.targetedAnimations.length>0);
+      this.bindingCacheOwners={...this.clips};
+      if(this.bindingCacheCompatible){
+        const channels=new Map();
+        for(const [index,{target,animation}] of clips[0].targetedAnimations.entries()){
+          let props=channels.get(target);if(!props)channels.set(target,props=new Map());
+          if(props.has(animation.targetProperty))this.bindingCacheCompatible=false;
+          props.set(animation.targetProperty,index);
+        }
+        for(const group of clips){
+          const seenIdx=new Set();
+          if(group.targetedAnimations.length!==clips[0].targetedAnimations.length)this.bindingCacheCompatible=false;
+          for(const {target,animation} of group.targetedAnimations){
+            const idx=channels.get(target)?.get(animation.targetProperty);
+            if(idx===undefined||seenIdx.has(idx))this.bindingCacheCompatible=false;
+            seenIdx.add(idx);
+          }
+        }
+      }
+    }
+    this.current=null;this.actionId=null;
+    const activeState=live.find(x=>x.state===prevCurrent)||live[0];
+    if(activeState){
+      this.transition(activeState.state,{clipTime:activeState.controlled?activeState.clipTime:undefined,timeScale:activeState.timeScale,actionId:prevActionId,loop:activeState.loop,blendDuration:.001,freezeOnExit:activeState.freezeOnExit});
+      const entry=this.active.get(activeState.state);
+      if(entry){entry.clipTime=activeState.clipTime;entry.weight=1;entry.target=1;}
+      this.update(0);
+    }
+    if(hadCache)this.prewarmBindings();
+    return removed;
   }
   inspectBindingCache(){
     return {enabled:this.bindingCacheSize>0,eligible:this.bindingCacheCompatible,limit:this.bindingCacheSize,cached:this.bindingCache.size,...this.bindingCounts,

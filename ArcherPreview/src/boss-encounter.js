@@ -9,6 +9,7 @@ import { CharacterAnimator } from './animation.js';
 import { attachCharacterOutlines, attachCharacterOutlinesAsync, isRuntimeOutline, wearEnemyFadeInk } from './character-outlines.js';
 import { applyMonsterToon } from './monster-toon.js';
 import { applyElenaStyle } from './elena-style.js';
+import { skelCleanOn, skelCleanStats } from './v03/skel-clean-fast.js';
 import {applyMourningElenaLook} from './mourning-elena-look.js';
 import {bendAtTheJoint} from './mourning-elbows.js';
 import {installMourningHairGuides} from './mourning-hair-guides.js';
@@ -233,7 +234,9 @@ export class BossEncounter {
       preparation.check();this.assetPreparationStep=6;
     }
     await this.prepareAuxiliary(preparation);if(this.kind==='elena'&&this.phase===2)await prepareNpcInteriorInk(this.asset,preparation);preparation.check();
-    this.assetPrepared=true;this.preparationStats=preparation.stats;this.preparationPhase('model');return this.asset;
+    this.assetPrepared=true;this.preparationStats=preparation.stats;this.preparationPhase('model');
+    if(!this.active)this.setSkeletonSceneActive(false);
+    return this.asset;
   }
   preparePaint(){
     if(this.kind==='elena'&&this.phase===2){bendAtTheJoint(this.asset.meshes);applyMourningElenaLook(this.asset,this.actor,this.config);return;}
@@ -268,7 +271,7 @@ export class BossEncounter {
         if(activate)this.setShadowCasting(true);
       if(this.ownsCombat)this.combat.reset();
       this._flashTint=null;this.bossReaction.reset();applyHitFlash(this.asset.meshes,0);
-        this.actor.setEnabled(activate);this.actor.position.copyFrom(position??player.position.add(new Vector3(Math.sin(player.rotation.y)*2.8,0,Math.cos(player.rotation.y)*2.8)));
+        this.actor.setEnabled(activate);this.setSkeletonSceneActive(activate);this.actor.position.copyFrom(position??player.position.add(new Vector3(Math.sin(player.rotation.y)*2.8,0,Math.cos(player.rotation.y)*2.8)));
         this.ring.setEnabled(activate);
       capPosition(this.actor.position);this.actor.rotation.y=rotationY??player.rotation.y+Math.PI;
       this.world.terrain?.place(this.actor.position);
@@ -278,7 +281,23 @@ export class BossEncounter {
     }catch(error){this.active=false;this.actor?.setEnabled(false);throw error;}
     finally{this.loading=false;this.onChange(this);}
   }
-  hide(){if(this.impactFlight)this.world.heavyImpacts.cancel(this);this.lastLaunchAction=null;this.externalHold=0;this.bearLocomotion?.reset();this.bearCombatContact?.reset();this.grab.reset();if(this.ownsCombat){this.potions.cancel();this.playerReaction.reset();}this.active=false;this.bossReaction.reset();this.knockTurn=null;if(!this.retainAnimatorForPool)this.animator?.dispose();this.actor?.setEnabled(false);this.setShadowCasting(false);if(this.ring)this.ring.isVisible=false;this.v03LockedCharge=null;if(this.v03TelegraphZone)this.v03TelegraphZone.active=false;this.pendingEvents=[];this.gate.reset();this.onChange(this);}
+  hide(){if(this.impactFlight)this.world.heavyImpacts.cancel(this);this.lastLaunchAction=null;this.externalHold=0;this.bearLocomotion?.reset();this.bearCombatContact?.reset();this.grab.reset();if(this.ownsCombat){this.potions.cancel();this.playerReaction.reset();}this.active=false;this.bossReaction.reset();this.knockTurn=null;if(!this.retainAnimatorForPool)this.animator?.dispose();else this.animator?.pruneInactiveBindings?.(2);this.actor?.setEnabled(false);this.setSkeletonSceneActive(false);this.setShadowCasting(false);if(this.ring)this.ring.isVisible=false;this.v03LockedCharge=null;if(this.v03TelegraphZone)this.v03TelegraphZone.active=false;this.pendingEvents=[];this.gate.reset();this.onChange(this);}
+  setSkeletonSceneActive(on){
+    const scene=this.world?.scene;if(!scene||scene.isDisposed)return;
+    const skels=this.asset?.skeletons;if(!skels?.length)return;
+    const detached=this._detachedSkeletons??=new Set();
+    if(on||!skelCleanOn()){
+      if(!detached.size)return;
+      for(const sk of detached){if(!sk.isDisposed?.()&&!scene.skeletons.includes(sk))scene.skeletons.push(sk);skelCleanStats.detachedFoeSkels=Math.max(0,skelCleanStats.detachedFoeSkels-1);}
+      detached.clear();
+      return;
+    }
+    for(const sk of skels){
+      if(detached.has(sk)||sk.isDisposed?.())continue;
+      const idx=scene.skeletons.indexOf(sk);
+      if(idx>=0){scene.skeletons.splice(idx,1);detached.add(sk);skelCleanStats.detachedFoeSkels++;}
+    }
+  }
   setShadowCasting(enabled){
     enabled=enabled&&this.renderVisible!==false&&!(this.death.started&&this.death.opacity<1);
     // Retain pooled geometry for a warm return, but do not keep retired phases
@@ -308,6 +327,8 @@ export class BossEncounter {
     // Distance rejection already hides this actor in every pass. Retire that
     // membership too, without tying visible offscreen shadows to camera culling.
     this.setShadowCasting(visible);
+    this.setSkeletonSceneActive(visible);
+    if(!visible)this.animator?.pruneInactiveBindings?.(1);
   }
   updateDeath(dt){
     if(this.corpseGone)return;
@@ -332,7 +353,7 @@ export class BossEncounter {
       this.deathShadowsRemoved=true;
     }
     if(this.corpseGone){
-      this.actor.setEnabled(false);this.ring.isVisible=false;this.pendingEvents=[];if(!this.retainAnimatorForPool)this.animator.dispose();this.onChange(this);
+      this.actor.setEnabled(false);this.setSkeletonSceneActive(false);this.ring.isVisible=false;this.pendingEvents=[];if(!this.retainAnimatorForPool)this.animator.dispose();else this.animator?.pruneInactiveBindings?.(2);this.onChange(this);
     }
   }
   createBrain(durations){return new BossBrain(durations,Math.random,{distanceScale:this.kind==='bear'&&this.bearSize?1:this.bearSize?.sizeScale??1});}
