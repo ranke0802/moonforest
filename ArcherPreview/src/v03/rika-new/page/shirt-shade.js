@@ -7,10 +7,12 @@ import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
 import {applyCharacterSurfaceStyle} from '../../../character-style.js';
 import {NpcToonBands} from '../../../npc-look.js';
+import {bustFixEnabled} from '../bust-shape.js';
 
 // The two pieces as they are drawn: painted like her lids (living-face.js), so that hour and weather colour them with her. Give it to createShirt as `draw`.
 export const shadeSkin=scene=>({src,alpha,size,sides},spec)=>{
- const [w,h]=size,rgba=new Uint8Array(w*h*4);for(let i=0;i<w*h;i++){for(let e=0;e<3;e++)rgba[i*4+e]=spec.tone[e];rgba[i*4+3]=Math.round(alpha[i]*spec.most*255);}
+ const clean=bustFixEnabled(),tone=clean?[154,150,162]:spec.tone,most=clean?.11:spec.most;
+ const [w,h]=size,rgba=new Uint8Array(w*h*4);for(let i=0;i<w*h;i++){for(let e=0;e<3;e++)rgba[i*4+e]=tone[e];rgba[i*4+3]=Math.round(alpha[i]*most*255);}
  const texture=RawTexture.CreateRGBATexture(rgba,w,h,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);texture.name='rika-fold-shade';texture.hasAlpha=true;texture.wrapU=texture.wrapV=Texture.CLAMP_ADDRESSMODE;
  const paint=new PBRMaterial('rika-fold-shade-painted-unlit',scene);paint.albedoTexture=texture;paint.useAlphaFromAlbedoTexture=true;paint.transparencyMode=PBRMaterial.PBRMATERIAL_ALPHABLEND;paint.unlit=true;paint.disableLighting=true;paint.metallic=0;paint.roughness=1;paint.backFaceCulling=false;paint.disableDepthWrite=true;paint.zOffset=-1;paint.zOffsetUnits=-1;
  if(src.material?.albedoColor){paint.albedoColor=src.material.albedoColor.clone();paint.imageProcessingConfiguration=src.material.imageProcessingConfiguration;}
