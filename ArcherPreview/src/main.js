@@ -372,7 +372,8 @@ const drawable=mesh=>mesh.isVisible&&mesh.getTotalVertices()>0&&mesh.isEnabled()
 // which compiles non-instanced shaders onto instanced LODs and swaps live drawn effects during loading and post-reveal askRestOfMap().
 function drawnReady(mesh,forceInstances=null,seen=null){
  if(!mesh.isReady(false))return false;
- const source=mesh._masterMesh??mesh,sc=source.getScene?.();if(!sc||source.isDisposed?.())return true;
+ const source=mesh.isAnInstance?(mesh.sourceMesh??mesh):mesh,sc=source.getScene?.();if(!sc||source.isDisposed?.())return true;
+ if(seen&&(seen.has(mesh)||seen.has(source)))return true;
  const subs=source.subMeshes;if(!subs?.length)return true;
  const useInst=forceInstances!==null?forceInstances:meshUsesInstances(mesh,subs[0]);
  const eng=sc.getEngine(),savedPass=eng.currentRenderPassId,camPass=activePass(sc);
@@ -404,10 +405,10 @@ function drawnReady(mesh,forceInstances=null,seen=null){
   if(camPass!==undefined)eng.currentRenderPassId=camPass;
   const lods=source._internalMeshDataInfo?._LODLevels;
   if(lods?.length){
-   const nextSeen=seen??new Set();nextSeen.add(source);
+   const nextSeen=seen??new Set();nextSeen.add(mesh);nextSeen.add(source);
    for(const lod of lods){
     const lm=lod?.mesh;
-    if(lm&&lm!==source&&!nextSeen.has(lm)&&!alreadyDrawn(lm)&&!drawnReady(lm,useInst||meshUsesInstances(lm,lm.subMeshes?.[0]),nextSeen))return false;
+    if(lm&&lm!==source&&lm!==mesh&&!nextSeen.has(lm)&&!alreadyDrawn(lm)&&!drawnReady(lm,useInst||meshUsesInstances(lm,lm.subMeshes?.[0]),nextSeen))return false;
    }
   }
   return true;
